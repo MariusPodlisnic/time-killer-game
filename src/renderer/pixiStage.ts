@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
-import type { GameEvent, GameEventBus, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
+import type { GameEvent, GameEventBus, MapId, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
 import { BIOMES, getMapDefinition } from '../data/biomes';
 import { RIBBON_SKINS } from '../data/ribbons';
 import { SPIRIT_REGISTRY } from '../data/spirits';
@@ -10,6 +10,7 @@ import {
   drawAdditiveAbilityFx,
   drawStarFlare,
 } from './abilityFxRenderer';
+import { drawBiomeBackdrop, drawBiomeGround } from './biomeRenderer';
 import { drawEnemy } from './enemyRenderer';
 import { drawMapObjects, drawMapTerrain } from './mapFeatureRenderer';
 import { drawSpiritAnimal } from './spiritRenderer';
@@ -171,7 +172,6 @@ export class PixiStageRenderer {
   private time = 0;
   private moteCd = 0;
   private currentBgColor = BIOMES[0].bgEdge;
-  private currentGridColor = BIOMES[0].gridColor;
 
   private stars: BgStar[] = [];
   private ambientMotes: AmbientMote[] = [];
@@ -466,17 +466,19 @@ export class PixiStageRenderer {
 
     const biome = getMapDefinition(state.mapId);
     this.currentBgColor = lerpColor(this.currentBgColor, biome.bgEdge, Math.min(1, dt * 1.6));
-    this.currentGridColor = lerpColor(this.currentGridColor, biome.gridColor, Math.min(1, dt * 1.6));
     this.app.renderer.background.color = this.currentBgColor;
 
+    // Far handcrafted atmospheric biome sky & parallax centerpiece (Nebula Planet, Solar Eclipse, Moonbeams, God Rays!)
     this.bgGraphics.clear();
-    this.bgGraphics
-      .circle(w * 0.5, h * 0.45, Math.max(w, h) * 0.48)
-      .fill({ color: biome.bgCenter, alpha: 0.44 });
+    const bgCamX = state.phase === 'menu' ? this.time * 18 : this.camX;
+    const bgCamY = state.phase === 'menu' ? Math.sin(this.time * 0.35) * 24 : this.camY;
+    drawBiomeBackdrop(this.bgGraphics, w, h, state.mapId, bgCamX, bgCamY, this.time);
 
     for (const s of this.stars) {
-      const a = 0.2 + 0.55 * Math.abs(Math.sin(this.time * 1.2 + s.twinkle));
-      this.bgGraphics.circle(s.x % w, s.y % h, s.r).fill({ color: biome.ambientColor, alpha: a });
+      const a = 0.16 + 0.48 * Math.abs(Math.sin(this.time * 1.2 + s.twinkle));
+      const sxStar = ((s.x - bgCamX * 0.12) % w + w) % w;
+      const syStar = ((s.y - bgCamY * 0.12) % h + h) % h;
+      this.bgGraphics.circle(sxStar, syStar, s.r).fill({ color: biome.ambientColor, alpha: a });
     }
 
     // Floating Ambient Biome Life (Fireflies in Grove, Stardust in Galactic, Bubbles in Abyss, Petals in Sakura, Embers in Solar)
@@ -509,7 +511,7 @@ export class PixiStageRenderer {
     this.beginGlowFrame();
 
     if (state.phase === 'menu') {
-      this.renderSanctuaryShowcase(w, h, state.spiritId, state.ribbonSkinId);
+      this.renderSanctuaryShowcase(w, h, state.spiritId, state.ribbonSkinId, state.mapId);
       this.endGlowFrame();
       this.stickGraphics.clear();
       return;
@@ -532,17 +534,9 @@ export class PixiStageRenderer {
       h / 2 - this.camY * this.camZoom + sy,
     );
 
-    // Subtle infinite scrolling constellation grid
+    // Handcrafted infinite scrolling biome ground (mossy paths, constellations, underwater caustics, zen courtyard, sun temple!)
     this.gridGraphics.clear();
-    const gap = 64;
-    const ox = -(((this.camX % gap) + gap) % gap);
-    const oy = -(((this.camY % gap) + gap) % gap);
-    for (let x = ox; x < w; x += gap) {
-      this.gridGraphics.moveTo(x, 0).lineTo(x, h).stroke({ color: this.currentGridColor, width: 1, alpha: 0.1 });
-    }
-    for (let y = oy; y < h; y += gap) {
-      this.gridGraphics.moveTo(0, y).lineTo(w, y).stroke({ color: this.currentGridColor, width: 1, alpha: 0.1 });
-    }
+    drawBiomeGround(this.gridGraphics, w, h, state.mapId, this.camX, this.camY, this.camZoom, this.time);
 
     const spirit = SPIRIT_REGISTRY[state.spiritId];
 
@@ -825,10 +819,12 @@ export class PixiStageRenderer {
     h: number,
     spiritId: SpiritId,
     ribbonSkinId: RibbonSkinId,
+    mapId: MapId,
   ): void {
     this.worldLayer.scale.set(1);
     this.worldLayer.position.set(0, 0);
     this.gridGraphics.clear();
+    drawBiomeGround(this.gridGraphics, w, h, mapId, this.time * 22, Math.sin(this.time * 0.4) * 18, 0.92, this.time);
     this.zoneGraphics.clear();
     this.fxGraphics.clear();
     this.ribbonGraphics.clear();
