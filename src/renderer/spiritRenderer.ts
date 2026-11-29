@@ -1,7 +1,8 @@
 import type { Graphics } from 'pixi.js';
 import type { SpiritId } from '../core/types';
 import { SPIRIT_REGISTRY } from '../data/spirits';
-import type { AddGlowFn } from './enemyRenderer';
+import type { AddGlowFn, DrawSpriteFn } from './enemyRenderer';
+import type { PainterlyAtlas } from './textureAtlas';
 
 export interface SpiritRenderOptions {
   spiritId: SpiritId;
@@ -30,6 +31,8 @@ export function drawSpiritAnimal(
   fxG: Graphics,
   opts: SpiritRenderOptions,
   addGlow: AddGlowFn,
+  atlas?: PainterlyAtlas | null,
+  drawSprite?: DrawSpriteFn,
 ): void {
   const { spiritId, x, y, heading, time, hurt, alpha } = opts;
   const speedRatio = opts.speedRatio ?? 0.6;
@@ -44,11 +47,11 @@ export function drawSpiritAnimal(
     y + (lx * sin + ly * cos) * scale,
   ];
 
-  // Ground shadow for crisp floating depth
+  // Ground shadow for crisp floating diorama depth on painted floor
   if (alpha > 0.7) {
-    g.ellipse(x, y + 15 * scale, 15 * scale, 7 * scale).fill({
-      color: 0x02020a,
-      alpha: 0.42 * alpha,
+    g.ellipse(x, y + 17 * scale, 18 * scale, 8.5 * scale).fill({
+      color: 0x0b0812,
+      alpha: 0.48 * alpha,
     });
   }
 
@@ -89,6 +92,28 @@ export function drawSpiritAnimal(
     drawSylvaStag(g, fxG, pt, scale, time, speedRatio, ultActive, bodyCol, primary, secondary, alpha);
   } else {
     drawAureliaPhoenix(g, fxG, pt, scale, time, speedRatio, ultActive, bodyCol, primary, secondary, alpha);
+  }
+
+  // Composite high-DPI painted, shaded & sumi-e inked Spirit Animal + Class Gear Sprite on top
+  // of the live articulated wings, tails, and aura!
+  if (atlas && drawSprite) {
+    const tex = atlas.spirits[spiritId];
+    if (tex) {
+      const breathe = Math.sin(time * 5.2) * 0.025;
+      const sprintStretch = 1 + Math.min(0.1, speedRatio * 0.065);
+      const baseScale = 0.44 * scale;
+      const tint = hurt ? 0xffb4a8 : ultActive ? 0xfff8d6 : 0xffffff;
+      drawSprite(
+        tex,
+        x,
+        y,
+        heading,
+        baseScale * (sprintStretch + breathe),
+        baseScale * (1 / sprintStretch - breathe * 0.5),
+        alpha,
+        tint,
+      );
+    }
   }
 }
 

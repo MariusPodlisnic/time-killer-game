@@ -3,7 +3,7 @@ import { BIOMES, getMapDefinition } from '../data/biomes';
 import { LOGIN_STREAK_REWARDS } from '../data/daily';
 import { countClaimableMilestones } from '../data/milestones';
 import { SPIRIT_LIST, SPIRIT_REGISTRY } from '../data/spirits';
-import { EssenceBadge, OrnamentalDivider } from './SanctuaryFrame';
+import { EssenceBadge, HankoSeal, OrnamentalDivider } from './SanctuaryFrame';
 import { SpiritEmblem } from './SpiritEmblem';
 
 interface MainMenuProps {
@@ -57,8 +57,8 @@ export function MainMenu({
   const loginReward = LOGIN_STREAK_REWARDS[nextLoginDay - 1];
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#070612]/15 via-[#070612]/38 to-[#070612]/96 px-4 pt-3.5 pb-4">
-      {/* Top Celestial Bar */}
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#131116]/25 via-transparent to-[#131116]/96 px-4 pt-3.5 pb-4">
+      {/* Top Editorial Instrument Bar */}
       <div className="flex items-center justify-between gap-2">
         <EssenceBadge essence={save.essence} passActive={save.removeAds} onClick={onOpenStore} />
 
@@ -67,19 +67,19 @@ export function MainMenu({
             <button
               type="button"
               onClick={onClaimLogin}
-              className="animate-pulse rounded-full border border-[#f7df9c]/75 bg-[#d4a853]/25 px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#fffbeb] backdrop-blur-md active:scale-95"
+              className="hanko-seal rounded-md px-2.5 py-1 text-[10px] font-extrabold tracking-wide uppercase active:scale-95"
             >
               Day {nextLoginDay}: {loginReward.label}
             </button>
           )}
-          <div className="btn-lacquer rounded-full px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-[#e2d4b7]">
+          <div className="btn-lacquer rounded-lg px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-[#e5dbc9]">
             BEST {formatTime(save.bestSec)}
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
             title="Settings"
-            className="btn-lacquer grid h-8 w-8 place-items-center rounded-full text-xs text-[#e2d4b7] transition active:scale-90"
+            className="btn-lacquer grid h-8 w-8 place-items-center rounded-lg text-xs text-[#e5dbc9]"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="3" />
@@ -89,78 +89,79 @@ export function MainMenu({
         </div>
       </div>
 
-      {/* Centerpiece: Live PixiJS Spirit Animal & Biome Showcase above Gilded Title */}
+      {/* Centerpiece: Live Painted Diorama & Hero Showcase above Editorial Title Masthead */}
       <div className="flex flex-col items-center text-center">
-        <div className="mt-20 flex items-center gap-2 text-[9.5px] font-bold tracking-[0.32em] text-[#e5bf6b]/85 uppercase">
-          <span>✦</span>
-          <span>Spirit Ribbon Sanctuary</span>
-          <span>✦</span>
+        <div className="mt-24 flex items-center gap-2.5">
+          <HankoSeal size={26} />
+          <h1 className="font-display text-[36px] leading-none font-black tracking-[0.04em] text-[#f7f1e6] drop-shadow-[0_4px_14px_rgba(12,9,16,0.88)]">
+            LUMEN WEAVE
+          </h1>
         </div>
-        <h1 className="font-display mt-1 bg-gradient-to-b from-[#fffdf6] via-[#f7df9c] to-[#c4923e] bg-clip-text text-[34px] leading-none font-black tracking-[0.14em] text-transparent drop-shadow-[0_4px_18px_rgba(212,168,83,0.3)]">
-          LUMEN WEAVE
-        </h1>
-        <OrnamentalDivider className="mt-2 w-48" />
+        <div className="mt-1.5 text-[9.5px] font-bold tracking-[0.34em] text-[#d9a441] uppercase drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+          Spirit Ribbon Chronicle
+        </div>
+        <OrnamentalDivider className="mt-2 w-44" />
 
+        {/* Bound Hero Class Plaque */}
         <button
           type="button"
           onClick={onOpenSpirits}
-          className="btn-lacquer mt-2.5 inline-flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5 transition active:scale-95"
+          className="btn-lacquer mt-2.5 inline-flex items-center gap-2 rounded-lg py-1 pr-3 pl-1.5"
         >
           <SpiritEmblem spiritId={spirit.id} size={24} />
-          <span className="text-[11.5px] font-bold tracking-wide" style={{ color: spirit.hexPrimary }}>
+          <span className="font-display text-xs font-extrabold tracking-wide text-[#f7f1e6]">
             {spirit.name}
           </span>
+          <span className="h-3 w-[1px] bg-[#d9a441]/35" />
           <span
-            style={{
-              borderColor: `${spirit.hexPrimary}55`,
-              backgroundColor: `${spirit.hexPrimary}1a`,
-              color: spirit.hexSecondary,
-            }}
-            className="rounded-full border px-1.5 py-0.5 text-[8.5px] font-black tracking-[0.12em] uppercase"
+            style={{ color: spirit.hexPrimary }}
+            className="text-[9.5px] font-bold tracking-[0.14em] uppercase"
           >
             {spirit.classRole}
           </span>
         </button>
       </div>
 
-      {/* Bottom Organized Sanctuary Command Deck */}
+      {/* Bottom Organized Printmaker Command Deck */}
       <div className="flex flex-col gap-2">
         {offlineEssence > 0 && (
-          <div className="sanctuary-card flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 backdrop-blur-md">
+          <div className="sanctuary-card flex items-center justify-between gap-2 rounded-xl px-3.5 py-2">
             <div>
-              <div className="text-[9px] font-bold tracking-[0.18em] text-[#d4a853] uppercase">
-                Sanctuary Shrine Offering
+              <div className="text-[9px] font-bold tracking-[0.18em] text-[#d9a441] uppercase">
+                Shrine Offering Ready
               </div>
-              <div className="text-xs font-extrabold text-[#fbe8b6]">+{offlineEssence} ✦ Ready</div>
+              <div className="font-mono text-xs font-extrabold text-[#f7f1e6]">
+                +{offlineEssence} Essence
+              </div>
             </div>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => onClaimShrine(false)}
-                className="btn-lacquer rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold active:scale-95"
+                className="btn-lacquer rounded-lg px-2.5 py-1.5 text-[10.5px] font-bold"
               >
                 Claim
               </button>
               <button
                 type="button"
                 onClick={() => onClaimShrine(true)}
-                className="btn-gilded rounded-xl px-2.5 py-1.5 text-[10.5px] font-black active:scale-95"
+                className="btn-gilded rounded-lg px-2.5 py-1.5 text-[10.5px] font-extrabold"
               >
-                {save.removeAds ? '★ 2× Free' : '▶ 2×'}
+                {save.removeAds ? '2× Pass' : '2× Ad'}
               </button>
             </div>
           </div>
         )}
 
-        {/* Realm Atlas Selector */}
-        <div className="sanctuary-card rounded-2xl p-2 backdrop-blur-md">
+        {/* Realm Atlas Strip with Painted Biome Swatch Bars */}
+        <div className="sanctuary-card rounded-xl p-2">
           <div className="mb-1.5 flex items-center justify-between px-1">
-            <span className="text-[9px] font-extrabold tracking-[0.2em] text-[#c7b99b] uppercase">
-              Realm • <span style={{ color: activeMap.hexAccent }}>{activeMap.name}</span>
+            <span className="text-[9.5px] font-bold tracking-[0.18em] text-[#b6aa98] uppercase">
+              Realm — <span className="text-[#f7f1e6]">{activeMap.name}</span>
             </span>
-            <span className="text-[9.5px] font-semibold text-[#b8ae9e]">{activeMap.traitLabel}</span>
+            <span className="text-[9.5px] font-semibold text-[#d9a441]">{activeMap.traitLabel}</span>
           </div>
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-5 gap-1.5">
             {BIOMES.map((b) => {
               const selected = b.id === save.selectedMap;
               return (
@@ -169,22 +170,21 @@ export function MainMenu({
                   type="button"
                   onClick={() => onSelectMap(b.id)}
                   style={{
-                    borderColor: selected ? b.hexAccent : 'rgba(212, 168, 83, 0.16)',
-                    backgroundColor: selected ? `${b.hexAccent}24` : 'rgba(9, 8, 20, 0.65)',
-                    boxShadow: selected ? `0 0 12px ${b.hexAccent}33` : 'none',
+                    borderColor: selected ? '#f2d594' : 'rgba(243, 236, 224, 0.12)',
+                    backgroundColor: selected ? 'rgba(217, 164, 65, 0.14)' : 'rgba(19, 16, 23, 0.72)',
                   }}
-                  className="flex flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center transition active:scale-95"
+                  className="flex flex-col items-center justify-center overflow-hidden rounded-lg border px-1 pt-1.5 pb-1.5 text-center transition active:scale-95"
                 >
                   <span
-                    className="mb-0.5 h-1.5 w-1.5 rounded-full"
+                    className="mb-1.5 h-1.5 w-full rounded-[2px]"
                     style={{
                       backgroundColor: b.hexAccent,
                       opacity: selected ? 1 : 0.45,
                     }}
                   />
                   <span
-                    className="text-[8.5px] leading-tight font-extrabold tracking-wider uppercase"
-                    style={{ color: selected ? '#fffdf6' : '#a8a29e' }}
+                    className="text-[8.5px] leading-tight font-bold tracking-[0.08em] uppercase"
+                    style={{ color: selected ? '#fffaf2' : '#9c9284' }}
                   >
                     {b.themeLabel}
                   </span>
@@ -198,33 +198,32 @@ export function MainMenu({
         <button
           type="button"
           onClick={onPlayDaily}
-          className="sanctuary-card flex items-center justify-between rounded-2xl px-3.5 py-2 text-left backdrop-blur-md transition hover:border-[#f7df9c]/45 active:scale-[0.98]"
+          className="sanctuary-card flex items-center justify-between rounded-xl px-3.5 py-2 text-left transition hover:border-[#d9a441]/50 active:scale-[0.99]"
         >
           <div className="pr-2">
-            <div className="flex items-center gap-1.5 text-[9.5px] font-extrabold tracking-[0.16em] text-[#f7df9c] uppercase">
-              <span>✧ Daily Trial</span>
-              <span className="text-[#c7b99b]">•</span>
-              <span className="text-[#f5d0fe]">{dailyChallenge.title}</span>
+            <div className="flex items-center gap-2 text-[9.5px] font-bold tracking-[0.14em] uppercase">
+              <span className="rounded-[3px] bg-[#e04f3e]/25 px-1.5 py-0.5 text-[#ffbfb5]">Daily</span>
+              <span className="text-[#f7f1e6]">{dailyChallenge.title}</span>
             </div>
-            <div className="mt-0.5 text-[10.5px] leading-snug text-[#c8c0b4]">
+            <div className="mt-0.5 text-[10.5px] leading-snug text-[#b6aa98]">
               {dailyChallenge.description}
             </div>
           </div>
           <span
-            className={`shrink-0 rounded-xl px-2.5 py-1 text-[10px] font-black ${
+            className={`shrink-0 rounded-md px-2.5 py-1 font-mono text-[10px] font-extrabold ${
               dailyDone
-                ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
-                : 'border border-[#d4a853]/55 bg-[#d4a853]/20 text-[#fbe8b6]'
+                ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                : 'border border-[#d9a441]/55 bg-[#d9a441]/15 text-[#f2d594]'
             }`}
           >
-            {dailyDone ? '✓ DONE' : `+${dailyChallenge.bonusEssence} ✦`}
+            {dailyDone ? 'DONE' : `+${dailyChallenge.bonusEssence}`}
           </span>
         </button>
 
         {/* Primary Action Row */}
         <div className="flex items-center gap-2 pt-0.5">
           {save.maxAscensionUnlocked > 0 && (
-            <div className="btn-lacquer flex items-center gap-1 rounded-2xl px-2 py-3 text-xs font-extrabold text-[#fbe8b6]">
+            <div className="btn-lacquer flex items-center gap-1 rounded-xl px-2 py-3 text-xs font-extrabold text-[#f2d594]">
               <button
                 type="button"
                 disabled={save.selectedAscension <= 0}
@@ -233,7 +232,7 @@ export function MainMenu({
               >
                 ‹
               </button>
-              <span className="font-display min-w-[30px] text-center text-xs">A{save.selectedAscension}</span>
+              <span className="font-mono min-w-[30px] text-center text-xs">A{save.selectedAscension}</span>
               <button
                 type="button"
                 disabled={save.selectedAscension >= save.maxAscensionUnlocked}
@@ -247,49 +246,49 @@ export function MainMenu({
           <button
             type="button"
             onClick={onPlay}
-            className="btn-gilded font-display flex-1 rounded-2xl py-3.5 text-[15px] font-black tracking-[0.18em] transition active:scale-[0.97]"
+            className="btn-gilded font-display flex-1 rounded-xl py-3.5 text-[16px] font-black tracking-[0.14em] uppercase"
           >
-            BEGIN WEAVE ✦
+            Enter Realm
           </button>
         </div>
 
-        {/* Sanctuary Bottom Navigation Dock */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* Bottom Architectural Dock */}
+        <div className="grid grid-cols-3 gap-2 pt-0.5">
           <button
             type="button"
             onClick={onOpenSpirits}
-            className="btn-lacquer flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
+            className="btn-lacquer flex flex-col items-center justify-center gap-0.5 rounded-xl py-2"
           >
-            <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#fbe8b6]">
-              SPIRITS
+            <span className="font-display text-[11px] font-extrabold tracking-[0.08em] text-[#f7f1e6]">
+              CLASSES
             </span>
-            <span className="text-[9.5px] font-semibold text-[#a89f91]">
-              {save.unlockedSpirits.length} / {SPIRIT_LIST.length} Awakened
+            <span className="text-[9.5px] font-medium text-[#a39887]">
+              {save.unlockedSpirits.length}/{SPIRIT_LIST.length} Bound
             </span>
           </button>
 
           <button
             type="button"
             onClick={onOpenShop}
-            className="btn-lacquer flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
+            className="btn-lacquer flex flex-col items-center justify-center gap-0.5 rounded-xl py-2"
           >
-            <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#fbe8b6]">
-              SANCTUARY
+            <span className="font-display text-[11px] font-extrabold tracking-[0.08em] text-[#f7f1e6]">
+              ALTAR
             </span>
-            <span className="text-[9.5px] font-semibold text-[#a89f91]">Permanent Boons</span>
+            <span className="text-[9.5px] font-medium text-[#a39887]">Upgrades</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenCodex}
-            className="btn-lacquer relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
+            className="btn-lacquer relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-2"
           >
-            <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#fbe8b6]">
-              CODEX
+            <span className="font-display text-[11px] font-extrabold tracking-[0.08em] text-[#f7f1e6]">
+              ARCHIVE
             </span>
-            <span className="text-[9.5px] font-semibold text-[#a89f91]">Ribbons & Lore</span>
+            <span className="text-[9.5px] font-medium text-[#a39887]">Ribbons & Lore</span>
             {claimableGoals > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full border border-[#fffdf6] bg-[#d4a853] text-[10px] font-black text-[#140f07] shadow-md">
+              <span className="hanko-seal absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-[5px] font-mono text-[10px] font-black">
                 {claimableGoals}
               </span>
             )}

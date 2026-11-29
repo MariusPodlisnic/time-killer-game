@@ -19,11 +19,11 @@ export function SettingsModal({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/85 p-4 backdrop-blur-md">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/84 p-4 backdrop-blur-sm">
       <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-5">
         <div className="text-center">
-          <h2 className="font-display text-lg font-black tracking-[0.18em] text-[#fbe8b6]">SETTINGS</h2>
-          <p className="text-[11px] text-[#b8ae9e]">Tune soundscape, haptics & comfort</p>
+          <h2 className="font-display text-lg font-black tracking-[0.08em] text-[#fffaf2]">SETTINGS</h2>
+          <p className="text-[11px] text-[#b6aa98]">Tune soundscape, haptics & comfort</p>
           <OrnamentalDivider className="mx-auto mt-2 w-40" />
         </div>
 

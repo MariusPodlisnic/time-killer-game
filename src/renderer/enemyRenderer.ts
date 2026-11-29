@@ -1,12 +1,23 @@
-import type { Graphics } from 'pixi.js';
+import type { Graphics, Texture } from 'pixi.js';
 import type { EnemyEntity } from '../core/types';
+import type { EnemySpriteKey, PainterlyAtlas } from './textureAtlas';
 
 export type AddGlowFn = (x: number, y: number, radius: number, color: number, alpha?: number) => void;
+export type DrawSpriteFn = (
+  texture: Texture,
+  x: number,
+  y: number,
+  rotation: number,
+  scaleX: number,
+  scaleY: number,
+  alpha?: number,
+  tint?: number,
+) => void;
 
 /**
- * Handcrafted articulated PixiJS v8 procedural renderer for all enemy archetypes & bosses.
- * Adds soft ground shadows, flapping wings, scurrying legs, undulating tentacles,
- * telegraphed dive/charge lanes, and clean wounded HP bars.
+ * Handcrafted articulated PixiJS v8 + Painterly Atlas renderer for all enemy archetypes & bosses.
+ * Combines high-DPI shaded & sumi-e inked creature sprites (with hit squash-and-stretch)
+ * with live animated wings, scurrying legs, tentacles, telegraphs, and status brands.
  */
 export function drawEnemy(
   g: Graphics,
@@ -14,6 +25,8 @@ export function drawEnemy(
   en: EnemyEntity,
   time: number,
   addGlow: AddGlowFn,
+  atlas?: PainterlyAtlas | null,
+  drawSprite?: DrawSpriteFn,
 ): void {
   const hit = en.hitFlash > 0.2;
   const fillCol = hit ? 0xffffff : 0x120f24;
@@ -25,11 +38,18 @@ export function drawEnemy(
     en.y + lx * sin + ly * cos,
   ];
 
-  // Ground shadow for instant depth separation from background
+  // Tactile squash-and-stretch impulse on hit + gentle living breathe
+  const hitSquash = Math.min(1, en.hitFlash);
+  const breathe = Math.sin(time * 6 + en.animPhase) * 0.04;
+  const sx = 1 - hitSquash * 0.22 + breathe;
+  const sy = 1 + hitSquash * 0.24 - breathe;
+  const spriteTint = hit ? 0xffebe6 : en.soakedSec > 0 ? 0xb8f3ff : 0xffffff;
+
+  // Ground shadow for instant depth separation from painted terrain
   if (en.kind !== 'boss') {
-    g.ellipse(en.x, en.y + en.r * 0.72, en.r * 0.92, en.r * 0.42).fill({
-      color: 0x020208,
-      alpha: 0.42,
+    g.ellipse(en.x, en.y + en.r * 0.78, en.r * 1.05, en.r * 0.48).fill({
+      color: 0x0b0810,
+      alpha: 0.48,
     });
   }
 
@@ -67,7 +87,7 @@ export function drawEnemy(
   }
 
   if (en.kind === 'boss') {
-    drawArticulatedBoss(g, fx, en, time, fillCol, rimCol, addGlow);
+    drawArticulatedBoss(g, fx, en, time, fillCol, rimCol, addGlow, atlas, drawSprite, sx, sy, spriteTint);
     return;
   }
 
@@ -95,13 +115,23 @@ export function drawEnemy(
     drawVoidMite(g, en, time, fillCol, rimCol, pt, hit);
   }
 
-  // Sleek mini health bar only when wounded on tougher enemies
+  // Composite high-DPI shaded & sumi-e inked creature sprite with squash-and-stretch hit recoil!
+  if (atlas && drawSprite) {
+    const tex = atlas.enemies[en.kind as EnemySpriteKey];
+    if (tex) {
+      const baseScale = (en.r / 14) * 0.44;
+      const rot = en.kind === 'pulsar' || en.kind === 'sun_golem' ? time * 0.6 : en.rot;
+      drawSprite(tex, en.x, en.y, rot, baseScale * sx, baseScale * sy, 1, spriteTint);
+    }
+  }
+
+  // Sleek ink-framed mini health bar only when wounded on tougher enemies
   if (en.hp < en.maxHp && en.maxHp >= 10) {
-    const bw = Math.max(22, en.r * 1.9);
+    const bw = Math.max(24, en.r * 1.95);
     const pct = Math.max(0, en.hp / en.maxHp);
-    const by = en.y - en.r - 9;
-    g.rect(en.x - bw / 2, by, bw, 3.2).fill({ color: 0x090b1a, alpha: 0.85 });
-    g.rect(en.x - bw / 2, by, bw * pct, 3.2).fill({ color: rimCol, alpha: 0.95 });
+    const by = en.y - en.r - 10;
+    g.rect(en.x - bw / 2 - 1, by - 1, bw + 2, 5.2).fill({ color: 0x120d18, alpha: 0.92 });
+    g.rect(en.x - bw / 2, by, bw * pct, 3.2).fill({ color: 0xe04f3e, alpha: 0.98 });
   }
 }
 
@@ -644,6 +674,11 @@ function drawArticulatedBoss(
   fillCol: number,
   rimCol: number,
   addGlow: AddGlowFn,
+  atlas?: PainterlyAtlas | null,
+  drawSprite?: DrawSpriteFn,
+  sx = 1,
+  sy = 1,
+  spriteTint = 0xffffff,
 ): void {
   addGlow(en.x, en.y, 74, rimCol, 0.48);
   const cos = Math.cos(en.rot);
@@ -709,9 +744,23 @@ function drawArticulatedBoss(
     g.circle(e2x, e2y, 3).fill({ color: 0xfde047 });
   }
 
-  // Crisp Boss HP Bar
-  const bw = 72;
+  // Composite high-DPI shaded & inked Boss Head/Body Sprite over articulated tail/scythes!
+  if (atlas && drawSprite) {
+    const bKey: EnemySpriteKey =
+      en.bossVariant === 'serpent'
+        ? 'boss_serpent'
+        : en.bossVariant === 'boar'
+          ? 'boss_boar'
+          : 'boss_mantis';
+    const tex = atlas.enemies[bKey];
+    if (tex) {
+      drawSprite(tex, en.x, en.y, en.rot, 0.5 * sx, 0.5 * sy, 1, spriteTint);
+    }
+  }
+
+  // Crisp Ink-Framed Boss HP Bar
+  const bw = 78;
   const pct = Math.max(0, en.hp / en.maxHp);
-  g.rect(en.x - bw / 2, en.y - en.r - 19, bw, 5.5).fill({ color: 0x0f172a, alpha: 0.88 });
-  g.rect(en.x - bw / 2, en.y - en.r - 19, bw * pct, 5.5).fill({ color: rimCol, alpha: 1 });
+  g.rect(en.x - bw / 2 - 1.5, en.y - en.r - 21.5, bw + 3, 8.5).fill({ color: 0x120d18, alpha: 0.95 });
+  g.rect(en.x - bw / 2, en.y - en.r - 20, bw * pct, 5.5).fill({ color: 0xe04f3e, alpha: 1 });
 }

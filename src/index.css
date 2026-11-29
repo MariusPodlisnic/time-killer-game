@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --lacquer-deep: #070612;
-  --lacquer-mid: #111024;
-  --lacquer-card: rgba(18, 17, 36, 0.86);
-  --gold-bright: #f7df9c;
-  --gold-warm: #d4a853;
-  --gold-dim: rgba(212, 168, 83, 0.34);
-  --ivory: #f6f0e4;
+  --ink-deep: #131116;
+  --ink-panel: #19161e;
+  --ink-card: #211d27;
+  --washi-ivory: #f3ece0;
+  --washi-muted: #b6aa98;
+  --vermilion: #e04f3e;
+  --vermilion-deep: #8c2319;
+  --brass: #d9a441;
+  --brass-soft: #f2d594;
 }
 
 html,
@@ -21,78 +23,98 @@ body,
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  background-color: var(--lacquer-deep);
-  color: var(--ivory);
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  background-color: var(--ink-deep);
+  color: var(--washi-ivory);
+  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 .font-display {
-  font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
-  letter-spacing: 0.08em;
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  font-variation-settings: "SOFT" 45, "WONK" 1;
 }
 
-/* Handcrafted Celestial Lacquer Panel */
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Tactile Woven Sumi-Ink & Washi Printmaker Plaque */
 .sanctuary-panel {
   position: relative;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(212, 168, 83, 0.11), transparent 58%),
-    linear-gradient(180deg, rgba(19, 17, 38, 0.96) 0%, rgba(9, 8, 21, 0.98) 100%);
-  border: 1px solid rgba(212, 168, 83, 0.36);
+  background-color: rgba(23, 20, 28, 0.96);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(35, 30, 42, 0.96) 0%, rgba(19, 16, 23, 0.98) 100%);
+  border: 1.5px solid rgba(217, 164, 65, 0.42);
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(247, 223, 156, 0.28),
-    inset 0 0 24px rgba(212, 168, 83, 0.05);
+    0 24px 56px rgba(6, 4, 10, 0.8),
+    inset 0 0 0 4px rgba(19, 16, 23, 0.92),
+    inset 0 0 0 5px rgba(217, 164, 65, 0.18);
 }
 
-/* Etched Lacquer Interactive Card */
+/* Crisp Architectural Ink-Ruled Interactive Plaque */
 .sanctuary-card {
-  background: linear-gradient(180deg, rgba(26, 24, 50, 0.72) 0%, rgba(13, 12, 28, 0.88) 100%);
-  border: 1px solid rgba(212, 168, 83, 0.22);
-  box-shadow: inset 0 1px 0 rgba(247, 223, 156, 0.14);
+  background-color: rgba(29, 25, 35, 0.9);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(37, 32, 44, 0.88) 0%, rgba(22, 19, 27, 0.94) 100%);
+  border: 1px solid rgba(243, 236, 224, 0.14);
+  box-shadow:
+    0 4px 12px rgba(5, 4, 9, 0.45),
+    inset 0 1px 0 rgba(243, 236, 224, 0.08);
 }
 
-/* Signature Burnished Gold Primary Button */
+/* Signature Tactile Vermilion Cinnabar Seal Primary Button (Physical 3D Bevel Press!) */
 .btn-gilded {
   position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, #e5bf6b 0%, #b8842e 100%);
-  border: 1px solid #fbe8b6;
-  color: #140f07;
+  background: linear-gradient(180deg, #ea5d4b 0%, #cc3d2e 100%);
+  border: 1.5px solid #f7a697;
+  color: #fffaf2;
+  text-shadow: 0 1px 2px rgba(74, 15, 10, 0.65);
   box-shadow:
-    0 8px 26px rgba(212, 168, 83, 0.32),
-    inset 0 1px 0 rgba(255, 250, 232, 0.7),
-    inset 0 -2px 0 rgba(102, 66, 14, 0.45);
+    0 4px 0 #7b1f16,
+    0 10px 24px rgba(224, 79, 62, 0.34),
+    inset 0 1px 0 rgba(255, 238, 228, 0.38);
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 120ms ease;
 }
 
-.btn-gilded::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 252, 236, 0.35) 50%, transparent 75%);
-  transform: translateX(-120%);
-  animation: shimmer-sweep 4.2s ease-in-out infinite;
-  pointer-events: none;
+.btn-gilded:hover {
+  filter: brightness(1.06);
 }
 
-/* Secondary Obsidian Lacquer Button with Gold Hairline */
+.btn-gilded:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #7b1f16,
+    0 4px 12px rgba(224, 79, 62, 0.28);
+}
+
+/* Secondary Sumi-Ink Letterpress Plaque Button */
 .btn-lacquer {
-  background: linear-gradient(180deg, rgba(24, 22, 46, 0.88) 0%, rgba(11, 10, 24, 0.94) 100%);
-  border: 1px solid rgba(212, 168, 83, 0.32);
-  color: #f3e7ce;
-  box-shadow: inset 0 1px 0 rgba(247, 223, 156, 0.16);
+  background: linear-gradient(180deg, rgba(38, 33, 45, 0.94) 0%, rgba(23, 20, 29, 0.96) 100%);
+  border: 1px solid rgba(217, 164, 65, 0.3);
+  color: #f3ece0;
+  box-shadow:
+    0 2px 0 rgba(8, 6, 12, 0.78),
+    inset 0 1px 0 rgba(243, 236, 224, 0.1);
+  transition: transform 90ms ease, border-color 140ms ease;
 }
 
 .btn-lacquer:hover {
-  border-color: rgba(247, 223, 156, 0.58);
+  border-color: rgba(242, 213, 148, 0.62);
 }
 
-@keyframes shimmer-sweep {
-  0%, 62% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(130%);
-  }
+.btn-lacquer:active {
+  transform: translateY(1.5px);
+}
+
+/* Authentic Woodblock Vermilion Hanko Stamp Badge */
+.hanko-seal {
+  border: 1.5px solid #f39588;
+  background: linear-gradient(155deg, #e04f3e 0%, #b52d21 100%);
+  color: #fff6ed;
+  box-shadow:
+    0 2px 10px rgba(224, 79, 62, 0.4),
+    inset 0 0 0 1.5px rgba(120, 24, 16, 0.45);
 }
 
 /* Clean Thin Custom Scrollbar for Modals */
@@ -103,6 +125,6 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(212, 168, 83, 0.32);
-  border-radius: 999px;
+  background: rgba(217, 164, 65, 0.34);
+  border-radius: 2px;
 }

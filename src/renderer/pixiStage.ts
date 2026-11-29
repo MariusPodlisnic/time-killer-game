@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture, TilingSprite } from 'pixi.js';
 import type { GameEvent, GameEventBus, MapId, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
 import { BIOMES, getMapDefinition } from '../data/biomes';
 import { RIBBON_SKINS } from '../data/ribbons';
@@ -14,6 +14,7 @@ import { drawBiomeBackdrop, drawBiomeGround } from './biomeRenderer';
 import { drawEnemy } from './enemyRenderer';
 import { drawMapObjects, drawMapTerrain } from './mapFeatureRenderer';
 import { drawSpiritAnimal } from './spiritRenderer';
+import { buildPainterlyAtlas, type DecalKind, type PainterlyAtlas } from './textureAtlas';
 
 interface StarFlareFx {
   x: number;
@@ -54,6 +55,14 @@ interface PopupFx {
   wx: number;
   wy: number;
   life: number;
+  maxLife: number;
+}
+
+interface GroundDecalFx {
+  sprite: Sprite;
+  life: number;
+  maxLife: number;
+  baseAlpha: number;
 }
 
 interface BgStar {
@@ -70,24 +79,6 @@ interface AmbientMote {
   vy: number;
   size: number;
   phase: number;
-}
-
-function createSoftGlowTexture(): Texture {
-  const size = 128;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.42)');
-    grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.1)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
-  return Texture.from(c);
 }
 
 function hslToHex(h: number, s: number, l: number): number {
@@ -148,10 +139,20 @@ function lerpColor(a: number, b: number, t: number): number {
  */
 export class PixiStageRenderer {
   private app: Application | null = null;
+  private atlas: PainterlyAtlas | null = null;
+  private floorTile: TilingSprite | null = null;
+  private overlayTile: TilingSprite | null = null;
+  private grainTile: TilingSprite | null = null;
+  private vignetteSprite: Sprite | null = null;
+  private activeFloorMapId: MapId = 'whispering_grove';
+
   private worldLayer = new Container();
+  private decalLayer = new Container();
   private glowLayer = new Container();
+  private spriteLayer = new Container();
   private bgGraphics = new Graphics();
   private gridGraphics = new Graphics();
+  private ribbonInkGraphics = new Graphics();
   private ribbonGraphics = new Graphics();
   private zoneGraphics = new Graphics();
   private entityGraphics = new Graphics();
@@ -162,6 +163,10 @@ export class PixiStageRenderer {
   private glowTexture: Texture | null = null;
   private glowPool: Sprite[] = [];
   private glowUsed = 0;
+  private spritePool: Sprite[] = [];
+  private spriteUsed = 0;
+  private decals: GroundDecalFx[] = [];
+  private stampedSpellFxIds = new Set<number>();
 
   private camX = 0;
   private camY = 0;
@@ -210,19 +215,59 @@ export class PixiStageRenderer {
     this.ribbonGraphics.blendMode = 'add';
     this.fxGraphics.blendMode = 'add';
     this.glowLayer.blendMode = 'add';
-    this.glowTexture = createSoftGlowTexture();
 
+    this.atlas = buildPainterlyAtlas();
+    this.glowTexture = this.atlas.softGlow;
+
+    const sw = app.screen.width;
+    const sh = app.screen.height;
+    this.floorTile = new TilingSprite({
+      texture: this.atlas.floors[this.activeFloorMapId],
+      width: sw,
+      height: sh,
+    });
+    this.overlayTile = new TilingSprite({
+      texture: this.atlas.overlays[this.activeFloorMapId],
+      width: sw,
+      height: sh,
+    });
+    this.overlayTile.alpha = 0.78;
+
+    this.grainTile = new TilingSprite({
+      texture: this.atlas.paperGrain,
+      width: sw,
+      height: sh,
+    });
+    this.grainTile.alpha = 0.55;
+
+    this.vignetteSprite = new Sprite(this.atlas.vignette);
+    this.vignetteSprite.width = sw;
+    this.vignetteSprite.height = sh;
+    this.vignetteSprite.alpha = 0.82;
+
+    // 1. Hand-painted seamless biome floor + subtle atmospheric sky/landmark detail
+    app.stage.addChild(this.floorTile);
     app.stage.addChild(this.bgGraphics);
     app.stage.addChild(this.gridGraphics);
+
+    // 2. World space: persistent combat decals -> zones -> ribbon ink/silk -> articulated entities -> painted sprites -> FX -> popups
     this.worldLayer.addChild(
+      this.decalLayer,
       this.zoneGraphics,
       this.glowLayer,
+      this.ribbonInkGraphics,
       this.ribbonGraphics,
       this.entityGraphics,
+      this.spriteLayer,
       this.fxGraphics,
       this.popupLayer,
     );
     app.stage.addChild(this.worldLayer);
+
+    // 3. Foreground diorama depth: canopy shadows / caustics -> washi paper grain -> cinematic vignette -> joystick/beacons
+    app.stage.addChild(this.overlayTile);
+    app.stage.addChild(this.grainTile);
+    app.stage.addChild(this.vignetteSprite);
     app.stage.addChild(this.stickGraphics);
 
     this.stars = Array.from({ length: 75 }, () => ({
@@ -246,6 +291,61 @@ export class PixiStageRenderer {
 
   private beginGlowFrame(): void {
     this.glowUsed = 0;
+    this.spriteUsed = 0;
+  }
+
+  private drawEntitySprite(
+    texture: Texture,
+    x: number,
+    y: number,
+    rotation: number,
+    scaleX: number,
+    scaleY: number,
+    alpha = 1,
+    tint = 0xffffff,
+  ): void {
+    if (this.spriteUsed >= 320) return;
+    let sp = this.spritePool[this.spriteUsed];
+    if (!sp) {
+      sp = new Sprite(texture);
+      sp.anchor.set(0.5);
+      this.spriteLayer.addChild(sp);
+      this.spritePool.push(sp);
+    } else if (sp.texture !== texture) {
+      sp.texture = texture;
+    }
+    sp.visible = true;
+    sp.position.set(x, y);
+    sp.rotation = rotation;
+    sp.scale.set(scaleX, scaleY);
+    sp.alpha = alpha;
+    sp.tint = tint;
+    this.spriteUsed += 1;
+  }
+
+  private stampGroundDecal(
+    kind: DecalKind,
+    x: number,
+    y: number,
+    radius: number,
+    rot = Math.random() * Math.PI * 2,
+    duration = 7.5,
+  ): void {
+    if (!this.atlas) return;
+    if (this.decals.length >= 44) {
+      const oldest = this.decals.shift();
+      oldest?.sprite.destroy();
+    }
+    const sp = new Sprite(this.atlas.decals[kind]);
+    sp.anchor.set(0.5);
+    sp.position.set(x, y);
+    sp.rotation = rot;
+    const sc = Math.max(0.32, (radius * 2) / 140);
+    sp.scale.set(sc);
+    const baseAlpha = kind === 'frost' ? 0.68 : 0.78;
+    sp.alpha = baseAlpha;
+    this.decalLayer.addChild(sp);
+    this.decals.push({ sprite: sp, life: duration, maxLife: duration, baseAlpha });
   }
 
   private addGlow(x: number, y: number, radius: number, color: number, alpha = 0.5): void {
@@ -270,6 +370,9 @@ export class PixiStageRenderer {
     for (let i = this.glowUsed; i < this.glowPool.length; i++) {
       this.glowPool[i].visible = false;
     }
+    for (let i = this.spriteUsed; i < this.spritePool.length; i++) {
+      this.spritePool[i].visible = false;
+    }
   }
 
   public destroy(): void {
@@ -278,6 +381,10 @@ export class PixiStageRenderer {
     this.detachEvents = null;
     for (const p of this.popups) p.textObj.destroy();
     this.popups = [];
+    for (const d of this.decals) d.sprite.destroy();
+    this.decals = [];
+    this.atlas?.destroy();
+    this.atlas = null;
     if (this.app) {
       try {
         this.app.destroy(true, { children: true });
@@ -308,6 +415,7 @@ export class PixiStageRenderer {
   private handleEvent(ev: GameEvent): void {
     if (ev.type === 'loop_snap') {
       this.flashPolys.push({ poly: ev.poly, color: ev.color, life: 1 });
+      this.stampGroundDecal('ink', ev.x, ev.y, 46 + Math.min(40, ev.hits * 4));
       const big = ev.hits >= 4;
       this.shockwaves.push({
         x: ev.x,
@@ -363,6 +471,7 @@ export class PixiStageRenderer {
         life: ev.isBoss ? 1.05 : 0.65,
       });
       if (ev.isBoss) {
+        this.stampGroundDecal('crater', ev.x, ev.y, 92, 0, 12);
         this.shake = 15;
         this.hitStopSec = 0.06;
         this.triggerScreenFlash(0xfde047, 0.3);
@@ -441,17 +550,19 @@ export class PixiStageRenderer {
 
   private spawnPopup(wx: number, wy: number, text: string, fillHex: string, fontSize: number): void {
     const style = new TextStyle({
-      fontFamily: '-apple-system, BlinkMacSystemFont, Inter, sans-serif',
+      fontFamily: "'Fraunces', 'Space Grotesk', Georgia, serif",
       fontSize,
       fontWeight: '800',
       fill: fillHex,
-      dropShadow: { color: fillHex, blur: 10, distance: 0, alpha: 0.8 },
+      stroke: { color: '#141019', width: Math.max(3, Math.round(fontSize * 0.24)), join: 'round' },
+      dropShadow: { color: '#0c0812', blur: 6, distance: 2, alpha: 0.72 },
     });
     const textObj = new Text({ text, style });
     textObj.anchor.set(0.5);
     textObj.position.set(wx, wy);
+    textObj.scale.set(0.6);
     this.popupLayer.addChild(textObj);
-    this.popups.push({ textObj, wx, wy, life: 1.2 });
+    this.popups.push({ textObj, wx, wy, life: 1.15, maxLife: 1.15 });
   }
 
   public render(
@@ -467,6 +578,23 @@ export class PixiStageRenderer {
     const biome = getMapDefinition(state.mapId);
     this.currentBgColor = lerpColor(this.currentBgColor, biome.bgEdge, Math.min(1, dt * 1.6));
     this.app.renderer.background.color = this.currentBgColor;
+
+    // Keep full-screen painterly TilingSprites & vignette sized to live viewport + synced to biome!
+    if (this.atlas && this.floorTile && this.overlayTile && this.grainTile && this.vignetteSprite) {
+      if (this.activeFloorMapId !== state.mapId) {
+        this.activeFloorMapId = state.mapId;
+        this.floorTile.texture = this.atlas.floors[state.mapId];
+        this.overlayTile.texture = this.atlas.overlays[state.mapId];
+      }
+      this.floorTile.width = w;
+      this.floorTile.height = h;
+      this.overlayTile.width = w;
+      this.overlayTile.height = h;
+      this.grainTile.width = w;
+      this.grainTile.height = h;
+      this.vignetteSprite.width = w;
+      this.vignetteSprite.height = h;
+    }
 
     // Far handcrafted atmospheric biome sky & parallax centerpiece (Nebula Planet, Solar Eclipse, Moonbeams, God Rays!)
     this.bgGraphics.clear();
@@ -534,7 +662,48 @@ export class PixiStageRenderer {
       h / 2 - this.camY * this.camZoom + sy,
     );
 
-    // Handcrafted infinite scrolling biome ground (mossy paths, constellations, underwater caustics, zen courtyard, sun temple!)
+    // Sync seamless painted biome floor 1:1 with camera + parallax canopy/caustic depth overlay!
+    if (this.floorTile && this.overlayTile) {
+      this.floorTile.tileScale.set(this.camZoom);
+      this.floorTile.tilePosition.set(
+        w / 2 - this.camX * this.camZoom + sx,
+        h / 2 - this.camY * this.camZoom + sy,
+      );
+      this.overlayTile.tileScale.set(this.camZoom * 1.15);
+      this.overlayTile.tilePosition.set(
+        w / 2 - this.camX * this.camZoom * 1.2 + this.time * 14,
+        h / 2 - this.camY * this.camZoom * 1.2 + Math.sin(this.time * 0.6) * 18,
+      );
+    }
+
+    // Stamp persistent ground decals whenever new craters, scorches, frost shatters, or slashes appear!
+    for (const sfx of state.spellFx) {
+      if (this.stampedSpellFxIds.has(sfx.id)) continue;
+      this.stampedSpellFxIds.add(sfx.id);
+      if (this.stampedSpellFxIds.size > 200) this.stampedSpellFxIds.clear();
+      if (sfx.kind === 'earth_crater') {
+        this.stampGroundDecal('crater', sfx.x, sfx.y, sfx.r * 0.85, sfx.angle, 9);
+      } else if (sfx.kind === 'meteor_drop' || sfx.kind === 'fire_blast') {
+        this.stampGroundDecal('scorch', sfx.x, sfx.y, sfx.r * 0.82, sfx.angle, 8.5);
+      } else if (sfx.kind === 'ice_shatter') {
+        this.stampGroundDecal('frost', sfx.x, sfx.y, sfx.r * 0.88, sfx.angle, 7.5);
+      } else if (sfx.kind === 'x_slash') {
+        this.stampGroundDecal('ink', sfx.x, sfx.y, 26, sfx.angle, 5.5);
+      }
+    }
+    for (let i = this.decals.length - 1; i >= 0; i--) {
+      const dec = this.decals[i];
+      dec.life -= dt;
+      if (dec.life <= 0) {
+        dec.sprite.destroy();
+        this.decals.splice(i, 1);
+        continue;
+      }
+      const fade = Math.min(1, dec.life / 2.2);
+      dec.sprite.alpha = dec.baseAlpha * fade;
+    }
+
+    // Subtle organic landmark accents over the painted biome floor
     this.gridGraphics.clear();
     drawBiomeGround(this.gridGraphics, w, h, state.mapId, this.camX, this.camY, this.camZoom, this.time);
 
@@ -579,7 +748,8 @@ export class PixiStageRenderer {
       }
     }
 
-    // 2. Multi-Layer Glowing Aurora Silk Ribbon (energizes with Flow Combo, Slipstream & Ult!)
+    // 2. Calligraphic Satin Silk Ribbon (sumi-ink backing shadow for crisp pop on painted ground + luminous silk!)
+    this.ribbonInkGraphics.clear();
     this.ribbonGraphics.clear();
     if (state.ribbon.length > 1) {
       const surge =
@@ -592,13 +762,36 @@ export class PixiStageRenderer {
         const b = state.ribbon[i];
         const col = sampleRibbonColor(state.ribbonSkinId, state.spiritId, frac, this.time);
 
+        // Sumi-ink ribbon shadow + solid satin silk core in normal blend mode so ribbon pops on bright/painted floors!
+        this.ribbonInkGraphics
+          .moveTo(a.x, a.y + 4)
+          .lineTo(b.x, b.y + 4)
+          .stroke({
+            color: 0x0d0912,
+            width: (5.5 + frac * 9.5) * Math.min(1.3, surge),
+            alpha: frac * 0.34,
+            cap: 'round',
+            join: 'round',
+          });
+        this.ribbonInkGraphics
+          .moveTo(a.x, a.y)
+          .lineTo(b.x, b.y)
+          .stroke({
+            color: col,
+            width: (3.2 + frac * 6.8) * Math.min(1.35, surge),
+            alpha: frac * 0.72,
+            cap: 'round',
+            join: 'round',
+          });
+
+        // Luminous additive silk aura + crisp ivory thread highlight
         this.ribbonGraphics
           .moveTo(a.x, a.y)
           .lineTo(b.x, b.y)
           .stroke({
             color: col,
-            width: (7 + frac * 14) * surge,
-            alpha: Math.min(0.46, frac * 0.28 * surge),
+            width: (7 + frac * 13) * surge,
+            alpha: Math.min(0.42, frac * 0.24 * surge),
             cap: 'round',
             join: 'round',
           });
@@ -606,13 +799,13 @@ export class PixiStageRenderer {
           .moveTo(a.x, a.y)
           .lineTo(b.x, b.y)
           .stroke({
-            color: 0xffffff,
-            width: (1.5 + frac * 3.4) * Math.min(1.4, surge),
-            alpha: frac * 0.88,
+            color: 0xfffdf6,
+            width: (1.4 + frac * 3.1) * Math.min(1.35, surge),
+            alpha: frac * 0.9,
             cap: 'round',
             join: 'round',
           });
-        // Luminous sparkle nodes traveling along charged ribbons!
+        // Gold-leaf flecks traveling along charged ribbons!
         if ((state.flowCombo >= 2 || state.slipstreamSec > 0 || state.ultimateActiveSec > 0) && i % 6 === Math.floor(this.time * 18) % 6) {
           this.fxGraphics.circle(b.x, b.y, 2.5 + frac * 2.5).fill({ color: 0xfef08a, alpha: frac * 0.9 });
         }
@@ -651,12 +844,23 @@ export class PixiStageRenderer {
       drawStarFlare(this.fxGraphics, ch.x, cy, 18, 0xfde047, 0.9, this.time * 2);
     }
 
-    // Enemies (6 Handcrafted Articulated Archetypes & 3 Bosses via enemyRenderer.ts)
+    const drawSpriteBound = (
+      tex: Texture,
+      x: number,
+      y: number,
+      rot: number,
+      scX: number,
+      scY: number,
+      a?: number,
+      tint?: number,
+    ) => this.drawEntitySprite(tex, x, y, rot, scX, scY, a, tint);
+
+    // Enemies (Articulated + High-DPI Shaded & Sumi-e Inked Creature Sprites!)
     for (const en of state.enemies) {
-      drawEnemy(this.entityGraphics, this.fxGraphics, en, this.time, addGlowBound);
+      drawEnemy(this.entityGraphics, this.fxGraphics, en, this.time, addGlowBound, this.atlas, drawSpriteBound);
     }
 
-    // High-Impact Spirit Summons, Orbitals & Styled Projectiles (via abilityFxRenderer.ts)
+    // High-Impact Physical Summons, Orbitals & Styled Projectiles
     drawAbilitySummons(
       this.entityGraphics,
       this.ribbonGraphics,
@@ -665,10 +869,12 @@ export class PixiStageRenderer {
       this.time,
       addGlowBound,
       lerpColor,
+      this.atlas,
+      drawSpriteBound,
     );
     drawAbilityProjectiles(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
-    // Active Spirit Animal (articulated via spiritRenderer.ts with live velocity & Ult aura!)
+    // Active Spirit Animal (Articulated Tails/Wings + High-DPI Shaded & Class-Equipped Hero Sprite!)
     const speedRatio = Math.min(1.4, Math.hypot(state.player.vx, state.player.vy) / Math.max(1, spirit.baseSpeed));
     drawSpiritAnimal(
       this.entityGraphics,
@@ -685,6 +891,8 @@ export class PixiStageRenderer {
         ultActive: state.ultimateActiveSec > 0,
       },
       addGlowBound,
+      this.atlas,
+      drawSpriteBound,
     );
 
     // 4. Dramatic Additive Ability FX (Nine-Tail Beams, Sky Bolts, Multi-Segment Lightning)
@@ -747,18 +955,21 @@ export class PixiStageRenderer {
       }
     }
 
-    // Floating Popups
+    // Floating Kinetic Popups (elastic pop-in scale curve!)
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const p = this.popups[i];
-      p.wy -= dt * 34;
+      p.wy -= dt * 36;
       p.life -= dt * 1.05;
       if (p.life <= 0) {
         p.textObj.destroy();
         this.popups.splice(i, 1);
         continue;
       }
+      const age = p.maxLife - p.life;
+      const popScale = age < 0.12 ? 0.65 + (age / 0.12) * 0.52 : Math.max(1, 1.17 - (age - 0.12) * 0.6);
+      p.textObj.scale.set(popScale);
       p.textObj.position.set(p.wx, p.wy);
-      p.textObj.alpha = Math.min(1, p.life);
+      p.textObj.alpha = Math.min(1, p.life * 1.4);
     }
 
     // 5. Screen Impact Flash + Floating Virtual Joystick + Off-Screen Beacons!
@@ -823,10 +1034,19 @@ export class PixiStageRenderer {
   ): void {
     this.worldLayer.scale.set(1);
     this.worldLayer.position.set(0, 0);
+    if (this.floorTile && this.overlayTile) {
+      const panX = this.time * 20;
+      const panY = Math.sin(this.time * 0.4) * 18;
+      this.floorTile.tileScale.set(0.95);
+      this.floorTile.tilePosition.set(-panX, -panY);
+      this.overlayTile.tileScale.set(1.1);
+      this.overlayTile.tilePosition.set(-panX * 1.25 + this.time * 10, -panY * 1.2);
+    }
     this.gridGraphics.clear();
     drawBiomeGround(this.gridGraphics, w, h, mapId, this.time * 22, Math.sin(this.time * 0.4) * 18, 0.92, this.time);
     this.zoneGraphics.clear();
     this.fxGraphics.clear();
+    this.ribbonInkGraphics.clear();
     this.ribbonGraphics.clear();
     this.entityGraphics.clear();
 
@@ -844,14 +1064,22 @@ export class PixiStageRenderer {
     for (let i = 1; i < pts.length; i++) {
       const frac = i / pts.length;
       const col = sampleRibbonColor(ribbonSkinId, spiritId, frac, this.time);
+      this.ribbonInkGraphics
+        .moveTo(pts[i - 1].x, pts[i - 1].y + 4)
+        .lineTo(pts[i].x, pts[i].y + 4)
+        .stroke({ color: 0x0d0912, width: 4 + frac * 8, alpha: frac * 0.34, cap: 'round' });
+      this.ribbonInkGraphics
+        .moveTo(pts[i - 1].x, pts[i - 1].y)
+        .lineTo(pts[i].x, pts[i].y)
+        .stroke({ color: col, width: 2.8 + frac * 6.4, alpha: frac * 0.72, cap: 'round' });
       this.ribbonGraphics
         .moveTo(pts[i - 1].x, pts[i - 1].y)
         .lineTo(pts[i].x, pts[i].y)
-        .stroke({ color: col, width: 4 + frac * 11, alpha: frac * 0.3, cap: 'round' });
+        .stroke({ color: col, width: 4 + frac * 11, alpha: frac * 0.26, cap: 'round' });
       this.ribbonGraphics
         .moveTo(pts[i - 1].x, pts[i - 1].y)
         .lineTo(pts[i].x, pts[i].y)
-        .stroke({ color: 0xffffff, width: 1.2 + frac * 2.6, alpha: frac * 0.78, cap: 'round' });
+        .stroke({ color: 0xfffdf6, width: 1.2 + frac * 2.6, alpha: frac * 0.85, cap: 'round' });
     }
 
     const head = pts[pts.length - 1];
@@ -869,9 +1097,11 @@ export class PixiStageRenderer {
         hurt: false,
         alpha: 1,
         speedRatio: 0.78,
-        scale: 1.32,
+        scale: 1.38,
       },
       (gx, gy, gr, gcol, ga) => this.addGlow(gx, gy, gr, gcol, ga),
+      this.atlas,
+      (tex, x, y, rot, scX, scY, a, tint) => this.drawEntitySprite(tex, x, y, rot, scX, scY, a, tint),
     );
   }
 }

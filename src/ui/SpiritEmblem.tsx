@@ -20,11 +20,11 @@ export function SpiritEmblem({ spiritId, size = 38 }: SpiritEmblemProps) {
       style={{
         width: size,
         height: size,
-        borderColor: `${p}66`,
-        background: `radial-gradient(circle at 35% 30%, ${p}33, #090b1a 78%)`,
-        boxShadow: `0 0 14px ${p}33`,
+        borderColor: `${p}88`,
+        background: `radial-gradient(circle at 35% 30%, ${p}28, #16131c 78%)`,
+        boxShadow: `inset 0 1px 0 rgba(243, 236, 224, 0.14)`,
       }}
-      className="grid shrink-0 place-items-center rounded-xl border"
+      className="grid shrink-0 place-items-center rounded-lg border"
     >
       <svg
         width={Math.round(size * 0.72)}

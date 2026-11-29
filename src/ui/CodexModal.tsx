@@ -30,11 +30,11 @@ export function CodexModal({
   const allEvolutions = Object.values(SKILL_REGISTRY).filter((s) => s.evolutionName);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/86 p-3.5 backdrop-blur-md">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/86 p-3.5 backdrop-blur-sm">
       <SanctuaryPanel className="flex max-h-[92%] w-full max-w-sm flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-black tracking-[0.16em] text-[#fbe8b6]">
-            CODEX & RIBBONS
+          <h2 className="font-display text-sm font-black tracking-[0.08em] text-[#fffaf2]">
+            ARCHIVE & RIBBONS
           </h2>
           <EssenceBadge essence={save.essence} />
         </div>

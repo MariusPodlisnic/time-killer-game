@@ -1,7 +1,8 @@
 import type { Graphics } from 'pixi.js';
 import type { RunState } from '../core/types';
-import type { AddGlowFn } from './enemyRenderer';
+import type { AddGlowFn, DrawSpriteFn } from './enemyRenderer';
 import { drawSpiritAnimal } from './spiritRenderer';
+import type { PainterlyAtlas } from './textureAtlas';
 
 export type LerpColorFn = (a: number, b: number, t: number) => number;
 
@@ -283,6 +284,8 @@ export function drawAbilitySummons(
   time: number,
   addGlow: AddGlowFn,
   lerpColor: LerpColorFn,
+  atlas?: PainterlyAtlas | null,
+  drawSprite?: DrawSpriteFn,
 ): void {
   // Mizu's Multi-Layered Blooming Lotuses
   for (const l of state.lotuses) {
@@ -342,6 +345,8 @@ export function drawAbilitySummons(
         speedRatio: 0.4,
       },
       addGlow,
+      atlas,
+      drawSprite,
     );
   }
 
@@ -494,63 +499,65 @@ export function drawAbilitySummons(
     }
 
     if (sm.kind === 'ballista') {
-      // Pivoting Mechanical Spirit Ballista Turret (tripod + crossbow limbs + taut bowstring + siege bolt!)
+      // Pivoting Mechanical Spirit Ballista Turret (shaded oak & brass sprite + live taut bowstring & bolt!)
       addGlow(sm.x, sm.y, 34, overcharged ? 0xfde047 : 0xc4b5fd, overcharged ? 0.55 : 0.34);
-      entityG.ellipse(sm.x, sm.y + 10, 14, 7).fill({ color: 0x02020a, alpha: 0.48 });
-      // Carved stone/wood tripod base
-      entityG
-        .circle(sm.x, sm.y, 11)
-        .fill({ color: 0x1e1938, alpha: 0.96 })
-        .stroke({ color: 0xd4a853, width: 2 });
+      entityG.ellipse(sm.x, sm.y + 11, 16, 7.5).fill({ color: 0x0b0812, alpha: 0.52 });
       const pull = sm.recoil * 6;
-      // Pivoting Crossbow Bow-Arms
-      entityG
-        .moveTo(...sp(11, -16))
-        .lineTo(...sp(4, -5))
-        .lineTo(...sp(4, 5))
-        .lineTo(...sp(11, 16))
-        .stroke({ color: 0xfde68a, width: 3.4, cap: 'round', join: 'round' });
-      // Taut Glowing Bowstring
+      if (atlas && drawSprite) {
+        const kick = 1 - sm.recoil * 0.16;
+        drawSprite(
+          atlas.summons.ballista,
+          sm.x - c * (sm.recoil * 4),
+          sm.y - s * (sm.recoil * 4),
+          sm.aimAngle,
+          0.48 * kick,
+          0.48 * (1 + sm.recoil * 0.12),
+          1,
+          overcharged ? 0xfff5c2 : 0xffffff,
+        );
+      } else {
+        entityG.circle(sm.x, sm.y, 11).fill({ color: 0x1e1938, alpha: 0.96 }).stroke({ color: 0xd4a853, width: 2 });
+      }
+      // Live snapping glowing bowstring + loaded golden siege bolt tip!
       fxG
-        .moveTo(...sp(11, -16))
+        .moveTo(...sp(8, -17))
         .lineTo(...sp(-7 + pull, 0))
-        .lineTo(...sp(11, 16))
-        .stroke({ color: overcharged ? 0xffffff : 0x38bdf8, width: 1.6, alpha: 0.92 });
-      // Central Rail & Loaded Golden Siege Bolt!
-      entityG
-        .moveTo(...sp(-11, 0))
-        .lineTo(...sp(17 - pull, 0))
-        .stroke({ color: 0xfbbf24, width: 3, cap: 'round' });
-      fxG.circle(...sp(18 - pull, 0), 3).fill({ color: 0xffffff, alpha: 0.95 });
+        .lineTo(...sp(8, 17))
+        .stroke({ color: overcharged ? 0xffffff : 0x38bdf8, width: 1.8, alpha: 0.94 });
+      fxG.circle(...sp(18 - pull, 0), 3).fill({ color: 0xfffbeb, alpha: 0.95 });
     } else if (sm.kind === 'mortar') {
-      // Celestial Bronze-Gold Artillery Mortar Cauldron
+      // Celestial Bronze-Gold Artillery Mortar Cauldron with recoil squash-and-stretch!
       const r = 15 - sm.recoil * 3;
       addGlow(sm.x, sm.y, 38, 0xfbbf24, 0.42);
-      entityG.ellipse(sm.x, sm.y + 11, 16, 8).fill({ color: 0x02020a, alpha: 0.5 });
-      entityG
-        .circle(sm.x, sm.y, r)
-        .fill({ color: 0x26170b, alpha: 0.97 })
-        .stroke({ color: 0xfbbf24, width: 2.6 });
-      entityG.circle(sm.x, sm.y, r * 0.58).fill({ color: 0x0c0704, alpha: 0.95 });
+      entityG.ellipse(sm.x, sm.y + 12, 18, 8.5).fill({ color: 0x0b0812, alpha: 0.52 });
+      if (atlas && drawSprite) {
+        const sq = 1 + sm.recoil * 0.22;
+        drawSprite(atlas.summons.mortar, sm.x, sm.y, 0, 0.48 * sq, 0.48 / sq, 1, overcharged ? 0xfff5c2 : 0xffffff);
+      } else {
+        entityG.circle(sm.x, sm.y, r).fill({ color: 0x26170b, alpha: 0.97 }).stroke({ color: 0xfbbf24, width: 2.6 });
+      }
       fxG.circle(sm.x, sm.y, r * 0.35).fill({ color: 0xfde047, alpha: 0.85 });
     } else if (sm.kind === 'golem') {
-      // Autonomous Armored Starforged Sentinel Golem (pauldrons + rune core + twin fists!)
+      // Autonomous Armored Starforged Rune Golem (carved stone bust sprite + punching gauntlets!)
       const bob = Math.sin(time * 6 + sm.id) * 2.5;
       const punch = sm.recoil * 10;
       addGlow(sm.x, sm.y + bob, 40, 0x818cf8, 0.48);
-      entityG.ellipse(sm.x, sm.y + 16, 17, 8).fill({ color: 0x02020a, alpha: 0.5 });
-      // Armored Torso & Broad Shoulders
-      entityG
-        .poly([...sp(12, 0), ...sp(4, -17), ...sp(-10, -14), ...sp(-13, 0), ...sp(-10, 14), ...sp(4, 17)])
-        .fill({ color: 0x1e1b4b, alpha: 0.97 })
-        .stroke({ color: 0xc4b5fd, width: 2.4 });
-      // Twin floating gauntlets punching forward!
-      for (const side of [-1, 1]) {
-        const [fx, fy] = sp(14 + punch, side * 15);
+      entityG.ellipse(sm.x, sm.y + 18, 19, 9).fill({ color: 0x0b0812, alpha: 0.52 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.golem, sm.x, sm.y + bob, 0, 0.54, 0.54, 1, overcharged ? 0xfff5c2 : 0xffffff);
+      } else {
         entityG
-          .circle(fx, fy, 6.2)
-          .fill({ color: 0xfde68a, alpha: 0.96 })
-          .stroke({ color: 0x818cf8, width: 1.8 });
+          .poly([...sp(12, 0), ...sp(4, -17), ...sp(-10, -14), ...sp(-13, 0), ...sp(-10, 14), ...sp(4, 17)])
+          .fill({ color: 0x1e1b4b, alpha: 0.97 })
+          .stroke({ color: 0xc4b5fd, width: 2.4 });
+      }
+      // Twin floating stone-and-gold gauntlets punching forward!
+      for (const side of [-1, 1]) {
+        const [fx, fy] = sp(14 + punch, side * 16);
+        entityG
+          .circle(fx, fy, 6.4)
+          .fill({ color: 0xd9a441, alpha: 0.98 })
+          .stroke({ color: 0x16111d, width: 2 });
       }
       drawStarFlare(fxG, sm.x, sm.y + bob, 11, 0xfde047, 0.95, time * 2);
     } else if (sm.kind === 'prism') {
@@ -558,63 +565,61 @@ export function drawAbilitySummons(
       const beams = sm.evolved ? 4 : 2;
       const len = (sm.evolved ? 190 : 145) * (1 + state.skills.titanReach * 0.16);
       addGlow(sm.x, sm.y, 38, 0x22d3ee, 0.52);
+      entityG.ellipse(sm.x, sm.y + 11, 15, 7).fill({ color: 0x0b0812, alpha: 0.46 });
       for (let b = 0; b < beams; b++) {
         const a = sm.aimAngle + (Math.PI * 2 * b) / beams;
         const ex = sm.x + Math.cos(a) * len;
         const ey = sm.y + Math.sin(a) * len;
-        fxG.moveTo(sm.x, sm.y).lineTo(ex, ey).stroke({ color: 0x22d3ee, width: 11, alpha: 0.28, cap: 'round' });
+        fxG.moveTo(sm.x, sm.y).lineTo(ex, ey).stroke({ color: 0x22d3ee, width: 11, alpha: 0.3, cap: 'round' });
         fxG.moveTo(sm.x, sm.y).lineTo(ex, ey).stroke({ color: 0xffffff, width: 2.8, alpha: 0.95, cap: 'round' });
         fxG.circle(ex, ey, 4).fill({ color: 0x67e8f9, alpha: 0.9 });
       }
-      entityG
-        .poly([sm.x, sm.y - 13, sm.x + 11, sm.y, sm.x, sm.y + 13, sm.x - 11, sm.y])
-        .fill({ color: 0x0f172a, alpha: 0.96 })
-        .stroke({ color: 0x67e8f9, width: 2.4 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.prism, sm.x, sm.y, sm.aimAngle * 0.5, 0.46, 0.46, 1, 0xffffff);
+      } else {
+        entityG
+          .poly([sm.x, sm.y - 13, sm.x + 11, sm.y, sm.x, sm.y + 13, sm.x - 11, sm.y])
+          .fill({ color: 0x0f172a, alpha: 0.96 })
+          .stroke({ color: 0x67e8f9, width: 2.4 });
+      }
       drawStarFlare(fxG, sm.x, sm.y, 13, 0x22d3ee, 0.95, sm.aimAngle);
     } else if (sm.kind === 'arcMine') {
-      // Blinking Hexagonal Voltaic Proximity Mine
+      // Riveted Brass Voltaic Proximity Mine
       const blink = 0.5 + 0.5 * Math.sin(time * 14 + sm.id);
       addGlow(sm.x, sm.y, 26, 0xe879f9, 0.3 + blink * 0.35);
-      const pts: number[] = [];
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI * 2 * k) / 6;
-        pts.push(sm.x + Math.cos(a) * 11, sm.y + Math.sin(a) * 11);
+      entityG.ellipse(sm.x, sm.y + 8, 12, 5.5).fill({ color: 0x0b0812, alpha: 0.46 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.arcMine, sm.x, sm.y, time * 0.6, 0.44, 0.44, 1, 0xffffff);
       }
-      entityG.poly(pts).fill({ color: 0x160f2e, alpha: 0.96 }).stroke({ color: 0xe879f9, width: 2 });
       fxG.circle(sm.x, sm.y, 4.5).fill({ color: blink > 0.5 ? 0xffffff : 0x22d3ee, alpha: 0.95 });
-      entityG.circle(sm.x, sm.y, 36).stroke({ color: 0xe879f9, width: 1, alpha: 0.22 + blink * 0.2 });
+      entityG.circle(sm.x, sm.y, 36).stroke({ color: 0xe879f9, width: 1.1, alpha: 0.22 + blink * 0.2 });
     } else if (sm.kind === 'sigil') {
-      // Aurelia's Glowing Arcane Floor Trap Rune Mandala!
+      // Aurelia's Painted Calligraphic Arcane Floor Trap Seal!
       const armed = sm.life < sm.maxLife - 0.55;
       const col = armed ? 0xfde047 : 0xf97316;
       addGlow(sm.x, sm.y, sm.r * 1.15, col, armed ? 0.38 : 0.2);
+      if (atlas && drawSprite) {
+        const sScale = (sm.r / 42) * 0.72;
+        drawSprite(atlas.summons.sigil, sm.x, sm.y, time * (armed ? 1.4 : 0.45), sScale, sScale, armed ? 0.95 : 0.55, 0xffffff);
+      }
       entityG
         .circle(sm.x, sm.y, sm.r * 0.72)
         .fill({ color: col, alpha: armed ? 0.14 : 0.06 })
         .stroke({ color: col, width: armed ? 2.4 : 1.5, alpha: armed ? 0.9 : 0.5 });
-      // Inscribed Arcane Triangle inside circle
-      const tPts: number[] = [];
-      for (let v = 0; v < 3; v++) {
-        const a = time * (armed ? 2.2 : 0.8) + (Math.PI * 2 * v) / 3;
-        tPts.push(sm.x + Math.cos(a) * sm.r * 0.62, sm.y + Math.sin(a) * sm.r * 0.62);
-      }
-      fxG.poly(tPts).stroke({ color: 0xfef08a, width: 1.8, alpha: armed ? 0.9 : 0.45 });
     } else if (sm.kind === 'banner') {
       // Sylva's Planted Paladin War-Banner Standard + Healing Aura Ring!
       const rad = sm.r * (1 + state.skills.titanReach * 0.16);
       addGlow(sm.x, sm.y, rad * 0.85, 0x34d399, 0.26);
       entityG
         .circle(sm.x, sm.y, rad)
-        .fill({ color: 0x10b981, alpha: 0.09 })
-        .stroke({ color: 0x34d399, width: 1.8, alpha: 0.55 });
-      // Vertical golden staff + waving emerald battle pennant
-      const wave = Math.sin(time * 8 + sm.id) * 4;
-      entityG.moveTo(sm.x, sm.y + 8).lineTo(sm.x, sm.y - 28).stroke({ color: 0xfde68a, width: 3, cap: 'round' });
-      entityG
-        .poly([sm.x, sm.y - 26, sm.x + 20, sm.y - 20 + wave, sm.x + 15, sm.y - 10 + wave * 0.6, sm.x, sm.y - 12])
-        .fill({ color: 0x10b981, alpha: 0.95 })
-        .stroke({ color: 0xfde68a, width: 1.5 });
-      fxG.circle(sm.x, sm.y - 29, 3.5).fill({ color: 0xfde047, alpha: 0.95 });
+        .fill({ color: 0x10b981, alpha: 0.1 })
+        .stroke({ color: 0x34d399, width: 2, alpha: 0.6 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.banner, sm.x, sm.y - 8, Math.sin(time * 5 + sm.id) * 0.06, 0.58, 0.58, 1, 0xffffff);
+      } else {
+        entityG.moveTo(sm.x, sm.y + 8).lineTo(sm.x, sm.y - 28).stroke({ color: 0xfde68a, width: 3, cap: 'round' });
+      }
+      fxG.circle(sm.x, sm.y - 31, 3.8).fill({ color: 0xfde047, alpha: 0.95 });
     }
   }
 
@@ -831,7 +836,11 @@ export function drawAbilityProjectiles(
         .stroke({ color: 0x38bdf8, width: 2 });
       fxG.moveTo(...sp(p.r * 2.1, 0)).lineTo(...sp(-p.r, 0)).stroke({ color: 0xffffff, width: 1.6, alpha: 0.95 });
     } else if (p.style === 'fireball' || p.style === 'mortarShell') {
-      // Aurelia's Blazing Pyroblast Magma Orb / Noctis's Celestial Mortar Shell!
+      // Aurelia's Blazing Pyroblast Magma Orb / Noctis's Parabolic Celestial Mortar Shell!
+      if (p.style === 'mortarShell') {
+        // Real ground shadow beneath the lobbed mortar shell for 3D aerial arc readability!
+        entityG.ellipse(p.x, p.y + 18, p.r * 1.1, p.r * 0.48).fill({ color: 0x0b0812, alpha: 0.45 });
+      }
       const [tx, ty] = sp(-28, 0);
       addGlow(p.x, p.y, p.r * 3.4, p.color, 0.65);
       fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: p.r * 1.9, alpha: 0.5, cap: 'round' });
@@ -940,7 +949,7 @@ export function drawAdditiveAbilityFx(
     const prog = 1 - pct;
 
     if (sfx.kind === 'melee_arc') {
-      // Sweeping Crescent Katana / Heavy Greataxe Smear Arc!
+      // Bold Calligraphic Sumi-e Brush Crescent Smear + Flying Ink Droplets (Okami/Hades style!)
       const halfSpan = Math.PI * 0.58;
       const steps = 16;
       const outerPts: number[] = [];
@@ -948,15 +957,15 @@ export function drawAdditiveAbilityFx(
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const a = sfx.angle - halfSpan + t * halfSpan * 2;
-        const edgeThick = Math.sin(t * Math.PI) * (sfx.r * 0.28);
+        const edgeThick = Math.sin(t * Math.PI) * (sfx.r * 0.34);
         outerPts.push(sfx.x + Math.cos(a) * sfx.r, sfx.y + Math.sin(a) * sfx.r);
         innerPts.unshift(
           sfx.x + Math.cos(a) * Math.max(10, sfx.r - edgeThick),
           sfx.y + Math.sin(a) * Math.max(10, sfx.r - edgeThick),
         );
       }
-      fxG.poly([...outerPts, ...innerPts]).fill({ color: sfx.color, alpha: pct * 0.58 });
-      // Razor pure-white leading blade crescent edge!
+      fxG.poly([...outerPts, ...innerPts]).fill({ color: sfx.color, alpha: pct * 0.68 });
+      // Razor ivory-white calligraphy brush leading edge + flicked paint droplets!
       for (let i = 0; i <= steps; i++) {
         const a = sfx.angle - halfSpan + (i / steps) * halfSpan * 2;
         const bx = sfx.x + Math.cos(a) * sfx.r;
@@ -964,7 +973,15 @@ export function drawAdditiveAbilityFx(
         if (i === 0) fxG.moveTo(bx, by);
         else fxG.lineTo(bx, by);
       }
-      fxG.stroke({ color: 0xffffff, width: 4.5 * pct + 1, alpha: pct * 0.98, cap: 'round' });
+      fxG.stroke({ color: 0xfffdf6, width: 5.2 * pct + 1.2, alpha: pct * 0.98, cap: 'round' });
+      for (let d = 0; d < 5; d++) {
+        const da = sfx.angle - halfSpan * 0.8 + (d / 4) * halfSpan * 1.6;
+        const dr = sfx.r + 6 + prog * 18 + (d % 2) * 8;
+        fxG.circle(sfx.x + Math.cos(da) * dr, sfx.y + Math.sin(da) * dr, 3.2 * pct).fill({
+          color: d % 2 === 0 ? 0xfffdf6 : sfx.color,
+          alpha: pct * 0.9,
+        });
+      }
     } else if (sfx.kind === 'x_slash') {
       // Crisp Anime Diagonal X-Cut right across the struck enemy!
       const len = sfx.r * (0.75 + prog * 0.5);

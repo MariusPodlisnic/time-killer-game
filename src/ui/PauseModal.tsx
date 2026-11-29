@@ -18,14 +18,14 @@ export function PauseModal({
   onEndAndBank,
 }: PauseModalProps) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/85 p-4 backdrop-blur-md">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/84 p-4 backdrop-blur-sm">
       <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-5">
         <div className="text-center">
-          <div className="font-display text-lg font-black tracking-[0.18em] text-[#fbe8b6]">
-            WEAVE PAUSED
+          <div className="font-display text-xl font-black tracking-[0.08em] text-[#fffaf2]">
+            PAUSED
           </div>
-          <p className="mt-0.5 text-xs text-[#b8ae9e]">
-            LV {run.level} • {run.kills} Cleansed • +{Math.floor(run.runEssence)} ✦ Bankable
+          <p className="mt-0.5 font-mono text-xs text-[#b6aa98]">
+            LV {run.level} • {run.kills} Cleansed • +{Math.floor(run.runEssence)} Essence
           </p>
           <OrnamentalDivider className="mx-auto mt-2 w-40" />
         </div>
@@ -35,17 +35,17 @@ export function PauseModal({
         <button
           type="button"
           onClick={onResume}
-          className="btn-gilded font-display w-full rounded-2xl py-3.5 text-sm font-black tracking-[0.18em] active:scale-95"
+          className="btn-gilded font-display w-full rounded-xl py-3.5 text-sm font-black tracking-[0.14em] uppercase"
         >
-          RESUME WEAVE ✦
+          Resume
         </button>
 
         <button
           type="button"
           onClick={onEndAndBank}
-          className="btn-lacquer w-full rounded-2xl py-2.5 text-xs font-extrabold text-[#fbe8b6] active:scale-95"
+          className="btn-lacquer w-full rounded-xl py-2.5 text-xs font-extrabold text-[#f2d594]"
         >
-          End Run & Bank +{Math.floor(run.runEssence)} ✦
+          End Run & Bank +{Math.floor(run.runEssence)} Essence
         </button>
       </SanctuaryPanel>
     </div>

@@ -37,14 +37,14 @@ export function StoreModal({ save, onPurchase, onRestore, onClose }: StoreModalP
   };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/86 p-3.5 backdrop-blur-md">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/86 p-3.5 backdrop-blur-sm">
       <SanctuaryPanel className="flex max-h-[92%] w-full max-w-sm flex-col gap-3 overflow-y-auto p-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-sm font-black tracking-[0.16em] text-[#fbe8b6]">
-              SANCTUARY PASS
+            <h2 className="font-display text-sm font-black tracking-[0.08em] text-[#fffaf2]">
+              SUPPORTER PASS
             </h2>
-            <p className="text-[10.5px] text-[#b8ae9e]">100% fair support • Zero pay-to-win walls</p>
+            <p className="text-[10.5px] text-[#b6aa98]">100% fair support — Zero pay-to-win walls</p>
           </div>
           <EssenceBadge essence={save.essence} />
         </div>

@@ -28,8 +28,8 @@ export function drawBiomeBackdrop(
   const px = -((camX * 0.08) % (w * 0.6));
   const py = -((camY * 0.08) % (h * 0.6));
 
-  // Soft multi-layer atmospheric radial depth gradient
-  bgG.circle(w * 0.5, h * 0.42, Math.max(w, h) * 0.56).fill({ color: biome.bgCenter, alpha: 0.52 });
+  // Subtle atmospheric lighting tint over the painted biome floor (preserves full terrain texture!)
+  bgG.circle(w * 0.5, h * 0.42, Math.max(w, h) * 0.56).fill({ color: biome.bgCenter, alpha: 0.14 });
 
   if (mapId === 'whispering_grove') {
     // Moonlit enchanted forest mist pools + slanted silver-emerald moonbeams!
