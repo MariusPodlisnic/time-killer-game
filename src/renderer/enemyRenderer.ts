@@ -33,9 +33,37 @@ export function drawEnemy(
     });
   }
 
-  // Burning halo accent
+  // Burning / Frost / Shadow Mark / Static Charge class status visuals!
   if (en.burnSec > 0) {
-    g.circle(en.x, en.y, en.r + 5).stroke({ color: 0xfbbf24, width: 1.5, alpha: 0.7 });
+    g.circle(en.x, en.y, en.r + 5).stroke({ color: 0xfbbf24, width: 1.5, alpha: 0.72 });
+  }
+  if (en.soakedSec > 0) {
+    // Crisp translucent frost hexagon around Chilled enemies!
+    const hr = en.r + 4;
+    const hPts: number[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * 2 * k) / 6;
+      hPts.push(en.x + Math.cos(a) * hr, en.y + Math.sin(a) * hr);
+    }
+    fx.poly(hPts).stroke({ color: 0x67e8f9, width: 1.5, alpha: 0.65 });
+  }
+  if ((en.markSec ?? 0) > 0) {
+    // Kori Blade Dancer: glowing crimson-pink Shadow Mark brand above target!
+    const my = en.y - en.r - 12;
+    fx.poly([en.x, my - 5, en.x + 4.5, my, en.x, my + 5, en.x - 4.5, my])
+      .fill({ color: 0xf472b6, alpha: 0.9 })
+      .stroke({ color: 0xffffff, width: 1.1 });
+  }
+  if ((en.staticStacks ?? 0) > 0) {
+    // Volt Storm Artificer: orbiting cyan static pips showing EMP prime count!
+    const count = en.staticStacks ?? 0;
+    for (let s = 0; s < count; s++) {
+      const a = time * 6 + (Math.PI * 2 * s) / 3;
+      fx.circle(en.x + Math.cos(a) * (en.r + 7), en.y + Math.sin(a) * (en.r + 7), 2.5).fill({
+        color: 0x22d3ee,
+        alpha: 0.95,
+      });
+    }
   }
 
   if (en.kind === 'boss') {

@@ -237,6 +237,23 @@ export function drawAbilityZones(
         fxG.stroke({ color: arm % 2 === 0 ? 0xfbbf24 : 0xfb7185, width: 3.6, alpha: a * 0.82, cap: 'round' });
       }
       drawStarFlare(fxG, z.x, z.y, 18, 0xfde047, a * 0.95, time * 7);
+    } else if (z.kind === 'blizzard') {
+      // Mizu's Roaming Blizzard Tempest: icy frost storm with rotating 6-arm snowflake mandala!
+      addGlow(z.x, z.y, z.r * 1.25, 0x67e8f9, a * 0.36);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x0ea5e9, alpha: a * 0.13 })
+        .stroke({ color: 0xbae6fd, width: 1.8, alpha: a * 0.6 });
+      for (let arm = 0; arm < 6; arm++) {
+        const ang = time * 1.5 + (Math.PI * 2 * arm) / 6;
+        const ex = z.x + Math.cos(ang) * z.r * 0.86;
+        const ey = z.y + Math.sin(ang) * z.r * 0.86;
+        fxG.moveTo(z.x, z.y).lineTo(ex, ey).stroke({ color: 0x67e8f9, width: 1.8, alpha: a * 0.55 });
+        // Tiny orbiting icy crystal flecks
+        const sx = z.x + Math.cos(ang + time * 2) * z.r * (0.4 + (arm % 3) * 0.18);
+        const sy = z.y + Math.sin(ang + time * 2) * z.r * (0.4 + (arm % 3) * 0.18);
+        fxG.poly([sx, sy - 4, sx + 3, sy, sx, sy + 4, sx - 3, sy]).fill({ color: 0xffffff, alpha: a * 0.85 });
+      }
     } else if (z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
@@ -436,40 +453,168 @@ export function drawAbilitySummons(
     }
   }
 
-  // Sylva's Orbiting Sakura Blossom Cyclone Ring!
+  // Sylva's Orbiting Gilded Warhammers (Warden Warrior)!
   if (state.spiritId === 'sylva' && state.skills.sylva_petals > 0) {
     const evolved = state.evolvedSkills.includes('sylva_petals');
-    const count = evolved ? 10 : state.skills.sylva_petals * 2 + 1;
-    const orbitR = evolved ? 72 : 56 + state.skills.sylva_petals * 4;
-    // Swirling luminous wind cyclone connecting the petals
+    const count = evolved ? 6 : Math.min(5, state.skills.sylva_petals + 1);
+    const orbitR = (evolved ? 82 : 62 + state.skills.sylva_petals * 4) * (1 + state.skills.titanReach * 0.16) * (1 + state.furyGauge * 0.45);
     fxG.circle(state.player.x, state.player.y, orbitR).stroke({
       color: evolved ? 0xfde68a : 0x34d399,
-      width: 2.2,
-      alpha: 0.34,
+      width: 1.8,
+      alpha: 0.28,
     });
     for (let i = 0; i < count; i++) {
       const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-      const bx = state.player.x + Math.cos(a) * orbitR;
-      const by = state.player.y + Math.sin(a) * orbitR;
+      const hx = state.player.x + Math.cos(a) * orbitR;
+      const hy = state.player.y + Math.sin(a) * orbitR;
       const ta = a + Math.PI / 2;
       const c = Math.cos(ta);
       const s = Math.sin(ta);
-      // Trailing blossom wind arc
-      const prevA = a - 0.25;
-      fxG
-        .moveTo(bx, by)
-        .lineTo(state.player.x + Math.cos(prevA) * orbitR, state.player.y + Math.sin(prevA) * orbitR)
-        .stroke({ color: 0xf9a8d4, width: 3.5, alpha: 0.42, cap: 'round' });
-      addGlow(bx, by, 18, 0xf9a8d4, 0.42);
+      const hp = (lx: number, ly: number): [number, number] => [hx + lx * c - ly * s, hy + lx * s + ly * c];
+      addGlow(hx, hy, 22, evolved ? 0xfde047 : 0x34d399, 0.45);
+      // Hammer handle
+      entityG.moveTo(...hp(-11, 0)).lineTo(...hp(7, 0)).stroke({ color: 0xfde68a, width: 3, cap: 'round' });
+      // Sculpted double-headed emerald-gold warhammer head!
       entityG
-        .poly([
-          bx + c * 12, by + s * 12,
-          bx - s * 5.5, by + c * 5.5,
-          bx - c * 11, by - s * 11,
-          bx + s * 5.5, by - c * 5.5,
-        ])
-        .fill({ color: evolved ? 0xfde68a : 0xf9a8d4, alpha: 0.96 })
-        .stroke({ color: 0x34d399, width: 1.5 });
+        .poly([...hp(10, -9), ...hp(2, -9), ...hp(2, 9), ...hp(10, 9)])
+        .fill({ color: evolved ? 0xfde047 : 0x10b981, alpha: 0.98 })
+        .stroke({ color: 0xffffff, width: 1.6 });
+    }
+  }
+
+  // ===================== PHYSICAL CLASS SUMMONS (Ballistas, Mortars, Golems, Prisms, Mines, Sigils, Banners!) =====================
+  for (const sm of state.summons) {
+    const overcharged = sm.overchargedSec > 0;
+    const c = Math.cos(sm.aimAngle);
+    const s = Math.sin(sm.aimAngle);
+    const sp = (lx: number, ly: number): [number, number] => [sm.x + lx * c - ly * s, sm.y + lx * s + ly * c];
+
+    if (overcharged) {
+      fxG.circle(sm.x, sm.y, 26 + Math.sin(time * 12) * 2).stroke({ color: 0xfde047, width: 2.2, alpha: 0.85 });
+    }
+
+    if (sm.kind === 'ballista') {
+      // Pivoting Mechanical Spirit Ballista Turret (tripod + crossbow limbs + taut bowstring + siege bolt!)
+      addGlow(sm.x, sm.y, 34, overcharged ? 0xfde047 : 0xc4b5fd, overcharged ? 0.55 : 0.34);
+      entityG.ellipse(sm.x, sm.y + 10, 14, 7).fill({ color: 0x02020a, alpha: 0.48 });
+      // Carved stone/wood tripod base
+      entityG
+        .circle(sm.x, sm.y, 11)
+        .fill({ color: 0x1e1938, alpha: 0.96 })
+        .stroke({ color: 0xd4a853, width: 2 });
+      const pull = sm.recoil * 6;
+      // Pivoting Crossbow Bow-Arms
+      entityG
+        .moveTo(...sp(11, -16))
+        .lineTo(...sp(4, -5))
+        .lineTo(...sp(4, 5))
+        .lineTo(...sp(11, 16))
+        .stroke({ color: 0xfde68a, width: 3.4, cap: 'round', join: 'round' });
+      // Taut Glowing Bowstring
+      fxG
+        .moveTo(...sp(11, -16))
+        .lineTo(...sp(-7 + pull, 0))
+        .lineTo(...sp(11, 16))
+        .stroke({ color: overcharged ? 0xffffff : 0x38bdf8, width: 1.6, alpha: 0.92 });
+      // Central Rail & Loaded Golden Siege Bolt!
+      entityG
+        .moveTo(...sp(-11, 0))
+        .lineTo(...sp(17 - pull, 0))
+        .stroke({ color: 0xfbbf24, width: 3, cap: 'round' });
+      fxG.circle(...sp(18 - pull, 0), 3).fill({ color: 0xffffff, alpha: 0.95 });
+    } else if (sm.kind === 'mortar') {
+      // Celestial Bronze-Gold Artillery Mortar Cauldron
+      const r = 15 - sm.recoil * 3;
+      addGlow(sm.x, sm.y, 38, 0xfbbf24, 0.42);
+      entityG.ellipse(sm.x, sm.y + 11, 16, 8).fill({ color: 0x02020a, alpha: 0.5 });
+      entityG
+        .circle(sm.x, sm.y, r)
+        .fill({ color: 0x26170b, alpha: 0.97 })
+        .stroke({ color: 0xfbbf24, width: 2.6 });
+      entityG.circle(sm.x, sm.y, r * 0.58).fill({ color: 0x0c0704, alpha: 0.95 });
+      fxG.circle(sm.x, sm.y, r * 0.35).fill({ color: 0xfde047, alpha: 0.85 });
+    } else if (sm.kind === 'golem') {
+      // Autonomous Armored Starforged Sentinel Golem (pauldrons + rune core + twin fists!)
+      const bob = Math.sin(time * 6 + sm.id) * 2.5;
+      const punch = sm.recoil * 10;
+      addGlow(sm.x, sm.y + bob, 40, 0x818cf8, 0.48);
+      entityG.ellipse(sm.x, sm.y + 16, 17, 8).fill({ color: 0x02020a, alpha: 0.5 });
+      // Armored Torso & Broad Shoulders
+      entityG
+        .poly([...sp(12, 0), ...sp(4, -17), ...sp(-10, -14), ...sp(-13, 0), ...sp(-10, 14), ...sp(4, 17)])
+        .fill({ color: 0x1e1b4b, alpha: 0.97 })
+        .stroke({ color: 0xc4b5fd, width: 2.4 });
+      // Twin floating gauntlets punching forward!
+      for (const side of [-1, 1]) {
+        const [fx, fy] = sp(14 + punch, side * 15);
+        entityG
+          .circle(fx, fy, 6.2)
+          .fill({ color: 0xfde68a, alpha: 0.96 })
+          .stroke({ color: 0x818cf8, width: 1.8 });
+      }
+      drawStarFlare(fxG, sm.x, sm.y + bob, 11, 0xfde047, 0.95, time * 2);
+    } else if (sm.kind === 'prism') {
+      // Volt's Spinning Crystal Laser Prism Turret projecting live 360° cyan beams!
+      const beams = sm.evolved ? 4 : 2;
+      const len = (sm.evolved ? 190 : 145) * (1 + state.skills.titanReach * 0.16);
+      addGlow(sm.x, sm.y, 38, 0x22d3ee, 0.52);
+      for (let b = 0; b < beams; b++) {
+        const a = sm.aimAngle + (Math.PI * 2 * b) / beams;
+        const ex = sm.x + Math.cos(a) * len;
+        const ey = sm.y + Math.sin(a) * len;
+        fxG.moveTo(sm.x, sm.y).lineTo(ex, ey).stroke({ color: 0x22d3ee, width: 11, alpha: 0.28, cap: 'round' });
+        fxG.moveTo(sm.x, sm.y).lineTo(ex, ey).stroke({ color: 0xffffff, width: 2.8, alpha: 0.95, cap: 'round' });
+        fxG.circle(ex, ey, 4).fill({ color: 0x67e8f9, alpha: 0.9 });
+      }
+      entityG
+        .poly([sm.x, sm.y - 13, sm.x + 11, sm.y, sm.x, sm.y + 13, sm.x - 11, sm.y])
+        .fill({ color: 0x0f172a, alpha: 0.96 })
+        .stroke({ color: 0x67e8f9, width: 2.4 });
+      drawStarFlare(fxG, sm.x, sm.y, 13, 0x22d3ee, 0.95, sm.aimAngle);
+    } else if (sm.kind === 'arcMine') {
+      // Blinking Hexagonal Voltaic Proximity Mine
+      const blink = 0.5 + 0.5 * Math.sin(time * 14 + sm.id);
+      addGlow(sm.x, sm.y, 26, 0xe879f9, 0.3 + blink * 0.35);
+      const pts: number[] = [];
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI * 2 * k) / 6;
+        pts.push(sm.x + Math.cos(a) * 11, sm.y + Math.sin(a) * 11);
+      }
+      entityG.poly(pts).fill({ color: 0x160f2e, alpha: 0.96 }).stroke({ color: 0xe879f9, width: 2 });
+      fxG.circle(sm.x, sm.y, 4.5).fill({ color: blink > 0.5 ? 0xffffff : 0x22d3ee, alpha: 0.95 });
+      entityG.circle(sm.x, sm.y, 36).stroke({ color: 0xe879f9, width: 1, alpha: 0.22 + blink * 0.2 });
+    } else if (sm.kind === 'sigil') {
+      // Aurelia's Glowing Arcane Floor Trap Rune Mandala!
+      const armed = sm.life < sm.maxLife - 0.55;
+      const col = armed ? 0xfde047 : 0xf97316;
+      addGlow(sm.x, sm.y, sm.r * 1.15, col, armed ? 0.38 : 0.2);
+      entityG
+        .circle(sm.x, sm.y, sm.r * 0.72)
+        .fill({ color: col, alpha: armed ? 0.14 : 0.06 })
+        .stroke({ color: col, width: armed ? 2.4 : 1.5, alpha: armed ? 0.9 : 0.5 });
+      // Inscribed Arcane Triangle inside circle
+      const tPts: number[] = [];
+      for (let v = 0; v < 3; v++) {
+        const a = time * (armed ? 2.2 : 0.8) + (Math.PI * 2 * v) / 3;
+        tPts.push(sm.x + Math.cos(a) * sm.r * 0.62, sm.y + Math.sin(a) * sm.r * 0.62);
+      }
+      fxG.poly(tPts).stroke({ color: 0xfef08a, width: 1.8, alpha: armed ? 0.9 : 0.45 });
+    } else if (sm.kind === 'banner') {
+      // Sylva's Planted Paladin War-Banner Standard + Healing Aura Ring!
+      const rad = sm.r * (1 + state.skills.titanReach * 0.16);
+      addGlow(sm.x, sm.y, rad * 0.85, 0x34d399, 0.26);
+      entityG
+        .circle(sm.x, sm.y, rad)
+        .fill({ color: 0x10b981, alpha: 0.09 })
+        .stroke({ color: 0x34d399, width: 1.8, alpha: 0.55 });
+      // Vertical golden staff + waving emerald battle pennant
+      const wave = Math.sin(time * 8 + sm.id) * 4;
+      entityG.moveTo(sm.x, sm.y + 8).lineTo(sm.x, sm.y - 28).stroke({ color: 0xfde68a, width: 3, cap: 'round' });
+      entityG
+        .poly([sm.x, sm.y - 26, sm.x + 20, sm.y - 20 + wave, sm.x + 15, sm.y - 10 + wave * 0.6, sm.x, sm.y - 12])
+        .fill({ color: 0x10b981, alpha: 0.95 })
+        .stroke({ color: 0xfde68a, width: 1.5 });
+      fxG.circle(sm.x, sm.y - 29, 3.5).fill({ color: 0xfde047, alpha: 0.95 });
     }
   }
 
@@ -662,6 +807,49 @@ export function drawAbilityProjectiles(
       const [tx, ty] = sp(-20, 0);
       fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: 2.6, alpha: 0.75, cap: 'round' });
       entityG.moveTo(...sp(8, 0)).lineTo(...sp(-10, 0)).stroke({ color: 0xffffff, width: 1.8, cap: 'round' });
+    } else if (p.style === 'bolt') {
+      // Noctis's Heavy Armored Astral Ballista Siege Bolt!
+      const [tx, ty] = sp(-30, 0);
+      addGlow(p.x, p.y, 20, p.color, 0.45);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: 4.5, alpha: 0.5, cap: 'round' });
+      entityG
+        .moveTo(...sp(-14, 0))
+        .lineTo(...sp(14, 0))
+        .stroke({ color: 0xfde68a, width: 3, cap: 'round' });
+      // Sharp armored arrowhead + twin fletching feathers
+      entityG.poly([...sp(19, 0), ...sp(9, -5), ...sp(11, 0), ...sp(9, 5)]).fill({ color: 0xffffff, alpha: 0.98 });
+      entityG.moveTo(...sp(-12, 0)).lineTo(...sp(-17, -4.5)).stroke({ color: p.color, width: 1.8 });
+      entityG.moveTo(...sp(-12, 0)).lineTo(...sp(-17, 4.5)).stroke({ color: p.color, width: 1.8 });
+    } else if (p.style === 'icicle') {
+      // Mizu's Sculpted Hexagonal Glacial Ice Spear!
+      const [tx, ty] = sp(-28, 0);
+      addGlow(p.x, p.y, p.r * 2.8, 0x67e8f9, 0.55);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: 0x67e8f9, width: p.r * 1.1, alpha: 0.45, cap: 'round' });
+      entityG
+        .poly([...sp(p.r * 2.5, 0), ...sp(p.r * 0.4, -p.r * 0.85), ...sp(-p.r * 1.8, 0), ...sp(p.r * 0.4, p.r * 0.85)])
+        .fill({ color: 0xe0f2fe, alpha: 0.94 })
+        .stroke({ color: 0x38bdf8, width: 2 });
+      fxG.moveTo(...sp(p.r * 2.1, 0)).lineTo(...sp(-p.r, 0)).stroke({ color: 0xffffff, width: 1.6, alpha: 0.95 });
+    } else if (p.style === 'fireball' || p.style === 'mortarShell') {
+      // Aurelia's Blazing Pyroblast Magma Orb / Noctis's Celestial Mortar Shell!
+      const [tx, ty] = sp(-28, 0);
+      addGlow(p.x, p.y, p.r * 3.4, p.color, 0.65);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: p.r * 1.9, alpha: 0.5, cap: 'round' });
+      fxG.circle(p.x, p.y, p.r * 1.35).fill({ color: p.color, alpha: 0.55 });
+      entityG
+        .circle(p.x, p.y, p.r)
+        .fill({ color: 0xfef08a, alpha: 0.98 })
+        .stroke({ color: p.color, width: 2.5 });
+      drawStarFlare(fxG, p.x, p.y, p.r * 1.1, 0xffffff, 0.85, time * 8 + p.id);
+    } else if (p.style === 'kunai') {
+      // Kori's Razor Assassin Spirit Kunai with ring pommel!
+      const [tx, ty] = sp(-22, 0);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: 3.5, alpha: 0.55, cap: 'round' });
+      entityG
+        .poly([...sp(15, 0), ...sp(2, -4.2), ...sp(-7, 0), ...sp(2, 4.2)])
+        .fill({ color: 0xffffff, alpha: 0.98 })
+        .stroke({ color: p.color, width: 1.6 });
+      entityG.circle(...sp(-10, 0), 2.5).stroke({ color: p.color, width: 1.4 });
     } else {
       const [tx, ty] = sp(-16, 0);
       fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: p.r * 1.4, alpha: 0.4, cap: 'round' });
@@ -744,5 +932,218 @@ export function drawAdditiveAbilityFx(
     const wArc = arc.width ?? 2.4;
     drawJaggedLightning(fxG, arc.x1, arc.y1, arc.x2, arc.y2, arc.color, wArc, arc.life, 5, 13, true);
     drawStarFlare(fxG, arc.x2, arc.y2, 12 * arc.life, arc.color, arc.life, time * 7);
+  }
+
+  // ===================== BESPOKE ZERO-REUSE SPELL & HIT VFX =====================
+  for (const sfx of state.spellFx) {
+    const pct = Math.max(0, Math.min(1, sfx.life / Math.max(0.01, sfx.maxLife)));
+    const prog = 1 - pct;
+
+    if (sfx.kind === 'melee_arc') {
+      // Sweeping Crescent Katana / Heavy Greataxe Smear Arc!
+      const halfSpan = Math.PI * 0.58;
+      const steps = 16;
+      const outerPts: number[] = [];
+      const innerPts: number[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const a = sfx.angle - halfSpan + t * halfSpan * 2;
+        const edgeThick = Math.sin(t * Math.PI) * (sfx.r * 0.28);
+        outerPts.push(sfx.x + Math.cos(a) * sfx.r, sfx.y + Math.sin(a) * sfx.r);
+        innerPts.unshift(
+          sfx.x + Math.cos(a) * Math.max(10, sfx.r - edgeThick),
+          sfx.y + Math.sin(a) * Math.max(10, sfx.r - edgeThick),
+        );
+      }
+      fxG.poly([...outerPts, ...innerPts]).fill({ color: sfx.color, alpha: pct * 0.58 });
+      // Razor pure-white leading blade crescent edge!
+      for (let i = 0; i <= steps; i++) {
+        const a = sfx.angle - halfSpan + (i / steps) * halfSpan * 2;
+        const bx = sfx.x + Math.cos(a) * sfx.r;
+        const by = sfx.y + Math.sin(a) * sfx.r;
+        if (i === 0) fxG.moveTo(bx, by);
+        else fxG.lineTo(bx, by);
+      }
+      fxG.stroke({ color: 0xffffff, width: 4.5 * pct + 1, alpha: pct * 0.98, cap: 'round' });
+    } else if (sfx.kind === 'x_slash') {
+      // Crisp Anime Diagonal X-Cut right across the struck enemy!
+      const len = sfx.r * (0.75 + prog * 0.5);
+      for (const delta of [-0.68, 0.68]) {
+        const a = sfx.angle + delta;
+        const dx = Math.cos(a) * len;
+        const dy = Math.sin(a) * len;
+        fxG
+          .moveTo(sfx.x - dx, sfx.y - dy)
+          .lineTo(sfx.x + dx, sfx.y + dy)
+          .stroke({ color: sfx.color, width: 7 * pct, alpha: pct * 0.6, cap: 'round' });
+        fxG
+          .moveTo(sfx.x - dx, sfx.y - dy)
+          .lineTo(sfx.x + dx, sfx.y + dy)
+          .stroke({ color: 0xffffff, width: 2.6 * pct, alpha: pct, cap: 'round' });
+      }
+    } else if (sfx.kind === 'earth_crater') {
+      // Warden Warrior / Golem Cracked Seismic Ground Crater with 8 Jagged Tectonic Fissures!
+      addGlow(sfx.x, sfx.y, sfx.r * 1.1, sfx.color, pct * 0.45);
+      const expandR = sfx.r * (0.5 + prog * 0.55);
+      fxG.circle(sfx.x, sfx.y, expandR).stroke({ color: sfx.color, width: 4 * pct, alpha: pct * 0.9 });
+      for (let crack = 0; crack < 8; crack++) {
+        const a = sfx.angle + (Math.PI * 2 * crack) / 8;
+        const midR = sfx.r * 0.52;
+        const bend = (crack % 2 === 0 ? 1 : -1) * 0.16;
+        fxG
+          .moveTo(sfx.x, sfx.y)
+          .lineTo(sfx.x + Math.cos(a + bend) * midR, sfx.y + Math.sin(a + bend) * midR)
+          .lineTo(sfx.x + Math.cos(a) * sfx.r * 0.95, sfx.y + Math.sin(a) * sfx.r * 0.95)
+          .stroke({ color: sfx.color, width: 3 * pct, alpha: pct * 0.88, cap: 'round' });
+        // Flying jagged rock shard triangles!
+        const shardDist = sfx.r * (0.35 + prog * 0.72);
+        const sx = sfx.x + Math.cos(a) * shardDist;
+        const sy = sfx.y + Math.sin(a) * shardDist;
+        fxG
+          .poly([sx, sy - 5 * pct, sx + 4 * pct, sy + 3 * pct, sx - 4 * pct, sy + 3 * pct])
+          .fill({ color: 0xfde68a, alpha: pct * 0.9 });
+      }
+    } else if (sfx.kind === 'ice_shatter') {
+      // Mizu Cryomancer Hexagonal Frost Crystal Starburst + Flying Ice Triangles!
+      addGlow(sfx.x, sfx.y, sfx.r * 1.15, 0x67e8f9, pct * 0.5);
+      const hr = sfx.r * (0.4 + prog * 0.65);
+      const pts: number[] = [];
+      for (let k = 0; k < 6; k++) {
+        const a = sfx.angle + (Math.PI * 2 * k) / 6;
+        pts.push(sfx.x + Math.cos(a) * hr, sfx.y + Math.sin(a) * hr);
+        // Flying sharp frost crystal shards
+        const sx = sfx.x + Math.cos(a) * (hr * 1.15);
+        const sy = sfx.y + Math.sin(a) * (hr * 1.15);
+        fxG
+          .poly([
+            sx + Math.cos(a) * 9 * pct,
+            sy + Math.sin(a) * 9 * pct,
+            sx - Math.sin(a) * 4 * pct,
+            sy + Math.cos(a) * 4 * pct,
+            sx + Math.sin(a) * 4 * pct,
+            sy - Math.cos(a) * 4 * pct,
+          ])
+          .fill({ color: 0xe0f2fe, alpha: pct * 0.95 });
+      }
+      fxG.poly(pts).fill({ color: 0x67e8f9, alpha: pct * 0.18 }).stroke({ color: 0xffffff, width: 2.5 * pct, alpha: pct * 0.95 });
+    } else if (sfx.kind === 'meteor_drop') {
+      // Aurelia Archmage Cataclysm Meteor: Arcane Summoning Circle -> Falling Blazing Meteor -> Molten Crater!
+      addGlow(sfx.x, sfx.y, sfx.r * 1.35, 0xf97316, pct * 0.62);
+      // Glowing runic floor circle
+      fxG
+        .circle(sfx.x, sfx.y, sfx.r)
+        .fill({ color: 0xf97316, alpha: pct * 0.18 })
+        .stroke({ color: 0xfbbf24, width: 3 * pct, alpha: pct * 0.92 });
+      if (prog < 0.45) {
+        // Descending blazing meteor rock crashing from sky!
+        const t = prog / 0.45;
+        const mx = sfx.x + (1 - t) * 120;
+        const my = sfx.y - (1 - t) * 230;
+        fxG
+          .moveTo(mx + 30, my - 56)
+          .lineTo(mx, my)
+          .stroke({ color: 0xf97316, width: 16, alpha: 0.65, cap: 'round' });
+        fxG.circle(mx, my, 16).fill({ color: 0xfde047, alpha: 0.98 });
+        fxG.circle(mx, my, 9).fill({ color: 0xffffff, alpha: 1 });
+      } else {
+        // Post-impact molten crater cracks + fire ring!
+        const blastPct = (1 - prog) / 0.55;
+        fxG.circle(sfx.x, sfx.y, sfx.r * (0.4 + (1 - blastPct) * 0.75)).stroke({
+          color: 0xfef08a,
+          width: 4.5 * blastPct,
+          alpha: blastPct,
+        });
+        drawStarFlare(fxG, sfx.x, sfx.y, sfx.r * 0.7 * blastPct, 0xfbbf24, blastPct, time * 5);
+      }
+    } else if (sfx.kind === 'rail_beam' && sfx.x2 !== undefined && sfx.y2 !== undefined) {
+      // Volt Lock-On Railgun / Aurelia Disintegration Ray: Blazing Plasma Beam + 4 Barrel Shock Rings!
+      const dx = sfx.x2 - sfx.x;
+      const dy = sfx.y2 - sfx.y;
+      fxG
+        .moveTo(sfx.x, sfx.y)
+        .lineTo(sfx.x2, sfx.y2)
+        .stroke({ color: sfx.color, width: sfx.r * 2.1 * pct, alpha: pct * 0.42, cap: 'round' });
+      fxG
+        .moveTo(sfx.x, sfx.y)
+        .lineTo(sfx.x2, sfx.y2)
+        .stroke({ color: 0xffffff, width: Math.max(2, sfx.r * 0.65 * pct), alpha: pct, cap: 'round' });
+      // 4 Concentric barrel shock-rings along the plasma shaft!
+      for (let ring = 1; ring <= 4; ring++) {
+        const frac = ring * 0.2;
+        const rx = sfx.x + dx * frac;
+        const ry = sfx.y + dy * frac;
+        fxG.circle(rx, ry, (10 + prog * 24) * pct).stroke({ color: sfx.color, width: 2.2 * pct, alpha: pct * 0.85 });
+      }
+      drawStarFlare(fxG, sfx.x, sfx.y, 26 * pct, sfx.color, pct, sfx.angle);
+    } else if (sfx.kind === 'emp_grid') {
+      // Crisp Expanding Hexagonal Tech-EMP Grid with Glowing Corner Nodes!
+      const hr = sfx.r * (0.3 + prog * 0.75);
+      const pts: number[] = [];
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI * 2 * k) / 6;
+        const vx = sfx.x + Math.cos(a) * hr;
+        const vy = sfx.y + Math.sin(a) * hr;
+        pts.push(vx, vy);
+        fxG.circle(vx, vy, 4 * pct).fill({ color: 0xffffff, alpha: pct });
+      }
+      fxG.poly(pts).stroke({ color: sfx.color, width: 3.5 * pct, alpha: pct * 0.95 });
+      const innerPts: number[] = [];
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI * 2 * k) / 6 + Math.PI / 6;
+        innerPts.push(sfx.x + Math.cos(a) * hr * 0.65, sfx.y + Math.sin(a) * hr * 0.65);
+      }
+      fxG.poly(innerPts).stroke({ color: 0xffffff, width: 1.6 * pct, alpha: pct * 0.72 });
+    } else if (sfx.kind === 'chain_hook' && sfx.x2 !== undefined && sfx.y2 !== undefined) {
+      // Sylva's Thick Barbed Bramble Chain-Hook!
+      fxG
+        .moveTo(sfx.x, sfx.y)
+        .lineTo(sfx.x2, sfx.y2)
+        .stroke({ color: sfx.color, width: 6 * pct, alpha: pct * 0.85, cap: 'round' });
+      fxG
+        .moveTo(sfx.x, sfx.y)
+        .lineTo(sfx.x2, sfx.y2)
+        .stroke({ color: 0xfde68a, width: 2 * pct, alpha: pct, cap: 'round' });
+      // Barbed hook claw at endpoint
+      drawStarFlare(fxG, sfx.x2, sfx.y2, 16 * pct, sfx.color, pct, sfx.angle);
+    } else if (sfx.kind === 'falling_sword') {
+      // Kori's Giant Vertical Spectral Execution Greatsword plunging into elites/bosses!
+      const dropY = sfx.y - Math.max(0, 1 - prog * 2.5) * 160;
+      addGlow(sfx.x, sfx.y, sfx.r * 1.1, 0xfde047, pct * 0.58);
+      // Giant sculpted spectral sword blade + golden crossguard + hilt
+      fxG
+        .poly([
+          sfx.x, dropY + 12,
+          sfx.x + 11, dropY - 18,
+          sfx.x + 9, dropY - 110,
+          sfx.x - 9, dropY - 110,
+          sfx.x - 11, dropY - 18,
+        ])
+        .fill({ color: 0x38bdf8, alpha: pct * 0.72 })
+        .stroke({ color: 0xffffff, width: 2.2, alpha: pct });
+      // Crossguard & hilt
+      fxG
+        .moveTo(sfx.x - 24, dropY - 110)
+        .lineTo(sfx.x + 24, dropY - 110)
+        .stroke({ color: 0xfde047, width: 5, alpha: pct, cap: 'round' });
+      fxG
+        .moveTo(sfx.x, dropY - 110)
+        .lineTo(sfx.x, dropY - 138)
+        .stroke({ color: 0xfde047, width: 4.5, alpha: pct, cap: 'round' });
+      // Ground vertical slash impact ring!
+      fxG.ellipse(sfx.x, sfx.y, sfx.r * (0.4 + prog * 0.65), sfx.r * 0.32 * (0.4 + prog * 0.65)).stroke({
+        color: 0xfde047,
+        width: 3.5 * pct,
+        alpha: pct * 0.9,
+      });
+    } else if (sfx.kind === 'fire_blast') {
+      // Multi-layered Pyroblast / Arcane Rune Fire Explosion!
+      addGlow(sfx.x, sfx.y, sfx.r * 1.25, sfx.color, pct * 0.58);
+      const br = sfx.r * (0.35 + prog * 0.72);
+      fxG
+        .circle(sfx.x, sfx.y, br)
+        .fill({ color: sfx.color, alpha: pct * 0.24 })
+        .stroke({ color: 0xfde047, width: 4 * pct, alpha: pct * 0.95 });
+      drawStarFlare(fxG, sfx.x, sfx.y, br * 0.75, 0xfef08a, pct, prog * 3);
+    }
   }
 }

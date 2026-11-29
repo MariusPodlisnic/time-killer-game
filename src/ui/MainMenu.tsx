@@ -110,7 +110,16 @@ export function MainMenu({
           <span className="text-[11.5px] font-bold tracking-wide" style={{ color: spirit.hexPrimary }}>
             {spirit.name}
           </span>
-          <span className="text-[10px] font-medium text-[#b8ae9e]">• {spirit.title}</span>
+          <span
+            style={{
+              borderColor: `${spirit.hexPrimary}55`,
+              backgroundColor: `${spirit.hexPrimary}1a`,
+              color: spirit.hexSecondary,
+            }}
+            className="rounded-full border px-1.5 py-0.5 text-[8.5px] font-black tracking-[0.12em] uppercase"
+          >
+            {spirit.classRole}
+          </span>
         </button>
       </div>
 

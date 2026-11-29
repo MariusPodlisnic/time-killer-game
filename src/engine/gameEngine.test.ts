@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeOfflineShrineEssence, createDefaultSave } from '../core/saveManager';
-import { getSkillsForSpirit } from '../data/skills';
+import { getSkillsForSpirit, SKILL_REGISTRY } from '../data/skills';
 import { LumenWeaveEngine } from './gameEngine';
 import { detectRibbonLoop, pointInPolygon } from './ribbonSystem';
 import { SpatialHash } from './spatialHash';
@@ -54,11 +54,12 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives all 6 Spirit Animals distinct kits, Ultimates, and Aurelia 4 draft cards', () => {
+  it('gives all 6 Spirit Animals distinct 9-spell RPG class kits, Ultimates, and Aurelia 4 draft cards', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
+    expect(Object.keys(SKILL_REGISTRY).length).toBe(60);
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
-      expect(exclusive.length).toBe(7);
+      expect(exclusive.length).toBe(9);
     }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
@@ -309,5 +310,110 @@ describe('LumenWeaveEngine unique character kits', () => {
     pulsar.aiTimer = 0.01;
     engine.tick(0.03, { active: false, dx: 0, dy: 0 });
     expect(galRun.projectiles.filter((p) => !p.friendly).length).toBe(3);
+  });
+
+  it('executes RPG class kits, battlefield summons, distinct spell VFX, and class passives', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+
+    // 1. Noctis (Grand Summoner): spawns with an active Astral Ballista firing bolts, deploys Golem & Mortar
+    const noctis = engine.startRun('noctis');
+    expect(noctis.summons.some((s) => s.kind === 'ballista')).toBe(true);
+    noctis.skills.noctis_golem = 2;
+    noctis.skills.noctis_mortar = 2;
+    noctis.enemies[0].x = 120;
+    noctis.enemies[0].y = 0;
+    noctis.enemies[0].hp = 500;
+    let sawBolt = false;
+    for (let i = 0; i < 65; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (noctis.projectiles.some((p) => p.style === 'bolt')) sawBolt = true;
+    }
+    expect(sawBolt).toBe(true);
+    expect(noctis.summons.some((s) => s.kind === 'golem')).toBe(true);
+    expect(noctis.summons.some((s) => s.kind === 'mortar')).toBe(true);
+
+    // 2. Kori (Blade Dancer): Crescent Katana melee arc + Shadow Mark + Fan of Kunai
+    const kori = engine.startRun('kori');
+    kori.skills.kori_fan = 2;
+    kori.enemies[0].x = 70;
+    kori.enemies[0].y = 0;
+    kori.enemies[0].hp = 400;
+    let sawKatanaArc = false;
+    let sawKunai = false;
+    let sawMark = false;
+    for (let i = 0; i < 45; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (kori.spellFx.some((fx) => fx.kind === 'melee_arc')) sawKatanaArc = true;
+      if (kori.projectiles.some((p) => p.style === 'kunai')) sawKunai = true;
+      if (kori.enemies.some((e) => (e.markSec ?? 0) > 0)) sawMark = true;
+    }
+    expect(sawKatanaArc).toBe(true);
+    expect(sawKunai).toBe(true);
+    expect(sawMark).toBe(true);
+
+    // 3. Sylva (Warden Warrior): Antler Greataxe builds Fury, Leap-Slam leaves Earth Crater, War-Banner deploys
+    const sylva = engine.startRun('sylva');
+    sylva.skills.sylva_shockwave = 2;
+    sylva.skills.sylva_spores = 2;
+    sylva.enemies[0].x = 75;
+    sylva.enemies[0].y = 0;
+    sylva.enemies[0].hp = 500;
+    let sawCrater = false;
+    for (let i = 0; i < 60; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (sylva.spellFx.some((fx) => fx.kind === 'earth_crater')) sawCrater = true;
+    }
+    expect(sylva.furyGauge).toBeGreaterThan(0);
+    expect(sawCrater).toBe(true);
+    expect(sylva.summons.some((s) => s.kind === 'banner')).toBe(true);
+
+    // 4. Aurelia (Celestial Archmage): Pyroblast Orb + Cataclysm Meteor + Arcane Trap Sigil
+    const aurelia = engine.startRun('aurelia');
+    aurelia.skills.aurelia_pillars = 2;
+    aurelia.skills.aurelia_sigil = 2;
+    aurelia.enemies[0].x = 130;
+    aurelia.enemies[0].y = 0;
+    aurelia.enemies[0].hp = 500;
+    let sawFireball = false;
+    let sawMeteor = false;
+    for (let i = 0; i < 70; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (aurelia.projectiles.some((p) => p.style === 'fireball' && (p.explodeR ?? 0) > 0)) sawFireball = true;
+      if (aurelia.spellFx.some((fx) => fx.kind === 'meteor_drop')) sawMeteor = true;
+    }
+    expect(sawFireball).toBe(true);
+    expect(sawMeteor).toBe(true);
+    expect(aurelia.summons.some((s) => s.kind === 'sigil')).toBe(true);
+
+    // 5. Mizu (Cryomancer): Glacial Lance icicles + Blizzard zone + Glacial Shatter on chilled death
+    const mizu = engine.startRun('mizu');
+    mizu.skills.mizu_blizzard = 2;
+    mizu.enemies[0].x = 90;
+    mizu.enemies[0].y = 0;
+    mizu.enemies[0].hp = 10;
+    mizu.enemies[0].soakedSec = 4;
+    let sawIcicle = false;
+    let sawShatter = false;
+    for (let i = 0; i < 65; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (mizu.projectiles.some((p) => p.style === 'icicle')) sawIcicle = true;
+      if (mizu.spellFx.some((fx) => fx.kind === 'ice_shatter')) sawShatter = true;
+    }
+    expect(sawIcicle).toBe(true);
+    expect(sawShatter).toBe(true);
+    expect(mizu.zones.some((z) => z.kind === 'blizzard')).toBe(true);
+
+    // 6. Volt (Storm Artificer): Laser Prism + Arc Mines + Universal Build Keystones
+    const volt = engine.startRun('volt');
+    volt.skills.volt_prism = 2;
+    volt.skills.volt_mines = 2;
+    volt.skills.arcaneHaste = 3;
+    volt.skills.titanReach = 2;
+    volt.skills.reaperCrit = 2;
+    for (let i = 0; i < 70; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(volt.summons.some((s) => s.kind === 'prism')).toBe(true);
+    expect(volt.summons.some((s) => s.kind === 'arcMine')).toBe(true);
   });
 });

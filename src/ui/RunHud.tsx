@@ -28,6 +28,37 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
   const mapDef = getMapDefinition(run.mapId);
   const activeSkills = getSkillsForSpirit(run.spiritId).filter((s) => run.skills[s.id] > 0);
   const ev = run.activeEvent;
+
+  // Compact live RPG Class Mechanic readout for top telemetry bar
+  let classTagLabel = spirit.classRole;
+  let classTagHighlight = false;
+  if (run.spiritId === 'sylva') {
+    const fury = Math.round(run.furyGauge);
+    classTagLabel = `FURY ${fury}%`;
+    classTagHighlight = fury >= 70;
+  } else if (run.spiritId === 'noctis') {
+    const totalSummons = run.summons.length + run.totems.length;
+    const overcharged = run.summons.some((s) => s.overchargedSec > 0);
+    classTagLabel = overcharged ? `SUMMONS ${totalSummons} • OVERCHARGE` : `SUMMONS ${totalSummons}`;
+    classTagHighlight = overcharged;
+  } else if (run.spiritId === 'aurelia') {
+    const step = run.arcaneCastCount % 4;
+    classTagLabel = step === 3 ? 'ECHO READY 3/4' : `ECHO ${step}/4`;
+    classTagHighlight = step === 3;
+  } else if (run.spiritId === 'kori') {
+    const marked = run.enemies.filter((e) => (e.markSec ?? 0) > 0).length;
+    classTagLabel = marked > 0 ? `MARKED ${marked}` : 'SHADOW BLADE';
+    classTagHighlight = marked >= 2;
+  } else if (run.spiritId === 'mizu') {
+    const chilled = run.enemies.filter((e) => e.soakedSec > 0).length;
+    classTagLabel = chilled > 0 ? `CHILLED ${chilled}` : 'FROST SHATTER';
+    classTagHighlight = chilled >= 3;
+  } else if (run.spiritId === 'volt') {
+    const constructs = run.summons.length;
+    const charged = run.enemies.filter((e) => (e.staticStacks ?? 0) > 0).length;
+    classTagLabel = constructs > 0 ? `COILS ${constructs} • CHARGED ${charged}` : charged > 0 ? `CHARGED ${charged}` : 'OVERLOAD COIL';
+    classTagHighlight = charged >= 2 || constructs >= 2;
+  }
   const evPct = ev
     ? ev.kind === 'meteor_shower'
       ? Math.max(0, Math.min(100, (ev.remainingSec / Math.max(0.1, ev.maxSec)) * 100))
@@ -118,14 +149,26 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
           </div>
         </div>
 
-        {/* Realm Label + Active Shrine Blessing Tag */}
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className="font-display text-[9px] font-bold tracking-[0.2em] uppercase opacity-90"
-            style={{ color: mapDef.hexAccent }}
-          >
-            {mapDef.name}
-          </span>
+        {/* Realm Label + Live RPG Class Mechanic Gauge + Active Shrine Blessing Tag */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <span
+              className="font-display text-[9px] font-bold tracking-[0.2em] uppercase opacity-90"
+              style={{ color: mapDef.hexAccent }}
+            >
+              {mapDef.name}
+            </span>
+            <span
+              className="rounded-full border px-2 py-0.5 text-[8.5px] font-black tracking-[0.12em] uppercase backdrop-blur-sm"
+              style={{
+                borderColor: classTagHighlight ? '#f7df9c' : `${spirit.hexPrimary}55`,
+                backgroundColor: classTagHighlight ? `${spirit.hexPrimary}33` : 'rgba(11, 10, 26, 0.72)',
+                color: classTagHighlight ? '#fffbeb' : spirit.hexSecondary,
+              }}
+            >
+              ✦ {classTagLabel}
+            </span>
+          </div>
           {run.shrineBuff && (
             <span
               className="rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold tracking-wide backdrop-blur-sm"

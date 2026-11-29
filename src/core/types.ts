@@ -47,7 +47,7 @@ export interface MilestoneDefinition {
 }
 
 export type SkillId =
-  // Kori (Aurora Fox) exclusive kit (7)
+  // Kori — Blade Dancer / Assassin (9)
   | 'kori_foxfire'
   | 'kori_mirage'
   | 'kori_pounce'
@@ -55,7 +55,9 @@ export type SkillId =
   | 'kori_starfall'
   | 'kori_blink'
   | 'kori_chakram'
-  // Mizu (Celestial Koi) exclusive kit (7)
+  | 'kori_whirl'
+  | 'kori_fan'
+  // Mizu — Cryomancer / Tide Mage (9)
   | 'mizu_tidal'
   | 'mizu_lotus'
   | 'mizu_dragon'
@@ -63,7 +65,9 @@ export type SkillId =
   | 'mizu_geyser'
   | 'mizu_pearls'
   | 'mizu_monsoon'
-  // Volt (Abyssal Manta) exclusive kit (7)
+  | 'mizu_lance'
+  | 'mizu_blizzard'
+  // Volt — Storm Artificer / Technomancer (9)
   | 'volt_chain'
   | 'volt_pylons'
   | 'volt_plasma'
@@ -71,7 +75,9 @@ export type SkillId =
   | 'volt_railgun'
   | 'volt_nova'
   | 'volt_drones'
-  // Noctis (Astral Owl) exclusive kit (7)
+  | 'volt_prism'
+  | 'volt_mines'
+  // Noctis — Grand Summoner / Siege Architect (9)
   | 'noctis_feathers'
   | 'noctis_totem'
   | 'noctis_gale'
@@ -79,7 +85,9 @@ export type SkillId =
   | 'noctis_gravity'
   | 'noctis_constellation'
   | 'noctis_orbit'
-  // Sylva (Blossom Stag) exclusive kit (7)
+  | 'noctis_golem'
+  | 'noctis_mortar'
+  // Sylva — Warden Warrior / Juggernaut (9)
   | 'sylva_petals'
   | 'sylva_spores'
   | 'sylva_thorns'
@@ -87,7 +95,9 @@ export type SkillId =
   | 'sylva_vines'
   | 'sylva_pollen'
   | 'sylva_roots'
-  // Aurelia (Eclipse Phoenix) exclusive kit (7)
+  | 'sylva_shockwave'
+  | 'sylva_whirl'
+  // Aurelia — Celestial Archmage / Elementalist (9)
   | 'aurelia_pillars'
   | 'aurelia_corona'
   | 'aurelia_embers'
@@ -95,9 +105,15 @@ export type SkillId =
   | 'aurelia_wings'
   | 'aurelia_flare'
   | 'aurelia_feathers'
-  // Universal passives
+  | 'aurelia_beam'
+  | 'aurelia_sigil'
+  // Universal Build-Defining Keystones (6)
   | 'swiftHarmony'
-  | 'silkOverdrive';
+  | 'silkOverdrive'
+  | 'arcaneHaste'
+  | 'titanReach'
+  | 'echoCast'
+  | 'reaperCrit';
 
 export type SanctuaryUpgradeId =
   | 'vitality'
@@ -136,6 +152,9 @@ export interface SpiritDefinition {
   id: SpiritId;
   name: string;
   title: string;
+  classRole: string;
+  classPassiveName: string;
+  classPassiveDesc: string;
   animal: string;
   unlockCost: number;
   primaryColor: number;
@@ -310,6 +329,10 @@ export interface EnemyEntity {
   soakedSec: number;
   burnSec: number;
   burnDps: number;
+  /** Kori Blade-Dancer Shadow Mark duration */
+  markSec?: number;
+  /** Volt Storm-Artificer Static Charge stacks (pops at 3!) */
+  staticStacks?: number;
   xpValue: number;
   shootCd: number;
 }
@@ -338,13 +361,21 @@ export interface ProjectileEntity {
     | 'chakram'
     | 'pearl'
     | 'butterfly'
-    | 'needle';
+    | 'needle'
+    | 'bolt'
+    | 'icicle'
+    | 'fireball'
+    | 'kunai'
+    | 'mortarShell';
   heading: number;
   zapCd?: number;
   boomerang?: boolean;
   maxLife?: number;
   bounces?: number;
   lastHitId?: number;
+  explodeR?: number;
+  frostShatter?: boolean;
+  appliesMark?: boolean;
 }
 
 export interface GemEntity {
@@ -433,7 +464,7 @@ export interface StarTotem {
 
 export interface ActiveZone {
   id: number;
-  kind: 'vortex' | 'thunderCage' | 'garden' | 'gravity' | 'fireVortex';
+  kind: 'vortex' | 'thunderCage' | 'garden' | 'gravity' | 'fireVortex' | 'blizzard';
   x: number;
   y: number;
   vx?: number;
@@ -445,6 +476,51 @@ export interface ActiveZone {
   tickCd: number;
   dmg: number;
   color: number;
+}
+
+export type SummonKind = 'ballista' | 'mortar' | 'golem' | 'prism' | 'arcMine' | 'sigil' | 'banner';
+
+export interface SummonEntity {
+  id: number;
+  kind: SummonKind;
+  x: number;
+  y: number;
+  aimAngle: number;
+  life: number;
+  maxLife: number;
+  cd: number;
+  dmg: number;
+  r: number;
+  color: number;
+  overchargedSec: number;
+  recoil: number;
+  evolved?: boolean;
+}
+
+export type SpellFxKind =
+  | 'melee_arc'
+  | 'x_slash'
+  | 'earth_crater'
+  | 'ice_shatter'
+  | 'meteor_drop'
+  | 'rail_beam'
+  | 'emp_grid'
+  | 'chain_hook'
+  | 'falling_sword'
+  | 'fire_blast';
+
+export interface SpellFxEntity {
+  id: number;
+  kind: SpellFxKind;
+  x: number;
+  y: number;
+  x2?: number;
+  y2?: number;
+  angle: number;
+  r: number;
+  color: number;
+  life: number;
+  maxLife: number;
 }
 
 export interface LightningArc {
@@ -557,9 +633,14 @@ export interface RunState {
   pylons: StormPylon[];
   totems: StarTotem[];
   zones: ActiveZone[];
+  summons: SummonEntity[];
+  spellFx: SpellFxEntity[];
   arcs: LightningArc[];
   skyBolts: SkyBoltFx[];
   beams: RotatingBeam[];
+  furyGauge: number; // 0..1 Warrior Fury / Class meter
+  arcaneCastCount: number;
+  commandTargetId: number | null;
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
   orbitAngle: number;

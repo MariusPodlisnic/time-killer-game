@@ -62,8 +62,20 @@ export function SpiritSelect({
                   <div className="flex items-center gap-2.5">
                     <SpiritEmblem spiritId={sp.id} size={40} />
                     <div>
-                      <div className="font-display text-[13px] font-black tracking-wide" style={{ color: sp.hexPrimary }}>
-                        {sp.name}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-display text-[13px] font-black tracking-wide" style={{ color: sp.hexPrimary }}>
+                          {sp.name}
+                        </span>
+                        <span
+                          style={{
+                            borderColor: `${sp.hexPrimary}66`,
+                            backgroundColor: `${sp.hexPrimary}1a`,
+                            color: sp.hexSecondary,
+                          }}
+                          className="rounded-md border px-1.5 py-0.5 text-[8.5px] font-black tracking-[0.14em] uppercase"
+                        >
+                          {sp.classRole}
+                        </span>
                       </div>
                       <div className="text-[10px] font-semibold text-[#c8c0b4]">
                         {sp.title} • HP {sp.baseHp} • SPD {sp.baseSpeed}
@@ -100,17 +112,32 @@ export function SpiritSelect({
                   </div>
                 </div>
 
-                {/* 7 Exclusive Hero Skill Pills */}
+                {/* Class Passive Identity */}
+                <div className="rounded-xl border border-[#d4a853]/20 bg-[#080716]/75 px-2.5 py-1.5 text-[10px] leading-snug text-[#dcd4c7]">
+                  <span className="font-extrabold tracking-wide text-[#f7df9c] uppercase">
+                    ✧ {sp.classPassiveName}:
+                  </span>{' '}
+                  {sp.classPassiveDesc}
+                </div>
+
+                {/* 9 Exclusive Active Class Spell Pills */}
                 <div className="flex flex-wrap gap-1">
-                  {exclusiveSkills.map((sk) => (
-                    <span
-                      key={sk.id}
-                      style={{ borderColor: `${sk.color}44`, color: sk.color }}
-                      className="rounded-md border bg-[#090816]/80 px-1.5 py-0.5 text-[9.5px] font-bold"
-                    >
-                      {sk.name}
-                    </span>
-                  ))}
+                  {exclusiveSkills.map((sk) => {
+                    const isStarter = sk.id === sp.starterSkill;
+                    return (
+                      <span
+                        key={sk.id}
+                        style={{
+                          borderColor: isStarter ? sk.color : `${sk.color}44`,
+                          backgroundColor: isStarter ? `${sk.color}22` : 'rgba(9, 8, 22, 0.8)',
+                          color: isStarter ? '#fffdf6' : sk.color,
+                        }}
+                        className="rounded-md border px-1.5 py-0.5 text-[9.5px] font-bold"
+                      >
+                        {isStarter ? `✦ ${sk.name}` : sk.name}
+                      </span>
+                    );
+                  })}
                 </div>
 
                 <div className="text-[10.5px] leading-snug text-[#d6cec2]">
