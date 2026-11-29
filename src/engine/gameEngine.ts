@@ -286,8 +286,10 @@ export class LumenWeaveEngine {
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
 
-    // Choreographed welcoming V-flock
-    this.spawnFlock('moth', 6);
+    // Choreographed welcoming flock + 1 Realm signature enemy so every biome feels distinct right away!
+    const biome = getMapDefinition(mapId);
+    this.spawnFlock('moth', 5);
+    this.spawnFlock(biome.signatureEnemy, 1);
 
     // Starting Boon Sanctuary upgrade: immediate bonus Draft right at 00:00!
     if (this.run.pendingStartingDrafts > 0) {
@@ -2573,6 +2575,66 @@ export class LumenWeaveEngine {
     } else if (kind === 'mite') {
       const hp = Math.round(3.5 * totalScale);
       this.run.enemies.push({ ...base, r: 7.5, hp, maxHp: hp, speed: 94 * ascSpdMult, color: 0x5eead4, xpValue: 3 });
+    } else if (kind === 'bramble') {
+      const hp = Math.round(20 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 16,
+        hp,
+        maxHp: hp,
+        speed: 56 * ascSpdMult,
+        color: 0x34d399,
+        xpValue: 14,
+        aiTimer: 1.5 + Math.random() * 0.9,
+      });
+    } else if (kind === 'pulsar') {
+      const hp = Math.round(17 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 15,
+        hp,
+        maxHp: hp,
+        speed: 54 * ascSpdMult,
+        color: 0xa78bfa,
+        xpValue: 15,
+        aiTimer: 1.8 + Math.random() * 0.8,
+      });
+    } else if (kind === 'nautilus') {
+      const hp = Math.round(18 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 15.5,
+        hp,
+        maxHp: hp,
+        speed: 68 * ascSpdMult,
+        color: 0x2dd4bf,
+        xpValue: 14,
+        aiTimer: 1.9 + Math.random() * 0.8,
+      });
+    } else if (kind === 'oni_mask') {
+      const hp = Math.round(15 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 14,
+        hp,
+        maxHp: hp,
+        speed: 66 * ascSpdMult,
+        color: 0xf472b6,
+        xpValue: 15,
+        aiTimer: 2.0 + Math.random() * 0.9,
+      });
+    } else if (kind === 'sun_golem') {
+      const hp = Math.round(26 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 17.5,
+        hp,
+        maxHp: hp,
+        speed: 48 * ascSpdMult,
+        color: 0xfbbf24,
+        xpValue: 16,
+        aiTimer: 2.2 + Math.random() * 0.8,
+      });
     } else if (kind === 'crow') {
       const hp = Math.round(8 * totalScale);
       this.run.enemies.push({
@@ -2586,8 +2648,9 @@ export class LumenWeaveEngine {
         aiTimer: 1.2 + Math.random() * 0.8,
       });
     } else {
+      const biome = getMapDefinition(this.run.mapId);
       const hp = Math.round(5.5 * totalScale);
-      this.run.enemies.push({ ...base, r: 12, hp, maxHp: hp, speed: 58 * ascSpdMult, color: 0x818cf8, xpValue: 6 });
+      this.run.enemies.push({ ...base, r: 12, hp, maxHp: hp, speed: 58 * ascSpdMult, color: biome.enemyTint, xpValue: 6 });
     }
   }
 
@@ -2597,14 +2660,17 @@ export class LumenWeaveEngine {
     const cap = swarmFest ? 96 : 80;
     if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
       this.spawnCd = Math.max(0.38, (swarmFest ? 1.12 : 1.48) - this.run.runSec * 0.006);
+      const biome = getMapDefinition(this.run.mapId);
+      const roster = biome.biomeRoster;
       const r = Math.random();
-      if (this.run.runSec > 28 && r < 0.14) {
-        this.spawnFlock('caster', swarmFest ? 3 : 2);
-      } else if (this.run.runSec > 18 && r < 0.3) {
-        this.spawnFlock('splitter', swarmFest ? 3 : 2);
-      } else if (this.run.runSec > 24 && r < 0.44) {
-        this.spawnFlock('beetle', swarmFest ? 3 : 2);
-      } else if (this.run.runSec > 10 && r < 0.64) {
+      if (this.run.runSec > 8 && r < 0.28) {
+        // Biome-Exclusive Signature Enemy!
+        this.spawnFlock(biome.signatureEnemy, swarmFest ? 3 : 2);
+      } else if (this.run.runSec > 20 && r < 0.48) {
+        this.spawnFlock(roster[2] ?? 'beetle', swarmFest ? 3 : 2);
+      } else if (this.run.runSec > 14 && r < 0.66) {
+        this.spawnFlock(roster[3] ?? 'splitter', swarmFest ? 3 : 2);
+      } else if (this.run.runSec > 12 && r < 0.78) {
         this.spawnFlock('crow', swarmFest ? 4 : 3);
       } else {
         this.spawnFlock('moth', swarmFest ? 7 : this.run.runSec > 40 ? 5 : 4);
@@ -2757,6 +2823,141 @@ export class LumenWeaveEngine {
         en.rot = skitter;
         en.x += Math.cos(skitter) * en.speed * grace * moveMult * dt;
         en.y += Math.sin(skitter) * en.speed * grace * moveMult * dt;
+      } else if (en.kind === 'bramble') {
+        // Whispering Grove: Bramble Stalker surges in thorny root-lunges!
+        en.aiTimer = (en.aiTimer ?? 1.6) - dt;
+        if (en.aiState === 'action') {
+          en.x += (dx / dist) * en.speed * 1.95 * moveMult * dt;
+          en.y += (dy / dist) * en.speed * 1.95 * moveMult * dt;
+          if (en.aiTimer <= 0) {
+            en.aiState = 'approach';
+            en.aiTimer = 1.9;
+          }
+        } else {
+          en.x += (dx / dist) * en.speed * 0.85 * moveMult * dt;
+          en.y += (dy / dist) * en.speed * 0.85 * moveMult * dt;
+          if (dist < 220 && en.aiTimer <= 0) {
+            en.aiState = 'action';
+            en.aiTimer = 0.6;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 46, color: 0x34d399 });
+          }
+        }
+      } else if (en.kind === 'pulsar') {
+        // Astral Nebula: Nebula Pulsar orbits & fires a 3-orb cosmic spread!
+        en.aiTimer = (en.aiTimer ?? 1.9) - dt;
+        const desiredDist = 185;
+        if (en.aiState === 'telegraph') {
+          en.x += -Math.sin(ang) * 35 * moveMult * dt;
+          en.y += Math.cos(ang) * 35 * moveMult * dt;
+          if (en.aiTimer <= 0) {
+            en.aiState = 'approach';
+            en.aiTimer = 2.8;
+            for (const off of [-0.32, 0, 0.32]) {
+              const a = ang + off;
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: en.x + Math.cos(a) * 14,
+                y: en.y + Math.sin(a) * 14,
+                vx: Math.cos(a) * 116,
+                vy: Math.sin(a) * 116,
+                r: 5.5,
+                dmg: 11,
+                color: 0xe879f9,
+                life: 3.1,
+                homing: false,
+                friendly: false,
+                pierce: 0,
+                style: 'bossOrb',
+                heading: a,
+              });
+            }
+          }
+        } else {
+          const radial = dist > desiredDist + 20 ? 1 : dist < desiredDist - 25 ? -0.6 : 0;
+          const dir = en.id % 2 === 0 ? 1 : -1;
+          en.x += (Math.cos(ang) * radial - Math.sin(ang) * 0.72 * dir) * en.speed * moveMult * dt;
+          en.y += (Math.sin(ang) * radial + Math.cos(ang) * 0.72 * dir) * en.speed * moveMult * dt;
+          if (dist < 265 && en.aiTimer <= 0) {
+            en.aiState = 'telegraph';
+            en.aiTimer = 0.78;
+          }
+        }
+      } else if (en.kind === 'nautilus') {
+        // Sunken Sanctum: Abyssal Nautilus jet-spirals around the player & vents aqua orbs!
+        en.aiTimer = (en.aiTimer ?? 2.0) - dt;
+        const spiralSign = en.id % 2 === 0 ? 1 : -1;
+        const spiralAng = ang + spiralSign * 0.62;
+        const jet = 0.65 + 0.7 * Math.max(0, Math.sin(this.run.runSec * 5.2 + en.animPhase));
+        en.rot = spiralAng;
+        en.x += Math.cos(spiralAng) * en.speed * jet * moveMult * dt;
+        en.y += Math.sin(spiralAng) * en.speed * jet * moveMult * dt;
+        if (dist < 235 && en.aiTimer <= 0) {
+          en.aiTimer = 2.7;
+          for (const off of [-0.2, 0.2]) {
+            const a = ang + off;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: en.x,
+              y: en.y,
+              vx: Math.cos(a) * 122,
+              vy: Math.sin(a) * 122,
+              r: 5,
+              dmg: 10,
+              color: 0x2dd4bf,
+              life: 2.9,
+              homing: false,
+              friendly: false,
+              pierce: 0,
+              style: 'bossOrb',
+              heading: a,
+            });
+          }
+        }
+      } else if (en.kind === 'oni_mask') {
+        // Sakura Twilight: Kitsune-Oni Mask shimmers then phase-blinks along a flanking angle!
+        en.aiTimer = (en.aiTimer ?? 2.1) - dt;
+        if (en.aiState === 'telegraph') {
+          if (en.aiTimer <= 0) {
+            en.aiState = 'approach';
+            en.aiTimer = 2.6;
+            const flank = ang + (en.id % 2 === 0 ? 0.68 : -0.68);
+            const jump = Math.min(105, Math.max(0, dist - 95));
+            this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 8 });
+            en.x += Math.cos(flank) * jump;
+            en.y += Math.sin(flank) * jump;
+            this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde68a, count: 8 });
+          }
+        } else {
+          en.x += (dx / dist) * en.speed * moveMult * dt;
+          en.y += (dy / dist) * en.speed * moveMult * dt;
+          if (dist < 240 && dist > 115 && en.aiTimer <= 0) {
+            en.aiState = 'telegraph';
+            en.aiTimer = 0.55;
+          }
+        }
+      } else if (en.kind === 'sun_golem') {
+        // Solar Citadel: Solar Sentinel charges a glowing radial Solar Nova ring!
+        en.aiTimer = (en.aiTimer ?? 2.2) - dt;
+        if (en.aiState === 'telegraph') {
+          en.x += (dx / dist) * en.speed * 0.25 * moveMult * dt;
+          en.y += (dy / dist) * en.speed * 0.25 * moveMult * dt;
+          if (en.aiTimer <= 0) {
+            en.aiState = 'approach';
+            en.aiTimer = 2.9;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 86, color: 0xf97316 });
+            this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde047, count: 12 });
+            if (this.run.player.invulnSec <= 0 && dist < 82) {
+              this.hurtPlayer(14);
+            }
+          }
+        } else {
+          en.x += (dx / dist) * en.speed * moveMult * dt;
+          en.y += (dy / dist) * en.speed * moveMult * dt;
+          if (dist < 135 && en.aiTimer <= 0) {
+            en.aiState = 'telegraph';
+            en.aiTimer = 0.85;
+          }
+        }
       } else if (en.kind === 'boss' && en.bossVariant === 'boar') {
         // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge!
         en.chargeTimer = (en.chargeTimer ?? 2.2) - dt;

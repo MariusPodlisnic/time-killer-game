@@ -20,6 +20,10 @@ export const BIOMES: BiomeDefinition[] = [
     terrainColor: 0x10b981,
     accentColor: 0xfde047,
     preferredEvent: 'firefly_migration',
+    signatureEnemy: 'bramble',
+    signatureEnemyName: 'Bramble Stalker',
+    biomeRoster: ['moth', 'bramble', 'beetle', 'splitter'],
+    enemyTint: 0x34d399,
   },
   {
     id: 'astral_nebula',
@@ -36,6 +40,10 @@ export const BIOMES: BiomeDefinition[] = [
     terrainColor: 0x38bdf8,
     accentColor: 0xe879f9,
     preferredEvent: 'meteor_shower',
+    signatureEnemy: 'pulsar',
+    signatureEnemyName: 'Nebula Pulsar',
+    biomeRoster: ['moth', 'pulsar', 'crow', 'splitter'],
+    enemyTint: 0xa78bfa,
   },
   {
     id: 'sunken_sanctum',
@@ -52,6 +60,10 @@ export const BIOMES: BiomeDefinition[] = [
     terrainColor: 0x06b6d4,
     accentColor: 0x67e8f9,
     preferredEvent: 'ritual_circle',
+    signatureEnemy: 'nautilus',
+    signatureEnemyName: 'Abyssal Nautilus',
+    biomeRoster: ['moth', 'nautilus', 'splitter', 'beetle'],
+    enemyTint: 0x2dd4bf,
   },
   {
     id: 'sakura_shrine',
@@ -68,6 +80,10 @@ export const BIOMES: BiomeDefinition[] = [
     terrainColor: 0xec4899,
     accentColor: 0xfde68a,
     preferredEvent: 'firefly_migration',
+    signatureEnemy: 'oni_mask',
+    signatureEnemyName: 'Kitsune-Oni Mask',
+    biomeRoster: ['moth', 'oni_mask', 'caster', 'crow'],
+    enemyTint: 0xf472b6,
   },
   {
     id: 'solar_citadel',
@@ -84,6 +100,10 @@ export const BIOMES: BiomeDefinition[] = [
     terrainColor: 0xf97316,
     accentColor: 0xfbbf24,
     preferredEvent: 'meteor_shower',
+    signatureEnemy: 'sun_golem',
+    signatureEnemyName: 'Solar Sentinel',
+    biomeRoster: ['moth', 'sun_golem', 'beetle', 'caster'],
+    enemyTint: 0xfbbf24,
   },
 ];
 

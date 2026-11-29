@@ -284,4 +284,30 @@ describe('LumenWeaveEngine unique character kits', () => {
     }
     expect(sawRailArc).toBe(true);
   });
+
+  it('spawns unique biome-exclusive signature enemies and runs their distinct AI', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const expected: Array<['whispering_grove' | 'astral_nebula' | 'sunken_sanctum' | 'sakura_shrine' | 'solar_citadel', string]> = [
+      ['whispering_grove', 'bramble'],
+      ['astral_nebula', 'pulsar'],
+      ['sunken_sanctum', 'nautilus'],
+      ['sakura_shrine', 'oni_mask'],
+      ['solar_citadel', 'sun_golem'],
+    ];
+
+    for (const [mapId, sigKind] of expected) {
+      const run = engine.startRun('kori', false, mapId);
+      expect(run.enemies.some((e) => e.kind === sigKind)).toBe(true);
+    }
+
+    // Verify Astral Nebula's Nebula Pulsar fires a 3-orb cosmic spread
+    const galRun = engine.startRun('kori', false, 'astral_nebula');
+    const pulsar = galRun.enemies.find((e) => e.kind === 'pulsar')!;
+    pulsar.x = 180;
+    pulsar.y = 0;
+    pulsar.aiState = 'telegraph';
+    pulsar.aiTimer = 0.01;
+    engine.tick(0.03, { active: false, dx: 0, dy: 0 });
+    expect(galRun.projectiles.filter((p) => !p.friendly).length).toBe(3);
+  });
 });

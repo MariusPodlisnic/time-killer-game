@@ -53,6 +53,16 @@ export function drawEnemy(
     drawVoidJelly(g, en, time, fillCol, rimCol, pt, hit, addGlow);
   } else if (en.kind === 'caster') {
     drawLanternWraith(g, fx, en, time, fillCol, rimCol, pt, hit, addGlow);
+  } else if (en.kind === 'bramble') {
+    drawBrambleStalker(g, fx, en, time, rimCol, pt, hit, addGlow);
+  } else if (en.kind === 'pulsar') {
+    drawNebulaPulsar(g, fx, en, time, rimCol, hit, addGlow);
+  } else if (en.kind === 'nautilus') {
+    drawAbyssalNautilus(g, en, time, rimCol, pt, hit, addGlow);
+  } else if (en.kind === 'oni_mask') {
+    drawOniMask(g, fx, en, time, rimCol, pt, hit, addGlow);
+  } else if (en.kind === 'sun_golem') {
+    drawSolarSentinel(g, fx, en, time, rimCol, hit, addGlow);
   } else {
     drawVoidMite(g, en, time, fillCol, rimCol, pt, hit);
   }
@@ -344,6 +354,258 @@ function drawVoidMite(
     .stroke({ color: rimCol, width: 1.6 });
   const [ax, ay] = pt(-en.r * 0.25, 0);
   g.circle(ax, ay, 2.6).fill({ color: hit ? 0xffffff : 0x5eead4 });
+}
+
+// ===================== BIOME-EXCLUSIVE SIGNATURE ENEMIES =====================
+
+/** Whispering Grove (Nature): Tangled root-spirit with glowing emerald antlers & briar tendrils! */
+function drawBrambleStalker(
+  g: Graphics,
+  fx: Graphics,
+  en: EnemyEntity,
+  time: number,
+  rimCol: number,
+  pt: (lx: number, ly: number) => [number, number],
+  hit: boolean,
+  addGlow: AddGlowFn,
+): void {
+  const surging = en.aiState === 'action';
+  addGlow(en.x, en.y, en.r * (surging ? 2.4 : 1.7), rimCol, surging ? 0.45 : 0.26);
+
+  // 4 Waving thorny briar tendrils
+  for (const side of [-1, 1]) {
+    const wave = Math.sin(time * 9 + en.animPhase + side) * 5;
+    const [b0x, b0y] = pt(-4, side * en.r * 0.5);
+    const [m1x, m1y] = pt(-en.r * 0.9, side * (en.r * 1.1) + wave);
+    const [t2x, t2y] = pt(-en.r * 1.55, side * (en.r * 0.85) - wave * 0.6);
+    g.moveTo(b0x, b0y).lineTo(m1x, m1y).lineTo(t2x, t2y).stroke({
+      color: rimCol,
+      width: 2.4,
+      alpha: 0.9,
+      cap: 'round',
+    });
+    // Jagged mossy antler crown prongs
+    const [a0x, a0y] = pt(en.r * 0.35, side * 5);
+    const [a1x, a1y] = pt(en.r * 0.9, side * 13);
+    const [a2x, a2y] = pt(en.r * 1.35, side * 9);
+    g.moveTo(a0x, a0y).lineTo(a1x, a1y).lineTo(a2x, a2y).stroke({
+      color: 0xa7f3d0,
+      width: 2.2,
+      cap: 'round',
+    });
+  }
+
+  // Tangled bark-and-moss core hull
+  g.poly([
+    ...pt(en.r * 1.05, 0),
+    ...pt(en.r * 0.4, -en.r * 0.9),
+    ...pt(-en.r * 0.85, -en.r * 0.72),
+    ...pt(-en.r * 1.05, 0),
+    ...pt(-en.r * 0.85, en.r * 0.72),
+    ...pt(en.r * 0.4, en.r * 0.9),
+  ])
+    .fill({ color: hit ? 0xffffff : 0x10271f, alpha: 0.96 })
+    .stroke({ color: rimCol, width: 2.2 });
+
+  // Glowing amber forest spirit eyes
+  for (const side of [-1, 1]) {
+    const [ex, ey] = pt(en.r * 0.45, side * 4.5);
+    g.circle(ex, ey, 2.3).fill({ color: 0xfde047 });
+  }
+  if (surging) {
+    fx.circle(en.x, en.y, en.r + 6).stroke({ color: 0x34d399, width: 2, alpha: 0.7 });
+  }
+}
+
+/** Astral Nebula (Galactic): Floating cosmic eye with tilted spinning planetary ring & star shards! */
+function drawNebulaPulsar(
+  g: Graphics,
+  fx: Graphics,
+  en: EnemyEntity,
+  time: number,
+  rimCol: number,
+  hit: boolean,
+  addGlow: AddGlowFn,
+): void {
+  const charging = en.aiState === 'telegraph';
+  addGlow(en.x, en.y, en.r * (charging ? 2.8 : 2.1), charging ? 0xfde047 : rimCol, charging ? 0.6 : 0.36);
+
+  // Tilted spinning cosmic planetary ring
+  const ringScale = charging ? 1.2 : 1;
+  fx.ellipse(en.x, en.y, en.r * 1.75 * ringScale, en.r * 0.56 * ringScale).stroke({
+    color: charging ? 0xfde047 : 0x38bdf8,
+    width: charging ? 2.8 : 1.8,
+    alpha: 0.85,
+  });
+
+  // 4 Orbiting star shards
+  for (let k = 0; k < 4; k++) {
+    const a = time * (charging ? 6 : 2.6) + en.animPhase + (Math.PI * 2 * k) / 4;
+    const sx = en.x + Math.cos(a) * (en.r + 7);
+    const sy = en.y + Math.sin(a) * (en.r + 7);
+    g.poly([sx, sy - 3.5, sx + 2.8, sy, sx, sy + 3.5, sx - 2.8, sy]).fill({
+      color: charging ? 0xfde047 : 0xe879f9,
+      alpha: 0.95,
+    });
+  }
+
+  // Faceted obsidian cosmic core + glowing astral eye!
+  g.circle(en.x, en.y, en.r * 0.88)
+    .fill({ color: hit ? 0xffffff : 0x160f30, alpha: 0.96 })
+    .stroke({ color: rimCol, width: 2.2 });
+  g.ellipse(en.x, en.y, en.r * 0.52, en.r * 0.3).fill({ color: charging ? 0xffffff : 0x38bdf8, alpha: 0.95 });
+  g.circle(en.x, en.y, 2.8).fill({ color: 0x090418 });
+}
+
+/** Sunken Sanctum (Abyssal): Bioluminescent spiral-shelled nautilus with glowing tentacles! */
+function drawAbyssalNautilus(
+  g: Graphics,
+  en: EnemyEntity,
+  time: number,
+  rimCol: number,
+  pt: (lx: number, ly: number) => [number, number],
+  hit: boolean,
+  addGlow: AddGlowFn,
+): void {
+  addGlow(en.x, en.y, en.r * 2.1, rimCol, 0.34);
+
+  // 5 Trailing jet-propelled aqua tentacles
+  for (let i = -2; i <= 2; i++) {
+    const wag = Math.sin(time * 12 + en.animPhase + i * 0.9) * 4.5;
+    const [b0x, b0y] = pt(-en.r * 0.4, i * 3.4);
+    const [t1x, t1y] = pt(-en.r * 1.75, i * 4.2 + wag);
+    g.moveTo(b0x, b0y).lineTo(t1x, t1y).stroke({
+      color: i === 0 ? 0x67e8f9 : rimCol,
+      width: 2.1,
+      alpha: 0.85,
+      cap: 'round',
+    });
+  }
+
+  // Sculpted spiral nautilus shell + glowing bioluminescent ribs
+  g.circle(en.x, en.y, en.r * 0.96)
+    .fill({ color: hit ? 0xffffff : 0x0a2533, alpha: 0.96 })
+    .stroke({ color: rimCol, width: 2.4 });
+  g.circle(...pt(-2, -2), en.r * 0.56).stroke({ color: 0x67e8f9, width: 1.6, alpha: 0.8 });
+  g.circle(...pt(-3, -2), en.r * 0.25).fill({ color: 0x99f6e4, alpha: 0.9 });
+
+  // Glowing pearl eyes peeking forward
+  for (const side of [-1, 1]) {
+    const [ex, ey] = pt(en.r * 0.58, side * 4.8);
+    g.circle(ex, ey, 2.2).fill({ color: 0xfef08a });
+  }
+}
+
+/** Sakura Twilight (Twilight): Floating horned Noh/Oni spirit mask with paper talisman streamers! */
+function drawOniMask(
+  g: Graphics,
+  fx: Graphics,
+  en: EnemyEntity,
+  time: number,
+  rimCol: number,
+  pt: (lx: number, ly: number) => [number, number],
+  hit: boolean,
+  addGlow: AddGlowFn,
+): void {
+  const blinking = en.aiState === 'telegraph';
+  addGlow(en.x, en.y, en.r * (blinking ? 2.6 : 1.9), blinking ? 0xf9a8d4 : rimCol, blinking ? 0.58 : 0.32);
+
+  // Twin fluttering paper ofuda talisman streamers trailing behind
+  for (const side of [-1, 1]) {
+    const sway = Math.sin(time * 10 + en.animPhase + side) * 6;
+    const [s0x, s0y] = pt(-en.r * 0.5, side * 6);
+    const [s1x, s1y] = pt(-en.r * 1.4, side * 9 + sway * 0.5);
+    const [s2x, s2y] = pt(-en.r * 2.1, side * 7 + sway);
+    g.moveTo(s0x, s0y).lineTo(s1x, s1y).lineTo(s2x, s2y).stroke({
+      color: 0xfde68a,
+      width: 3.2,
+      alpha: 0.85,
+      cap: 'round',
+    });
+  }
+
+  // Curved golden Oni horns
+  for (const side of [-1, 1]) {
+    g.poly([
+      ...pt(en.r * 0.4, side * 6),
+      ...pt(en.r * 1.35, side * 12),
+      ...pt(en.r * 0.1, side * 9),
+    ]).fill({ color: 0xfbbf24, alpha: 0.96 });
+  }
+
+  // Sculpted ivory-and-crimson Oni Spirit Mask
+  g.poly([
+    ...pt(en.r * 1.05, 0),
+    ...pt(en.r * 0.45, -en.r * 0.88),
+    ...pt(-en.r * 0.82, -en.r * 0.72),
+    ...pt(-en.r * 0.95, 0),
+    ...pt(-en.r * 0.82, en.r * 0.72),
+    ...pt(en.r * 0.45, en.r * 0.88),
+  ])
+    .fill({ color: hit ? 0xffffff : 0x2d1026, alpha: 0.96 })
+    .stroke({ color: rimCol, width: 2.2 });
+
+  // Fierce glowing slit eyes + crimson forehead stripe
+  for (const side of [-1, 1]) {
+    const [e1x, e1y] = pt(en.r * 0.3, side * 3);
+    const [e2x, e2y] = pt(en.r * 0.05, side * 7.5);
+    g.moveTo(e1x, e1y).lineTo(e2x, e2y).stroke({ color: 0xfde047, width: 2.4, cap: 'round' });
+  }
+  if (blinking) {
+    fx.circle(en.x, en.y, en.r * 1.55).stroke({ color: 0xf9a8d4, width: 2.4, alpha: 0.85 });
+  }
+}
+
+/** Solar Citadel (Solar): Gilded obsidian obelisk construct with 3 orbiting solar blades & nova ring! */
+function drawSolarSentinel(
+  g: Graphics,
+  fx: Graphics,
+  en: EnemyEntity,
+  time: number,
+  rimCol: number,
+  hit: boolean,
+  addGlow: AddGlowFn,
+): void {
+  const charging = en.aiState === 'telegraph';
+  addGlow(en.x, en.y, en.r * (charging ? 3.0 : 2.1), charging ? 0xf97316 : rimCol, charging ? 0.62 : 0.36);
+
+  // Blazing Solar Nova warning ring when charging!
+  if (charging) {
+    const frac = Math.max(0, Math.min(1, 1 - (en.aiTimer ?? 0) / 0.85));
+    fx.circle(en.x, en.y, 82)
+      .fill({ color: 0xf97316, alpha: 0.08 + frac * 0.16 })
+      .stroke({ color: 0xfbbf24, width: 2.4, alpha: 0.85 });
+    fx.circle(en.x, en.y, 82 * frac).stroke({ color: 0xfef08a, width: 1.8, alpha: 0.9 });
+  }
+
+  // 3 Spinning golden solar shield-blades orbiting the core
+  for (let b = 0; b < 3; b++) {
+    const a = time * (charging ? 7.5 : 3.2) + en.animPhase + (Math.PI * 2 * b) / 3;
+    const bx = en.x + Math.cos(a) * (en.r + 8);
+    const by = en.y + Math.sin(a) * (en.r + 8);
+    const ta = a + Math.PI / 2;
+    const c = Math.cos(ta);
+    const s = Math.sin(ta);
+    g.poly([
+      bx + c * 9, by + s * 9,
+      bx - s * 3.5, by + c * 3.5,
+      bx - c * 9, by - s * 9,
+      bx + s * 3.5, by - c * 3.5,
+    ])
+      .fill({ color: 0xfde047, alpha: 0.96 })
+      .stroke({ color: 0xf97316, width: 1.2 });
+  }
+
+  // Armored gilded obsidian octagon core
+  const pts: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6 + time * 0.4;
+    pts.push(en.x + Math.cos(a) * en.r, en.y + Math.sin(a) * en.r);
+  }
+  g.poly(pts)
+    .fill({ color: hit ? 0xffffff : 0x26150a, alpha: 0.97 })
+    .stroke({ color: rimCol, width: 2.5 });
+  g.circle(en.x, en.y, en.r * 0.42).fill({ color: charging ? 0xffffff : 0xf97316, alpha: 0.95 });
 }
 
 function drawArticulatedBoss(

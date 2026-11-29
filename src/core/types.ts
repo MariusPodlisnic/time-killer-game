@@ -111,7 +111,19 @@ export type SanctuaryUpgradeId =
   | 'critResonance'
   | 'bossBounty';
 
-export type EnemyKind = 'moth' | 'crow' | 'beetle' | 'splitter' | 'caster' | 'mite' | 'boss';
+export type EnemyKind =
+  | 'moth'
+  | 'crow'
+  | 'beetle'
+  | 'splitter'
+  | 'caster'
+  | 'mite'
+  | 'bramble'
+  | 'pulsar'
+  | 'nautilus'
+  | 'oni_mask'
+  | 'sun_golem'
+  | 'boss';
 
 export type BossVariant = 'serpent' | 'boar' | 'mantis';
 
@@ -179,6 +191,10 @@ export interface BiomeDefinition {
   terrainColor: number;
   accentColor: number;
   preferredEvent: MapEventKind;
+  signatureEnemy: EnemyKind;
+  signatureEnemyName: string;
+  biomeRoster: EnemyKind[];
+  enemyTint: number;
 }
 
 export interface MapObjectEntity {
