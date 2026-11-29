@@ -5,6 +5,7 @@ import { RIBBON_SKINS } from '../data/ribbons';
 import { SPIRIT_REGISTRY } from '../data/spirits';
 import { drawEnemy } from './enemyRenderer';
 import { drawMapObjects, drawMapTerrain } from './mapFeatureRenderer';
+import { drawSpiritAnimal } from './spiritRenderer';
 
 interface ShockwaveFx {
   x: number;
@@ -630,12 +631,28 @@ export class PixiStageRenderer {
     }
 
     // Kori's Shimmering Mirage Fox Clones
+    const addGlowBound = (gx: number, gy: number, gr: number, gcol: number, ga?: number) =>
+      this.addGlow(gx, gy, gr, gcol, ga);
     for (const c of state.clones) {
       const pct = c.life / c.maxLife;
       this.entityGraphics
         .circle(c.x, c.y, c.blastR * (1 - pct * 0.6))
         .stroke({ color: c.color, width: 1.6, alpha: 0.55 });
-      this.drawSpiritAnimal(this.entityGraphics, 'kori', c.x, c.y, c.heading, false, 0.55);
+      drawSpiritAnimal(
+        this.entityGraphics,
+        this.fxGraphics,
+        {
+          spiritId: 'kori',
+          x: c.x,
+          y: c.y,
+          heading: c.heading,
+          time: this.time,
+          hurt: false,
+          alpha: 0.52,
+          speedRatio: 0.3,
+        },
+        addGlowBound,
+      );
     }
 
     // Noctis's Crystal Starlight Totems!
@@ -680,8 +697,6 @@ export class PixiStageRenderer {
     }
 
     // Enemies (6 Handcrafted Articulated Archetypes & 3 Bosses via enemyRenderer.ts)
-    const addGlowBound = (gx: number, gy: number, gr: number, gcol: number, ga?: number) =>
-      this.addGlow(gx, gy, gr, gcol, ga);
     for (const en of state.enemies) {
       drawEnemy(this.entityGraphics, this.fxGraphics, en, this.time, addGlowBound);
     }
@@ -780,15 +795,23 @@ export class PixiStageRenderer {
       }
     }
 
-    // Active Spirit Animal!
-    this.drawSpiritAnimal(
+    // Active Spirit Animal (articulated via spiritRenderer.ts with live velocity & Ult aura!)
+    const speedRatio = Math.min(1.4, Math.hypot(state.player.vx, state.player.vy) / Math.max(1, spirit.baseSpeed));
+    drawSpiritAnimal(
       this.entityGraphics,
-      state.spiritId,
-      state.player.x,
-      state.player.y,
-      state.player.heading,
-      state.player.invulnSec > 0,
-      1,
+      this.fxGraphics,
+      {
+        spiritId: state.spiritId,
+        x: state.player.x,
+        y: state.player.y,
+        heading: state.player.heading,
+        time: this.time,
+        hurt: state.player.invulnSec > 0,
+        alpha: 1,
+        speedRatio,
+        ultActive: state.ultimateActiveSec > 0,
+      },
+      addGlowBound,
     );
 
     // 4. Additive FX Layer (Nine-Tail Beams, Sky Bolts, Lightning Arcs, Shockwaves, Particles)
@@ -973,165 +996,21 @@ export class PixiStageRenderer {
     const head = pts[pts.length - 1];
     const prev = pts[pts.length - 2];
     const heading = Math.atan2(head.y - prev.y, head.x - prev.x);
-    this.drawSpiritAnimal(this.entityGraphics, spiritId, head.x, head.y, heading, false, 1);
-  }
-
-  private drawSpiritAnimal(
-    g: Graphics,
-    spiritId: SpiritId,
-    x: number,
-    y: number,
-    heading: number,
-    hurt: boolean,
-    alpha: number,
-  ): void {
-    const spirit = SPIRIT_REGISTRY[spiritId];
-    const cos = Math.cos(heading);
-    const sin = Math.sin(heading);
-    const pt = (lx: number, ly: number): [number, number] => [
-      x + lx * cos - ly * sin,
-      y + lx * sin + ly * cos,
-    ];
-
-    this.addGlow(x, y, 56, hurt ? 0xfb7185 : spirit.primaryColor, 0.55 * alpha);
-    const bodyCol = hurt ? 0xfda4af : 0xffffff;
-
-    if (spiritId === 'kori') {
-      for (const offset of [-1, 0, 1]) {
-        const sway = Math.sin(this.time * 7 + offset * 1.2) * 5.5;
-        const [bx, by] = pt(-6, offset * 3);
-        const [mx, my] = pt(-19, offset * 9 + sway);
-        const [tx, ty] = pt(-32, offset * 12 + sway * 1.4);
-        g.moveTo(bx, by)
-          .lineTo(mx, my)
-          .lineTo(tx, ty)
-          .stroke({
-            color: offset === 0 ? spirit.primaryColor : spirit.secondaryColor,
-            width: offset === 0 ? 5.8 : 4.2,
-            alpha: 0.9 * alpha,
-            cap: 'round',
-          });
-      }
-      g.poly([...pt(2, -7), ...pt(-9, -15), ...pt(-6, -4)]).fill({ color: spirit.primaryColor, alpha: 0.92 * alpha });
-      g.poly([...pt(2, 7), ...pt(-9, 15), ...pt(-6, 4)]).fill({ color: spirit.primaryColor, alpha: 0.92 * alpha });
-
-      g.poly([...pt(16, 0), ...pt(2, -10), ...pt(-10, -6), ...pt(-10, 6), ...pt(2, 10)])
-        .fill({ color: bodyCol, alpha: 0.98 * alpha })
-        .stroke({ color: spirit.primaryColor, width: 1.6, alpha });
-      const [ex1, ey1] = pt(5, -3.8);
-      const [ex2, ey2] = pt(5, 3.8);
-      g.circle(ex1, ey1, 1.8).fill({ color: 0x0f172a, alpha });
-      g.circle(ex2, ey2, 1.8).fill({ color: 0x0f172a, alpha });
-    } else if (spiritId === 'mizu') {
-      const wag = Math.sin(this.time * 8) * 6;
-      g.poly([...pt(-10, 0), ...pt(-28, -10 + wag), ...pt(-21, wag * 0.5), ...pt(-28, 10 + wag)]).fill({
-        color: spirit.secondaryColor,
-        alpha: 0.88 * alpha,
-      });
-      g.poly([...pt(4, -7), ...pt(-7, -21 + wag * 0.3), ...pt(-8, -6)]).fill({
-        color: spirit.primaryColor,
-        alpha: 0.68 * alpha,
-      });
-      g.poly([...pt(4, 7), ...pt(-7, 21 + wag * 0.3), ...pt(-8, 6)]).fill({
-        color: spirit.primaryColor,
-        alpha: 0.68 * alpha,
-      });
-      g.poly([...pt(18, 0), ...pt(6, -9), ...pt(-12, -5), ...pt(-12, 5), ...pt(6, 9)])
-        .fill({ color: bodyCol, alpha: 0.96 * alpha })
-        .stroke({ color: spirit.primaryColor, width: 1.8, alpha });
-      const [spotX, spotY] = pt(3, 0);
-      g.circle(spotX, spotY, 3.8).fill({ color: spirit.secondaryColor, alpha: 0.95 * alpha });
-    } else if (spiritId === 'volt') {
-      const flap = Math.sin(this.time * 6.5) * 4.5;
-      for (const side of [-1, 1]) {
-        const [bx, by] = pt(-10, side * 4);
-        const [tx, ty] = pt(-32, side * 7 + Math.sin(this.time * 10 + side) * 4);
-        g.moveTo(bx, by).lineTo(tx, ty).stroke({ color: spirit.primaryColor, width: 2.4, alpha: 0.88 * alpha });
-      }
-      g.poly([
-        ...pt(16, 0),
-        ...pt(2, -23 + flap),
-        ...pt(-10, -8),
-        ...pt(-15, 0),
-        ...pt(-10, 8),
-        ...pt(2, 23 - flap),
-      ])
-        .fill({ color: bodyCol, alpha: 0.95 * alpha })
-        .stroke({ color: spirit.primaryColor, width: 2.2, alpha });
-      const [coreX, coreY] = pt(2, 0);
-      g.circle(coreX, coreY, 4.2).fill({ color: spirit.secondaryColor, alpha: 0.95 * alpha });
-    } else if (spiritId === 'noctis') {
-      // Astral Owl: sweeping silver-violet crescent wings + golden eyes!
-      const flap = Math.sin(this.time * 7.5) * 6;
-      g.poly([...pt(6, -5), ...pt(-6, -24 + flap), ...pt(-15, -14 + flap * 0.5), ...pt(-9, -4)]).fill({
-        color: spirit.primaryColor,
-        alpha: 0.9 * alpha,
-      });
-      g.poly([...pt(6, 5), ...pt(-6, 24 - flap), ...pt(-15, 14 - flap * 0.5), ...pt(-9, 4)]).fill({
-        color: spirit.primaryColor,
-        alpha: 0.9 * alpha,
-      });
-      // Owl body + ear tufts
-      g.poly([...pt(14, 0), ...pt(6, -10), ...pt(-12, -6), ...pt(-16, 0), ...pt(-12, 6), ...pt(6, 10)])
-        .fill({ color: bodyCol, alpha: 0.96 * alpha })
-        .stroke({ color: spirit.primaryColor, width: 1.8, alpha });
-      const [e1x, e1y] = pt(6, -4);
-      const [e2x, e2y] = pt(6, 4);
-      g.circle(e1x, e1y, 2.3).fill({ color: spirit.secondaryColor, alpha });
-      g.circle(e2x, e2y, 2.3).fill({ color: spirit.secondaryColor, alpha });
-    } else if (spiritId === 'sylva') {
-      // Blossom Stag: glowing branching crystalline antlers + sakura crest!
-      for (const side of [-1, 1]) {
-        const [a0x, a0y] = pt(6, side * 6);
-        const [a1x, a1y] = pt(12, side * 16);
-        const [a2x, a2y] = pt(20, side * 22);
-        const [b1x, b1y] = pt(17, side * 12);
-        g.moveTo(a0x, a0y).lineTo(a1x, a1y).lineTo(a2x, a2y).stroke({
-          color: spirit.secondaryColor,
-          width: 2.6,
-          alpha: 0.92 * alpha,
-          cap: 'round',
-        });
-        g.moveTo(a1x, a1y).lineTo(b1x, b1y).stroke({
-          color: 0xfde68a,
-          width: 2.2,
-          alpha: 0.9 * alpha,
-          cap: 'round',
-        });
-      }
-      g.poly([...pt(17, 0), ...pt(5, -9), ...pt(-14, -7), ...pt(-18, 0), ...pt(-14, 7), ...pt(5, 9)])
-        .fill({ color: bodyCol, alpha: 0.96 * alpha })
-        .stroke({ color: spirit.primaryColor, width: 2, alpha });
-      const [cx, cy] = pt(2, 0);
-      g.circle(cx, cy, 4).fill({ color: spirit.primaryColor, alpha: 0.95 * alpha });
-    } else {
-      // Aurelia — Eclipse Phoenix: blazing wide solar wings + orbiting golden halo!
-      const flap = Math.sin(this.time * 8) * 7;
-      g.circle(x, y, 22).stroke({ color: spirit.primaryColor, width: 1.5, alpha: 0.55 * alpha });
-      // Flowing golden tail plumes
-      for (const off of [-1, 0, 1]) {
-        const wag = Math.sin(this.time * 9 + off) * 5;
-        const [bx, by] = pt(-8, off * 3);
-        const [tx, ty] = pt(-34, off * 9 + wag);
-        g.moveTo(bx, by).lineTo(tx, ty).stroke({
-          color: off === 0 ? 0xfef08a : spirit.secondaryColor,
-          width: off === 0 ? 4.5 : 3.2,
-          alpha: 0.9 * alpha,
-          cap: 'round',
-        });
-      }
-      // Blazing phoenix wings
-      g.poly([...pt(8, -4), ...pt(0, -26 + flap), ...pt(-14, -18 + flap * 0.5), ...pt(-10, -4)]).fill({
-        color: spirit.primaryColor,
-        alpha: 0.92 * alpha,
-      });
-      g.poly([...pt(8, 4), ...pt(0, 26 - flap), ...pt(-14, 18 - flap * 0.5), ...pt(-10, 4)]).fill({
-        color: spirit.primaryColor,
-        alpha: 0.92 * alpha,
-      });
-      g.poly([...pt(18, 0), ...pt(4, -8), ...pt(-12, 0), ...pt(4, 8)])
-        .fill({ color: bodyCol, alpha: 0.98 * alpha })
-        .stroke({ color: spirit.secondaryColor, width: 2, alpha });
-    }
+    drawSpiritAnimal(
+      this.entityGraphics,
+      this.fxGraphics,
+      {
+        spiritId,
+        x: head.x,
+        y: head.y,
+        heading,
+        time: this.time,
+        hurt: false,
+        alpha: 1,
+        speedRatio: 0.78,
+        scale: 1.32,
+      },
+      (gx, gy, gr, gcol, ga) => this.addGlow(gx, gy, gr, gcol, ga),
+    );
   }
 }

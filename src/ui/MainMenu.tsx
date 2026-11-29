@@ -3,6 +3,7 @@ import { BIOMES, getMapDefinition } from '../data/biomes';
 import { LOGIN_STREAK_REWARDS } from '../data/daily';
 import { countClaimableMilestones } from '../data/milestones';
 import { SPIRIT_LIST, SPIRIT_REGISTRY } from '../data/spirits';
+import { SpiritEmblem } from './SpiritEmblem';
 
 interface MainMenuProps {
   save: SaveData;
@@ -100,11 +101,12 @@ export function MainMenu({
         <h1 className="mt-1 bg-gradient-to-br from-white via-sky-200 to-fuchsia-300 bg-clip-text text-4xl font-black tracking-wider text-transparent">
           LUMEN WEAVE
         </h1>
-        <p className="mt-1 text-xs font-medium text-indigo-200/85">
-          <span className="font-bold" style={{ color: spirit.hexPrimary }}>
+        <div className="mt-1.5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/60 py-1 pr-3 pl-1.5 backdrop-blur-md">
+          <SpiritEmblem spiritId={spirit.id} size={24} />
+          <span className="text-xs font-bold" style={{ color: spirit.hexPrimary }}>
             {spirit.name} — {spirit.title}
           </span>
-        </p>
+        </div>
       </div>
 
       {/* Bottom Interactive Cards & Actions */}

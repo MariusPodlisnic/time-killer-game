@@ -1,6 +1,7 @@
 import type { SaveData, SpiritId } from '../core/types';
 import { getSkillsForSpirit } from '../data/skills';
 import { SPIRIT_LIST } from '../data/spirits';
+import { SpiritEmblem } from './SpiritEmblem';
 
 interface SpiritSelectProps {
   save: SaveData;
@@ -56,13 +57,16 @@ export function SpiritSelect({
                 className="flex cursor-pointer flex-col gap-2 rounded-2xl border bg-white/[0.04] p-3 transition"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-black" style={{ color: sp.hexPrimary }}>
-                      {sp.name} — {sp.title}
-                    </div>
-                    <div className="text-[10px] font-semibold text-slate-400">
-                      HP {sp.baseHp} • Speed {sp.baseSpeed}
-                      {sp.draftCards === 4 ? ' • 4 Draft Cards' : ''}
+                  <div className="flex items-center gap-2.5">
+                    <SpiritEmblem spiritId={sp.id} size={40} />
+                    <div>
+                      <div className="text-sm font-black" style={{ color: sp.hexPrimary }}>
+                        {sp.name} — {sp.title}
+                      </div>
+                      <div className="text-[10px] font-semibold text-slate-400">
+                        HP {sp.baseHp} • Speed {sp.baseSpeed}
+                        {sp.draftCards === 4 ? ' • 4 Draft Cards' : ''}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
