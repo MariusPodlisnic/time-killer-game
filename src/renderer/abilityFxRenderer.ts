@@ -1,0 +1,626 @@
+import type { Graphics } from 'pixi.js';
+import type { RunState } from '../core/types';
+import type { AddGlowFn } from './enemyRenderer';
+import { drawSpiritAnimal } from './spiritRenderer';
+
+export type LerpColorFn = (a: number, b: number, t: number) => number;
+
+/**
+ * Helper: draws a dramatic multi-segment jagged lightning bolt with a glowing outer
+ * bloom, crisp pure-white core, and optional crackling side-branch fork.
+ */
+function drawJaggedLightning(
+  fxG: Graphics,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  color: number,
+  width: number,
+  alpha: number,
+  segments = 5,
+  jitter = 14,
+  withBranch = false,
+): void {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+
+  const pts: [number, number][] = [[x1, y1]];
+  for (let i = 1; i < segments; i++) {
+    const t = i / segments;
+    const envelope = Math.sin(t * Math.PI);
+    const offset = (Math.random() - 0.5) * 2 * jitter * envelope;
+    pts.push([x1 + dx * t + nx * offset, y1 + dy * t + ny * offset]);
+  }
+  pts.push([x2, y2]);
+
+  // Outer electric aura
+  fxG.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) fxG.lineTo(pts[i][0], pts[i][1]);
+  fxG.stroke({ color, width: width * 3.1, alpha: alpha * 0.34, cap: 'round', join: 'round' });
+
+  // Mid vivid core
+  fxG.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) fxG.lineTo(pts[i][0], pts[i][1]);
+  fxG.stroke({ color, width: width * 1.45, alpha: alpha * 0.78, cap: 'round', join: 'round' });
+
+  // Pure white hot filament
+  fxG.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) fxG.lineTo(pts[i][0], pts[i][1]);
+  fxG.stroke({ color: 0xffffff, width: Math.max(1.1, width * 0.65), alpha: Math.min(1, alpha * 1.05), cap: 'round', join: 'round' });
+
+  // Optional tiny crackling side branch
+  if (withBranch && pts.length >= 4) {
+    const [bx, by] = pts[Math.floor(pts.length * 0.5)];
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const bx2 = bx + (dx * 0.22 + nx * side * len * 0.18);
+    const by2 = by + (dy * 0.22 + ny * side * len * 0.18);
+    fxG
+      .moveTo(bx, by)
+      .lineTo(bx2, by2)
+      .stroke({ color, width: width * 1.2, alpha: alpha * 0.55, cap: 'round' });
+    fxG
+      .moveTo(bx, by)
+      .lineTo(bx2, by2)
+      .stroke({ color: 0xffffff, width: 1, alpha: alpha * 0.8, cap: 'round' });
+  }
+}
+
+/**
+ * Helper: crisp 4-point starburst cross-flare for high-dopamine ability impacts & cores.
+ */
+export function drawStarFlare(
+  fxG: Graphics,
+  x: number,
+  y: number,
+  radius: number,
+  color: number,
+  alpha: number,
+  rot = 0,
+): void {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const pt = (lx: number, ly: number): [number, number] => [x + lx * c - ly * s, y + lx * s + ly * c];
+  const inner = radius * 0.2;
+
+  fxG
+    .poly([
+      ...pt(0, -radius),
+      ...pt(inner, -inner),
+      ...pt(radius, 0),
+      ...pt(inner, inner),
+      ...pt(0, radius),
+      ...pt(-inner, inner),
+      ...pt(-radius, 0),
+      ...pt(-inner, -inner),
+    ])
+    .fill({ color, alpha: alpha * 0.65 });
+
+  const coreR = radius * 0.58;
+  const coreIn = coreR * 0.22;
+  fxG
+    .poly([
+      ...pt(0, -coreR),
+      ...pt(coreIn, -coreIn),
+      ...pt(coreR, 0),
+      ...pt(coreIn, coreIn),
+      ...pt(0, coreR),
+      ...pt(-coreIn, coreIn),
+      ...pt(-coreR, 0),
+      ...pt(-coreIn, -coreIn),
+    ])
+    .fill({ color: 0xffffff, alpha: Math.min(1, alpha * 0.95) });
+}
+
+/**
+ * 1. Ground-level Ability Zones: Mizu's Caustic Whirlpools, Sylva's Blooming Gardens,
+ * and Volt's Crackling Thunder Cages.
+ */
+export function drawAbilityZones(
+  zoneG: Graphics,
+  fxG: Graphics,
+  state: RunState,
+  time: number,
+  addGlow: AddGlowFn,
+): void {
+  for (const z of state.zones) {
+    const alpha = Math.min(1, z.life / Math.max(0.01, z.maxLife));
+    const fadeIn = Math.min(1, (z.maxLife - z.life) * 6);
+    const a = alpha * fadeIn;
+
+    if (z.kind === 'vortex') {
+      // Mizu's Caustic Whirlpool: glowing vortex eye + 4 sweeping spiral foam arms + spray droplets!
+      addGlow(z.x, z.y, z.r * 1.25, z.color, a * 0.34);
+      zoneG.circle(z.x, z.y, z.r).fill({ color: 0x082f49, alpha: a * 0.26 });
+      zoneG.circle(z.x, z.y, z.r * 0.45).fill({ color: z.color, alpha: a * 0.2 });
+
+      for (let arm = 0; arm < 4; arm++) {
+        const baseA = time * 5.8 + (Math.PI * 2 * arm) / 4;
+        for (let step = 0; step <= 16; step++) {
+          const frac = step / 16;
+          const rad = z.r * (0.12 + frac * 0.88);
+          const ang = baseA + frac * 2.6;
+          const px = z.x + Math.cos(ang) * rad;
+          const py = z.y + Math.sin(ang) * rad;
+          if (step === 0) zoneG.moveTo(px, py);
+          else zoneG.lineTo(px, py);
+        }
+        zoneG.stroke({ color: z.color, width: 3.4, alpha: a * 0.72, cap: 'round' });
+
+        // Bright foaming water-crest highlight on outer half of each arm
+        for (let step = 7; step <= 15; step++) {
+          const frac = step / 16;
+          const rad = z.r * (0.12 + frac * 0.88);
+          const ang = baseA + frac * 2.6;
+          const px = z.x + Math.cos(ang) * rad;
+          const py = z.y + Math.sin(ang) * rad;
+          if (step === 7) fxG.moveTo(px, py);
+          else fxG.lineTo(px, py);
+        }
+        fxG.stroke({ color: 0x99f6e4, width: 1.8, alpha: a * 0.65, cap: 'round' });
+      }
+      // Swirling vortex eye star
+      fxG.circle(z.x, z.y, 12 + Math.sin(time * 12) * 2.5).stroke({ color: 0xffffff, width: 2, alpha: a * 0.8 });
+    } else if (z.kind === 'garden') {
+      // Sylva's Blooming Emerald & Sakura Sanctuary Garden!
+      addGlow(z.x, z.y, z.r * 1.25, 0x34d399, a * 0.32);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x10b981, alpha: a * 0.14 })
+        .stroke({ color: 0x34d399, width: 2.2, alpha: a * 0.75 });
+
+      // Expanding life-pulse ring
+      const pulsePhase = (time * 0.85 + z.id * 0.3) % 1;
+      zoneG.circle(z.x, z.y, z.r * (0.25 + pulsePhase * 0.75)).stroke({
+        color: 0xf9a8d4,
+        width: 1.8,
+        alpha: (1 - pulsePhase) * a * 0.7,
+      });
+
+      // 8 Orbiting 5-petal Sakura Blossoms!
+      for (let p = 0; p < 8; p++) {
+        const ang = time * 0.75 + (Math.PI * 2 * p) / 8;
+        const rad = z.r * (p % 2 === 0 ? 0.78 : 0.48);
+        const bx = z.x + Math.cos(ang) * rad;
+        const by = z.y + Math.sin(ang) * rad;
+        for (let pet = 0; pet < 5; pet++) {
+          const pa = ang + (Math.PI * 2 * pet) / 5;
+          zoneG
+            .circle(bx + Math.cos(pa) * 3.4, by + Math.sin(pa) * 3.4, 2.5)
+            .fill({ color: 0xf9a8d4, alpha: a * 0.85 });
+        }
+        fxG.circle(bx, by, 2).fill({ color: 0xfde047, alpha: a * 0.95 });
+      }
+    } else if (z.poly.length >= 3) {
+      // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
+      addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
+      const flat = z.poly.flatMap((p) => [p.x, p.y]);
+      zoneG.poly(flat).fill({ color: z.color, alpha: a * 0.15 });
+
+      // Draw crackling jagged lightning along sampled polygon perimeter edges
+      const step = Math.max(1, Math.floor(z.poly.length / 10));
+      for (let i = 0; i < z.poly.length; i += step) {
+        const p1 = z.poly[i];
+        const p2 = z.poly[(i + step) % z.poly.length];
+        drawJaggedLightning(fxG, p1.x, p1.y, p2.x, p2.y, 0xe879f9, 1.8, a * 0.9, 3, 7, false);
+      }
+    }
+  }
+}
+
+/**
+ * 2. Active Spirit Summons & Orbitals: Lotuses, Mirage Clones, Star Totems,
+ * Tesla Pylons + Electric Fences, Swimming Sky Dragons, Foxfire Wisps, Sakura Ring.
+ */
+export function drawAbilitySummons(
+  entityG: Graphics,
+  ribbonG: Graphics,
+  fxG: Graphics,
+  state: RunState,
+  time: number,
+  addGlow: AddGlowFn,
+  lerpColor: LerpColorFn,
+): void {
+  // Mizu's Multi-Layered Blooming Lotuses
+  for (const l of state.lotuses) {
+    const scale = 1 + Math.sin(l.pulse) * 0.14;
+    const r = l.r * scale;
+    addGlow(l.x, l.y, r * 2.8, l.color, 0.48);
+
+    // Expanding water-ripple ring under each lotus
+    const rip = (time * 0.9 + l.id * 0.25) % 1;
+    entityG.circle(l.x, l.y, r * (0.9 + rip * 1.4)).stroke({
+      color: 0x5eead4,
+      width: 1.5,
+      alpha: (1 - rip) * 0.55,
+    });
+
+    // Outer 6-petal ring + counter-rotating inner 6-petal pearl ring
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * 2 * k) / 6 + time * 0.7;
+      const px = l.x + Math.cos(a) * r * 0.72;
+      const py = l.y + Math.sin(a) * r * 0.72;
+      entityG
+        .circle(px, py, r * 0.48)
+        .fill({ color: l.color, alpha: 0.78 })
+        .stroke({ color: 0xffffff, width: 1, alpha: 0.55 });
+    }
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * 2 * k) / 6 - time * 1.1 + 0.5;
+      const px = l.x + Math.cos(a) * r * 0.4;
+      const py = l.y + Math.sin(a) * r * 0.4;
+      entityG.circle(px, py, r * 0.3).fill({ color: 0xfef08a, alpha: 0.85 });
+    }
+    drawStarFlare(fxG, l.x, l.y, r * 0.65, 0xfde68a, 0.9, time * 1.8);
+  }
+
+  // Kori's Shimmering Mirage Fox Clones (countdown burst ring + pulsing spirit)
+  for (const c of state.clones) {
+    const pct = Math.max(0, c.life / Math.max(0.01, c.maxLife));
+    const chargeR = c.blastR * (1 - pct * 0.68);
+    addGlow(c.x, c.y, 44, c.color, 0.42);
+    fxG
+      .circle(c.x, c.y, chargeR)
+      .stroke({ color: c.color, width: 2.2, alpha: 0.45 + (1 - pct) * 0.45 });
+    fxG
+      .circle(c.x, c.y, c.blastR)
+      .stroke({ color: 0xfde047, width: 1.2, alpha: (1 - pct) * 0.5 });
+    drawSpiritAnimal(
+      entityG,
+      fxG,
+      {
+        spiritId: 'kori',
+        x: c.x,
+        y: c.y,
+        heading: c.heading,
+        time,
+        hurt: false,
+        alpha: 0.45 + (1 - pct) * 0.35,
+        speedRatio: 0.4,
+      },
+      addGlow,
+    );
+  }
+
+  // Noctis's Crystal Starlight Totems (levitating obelisk + twin astrolabe rings!)
+  for (const tot of state.totems) {
+    const bob = Math.sin(time * 5 + tot.id) * 3;
+    const ty = tot.y + bob;
+    const r = 12 + Math.sin(time * 6 + tot.id) * 1.6;
+    addGlow(tot.x, ty, 44, tot.color, 0.5);
+
+    // Spinning golden astrolabe rings
+    fxG.ellipse(tot.x, ty, r * 1.65, r * 0.62).stroke({ color: 0xfde047, width: 1.6, alpha: 0.72 });
+    fxG.ellipse(tot.x, ty, r * 0.62, r * 1.65).stroke({ color: 0xc4b5fd, width: 1.4, alpha: 0.65 });
+
+    // Sculpted crystal obelisk body
+    entityG
+      .poly([tot.x, ty - r * 1.45, tot.x + r * 0.85, ty, tot.x, ty + r * 1.45, tot.x - r * 0.85, ty])
+      .fill({ color: 0xfffbeb, alpha: 0.96 })
+      .stroke({ color: 0xfde047, width: 2.2 });
+    drawStarFlare(fxG, tot.x, ty - r * 1.45, 9, 0xfde047, 0.9, time * 3);
+  }
+
+  // Volt's Tesla Pylons & Multi-Segment Crackling Electric Fences!
+  const pylonLinkDist = state.evolvedSkills.includes('volt_pylons') ? 270 : 210;
+  for (let i = 0; i < state.pylons.length; i++) {
+    const p = state.pylons[i];
+    const rad = 11 + Math.sin(time * 9 + i) * 2;
+    addGlow(p.x, p.y, 38, p.color, 0.48);
+
+    // Energized magnetic ground ring
+    entityG.circle(p.x, p.y, 20).stroke({ color: 0x22d3ee, width: 1.6, alpha: 0.48 });
+    entityG
+      .poly([p.x, p.y - rad, p.x + rad, p.y, p.x, p.y + rad, p.x - rad, p.y])
+      .fill({ color: 0x0f172a, alpha: 0.95 })
+      .stroke({ color: 0x22d3ee, width: 2.2 });
+    drawStarFlare(fxG, p.x, p.y, rad * 1.1, 0x7dd3fc, 0.95, time * 4 + i);
+
+    // Connect live jagged crackling electric fences to nearby pylons!
+    for (let j = i + 1; j < state.pylons.length; j++) {
+      const b = state.pylons[j];
+      if (Math.hypot(p.x - b.x, p.y - b.y) <= pylonLinkDist) {
+        drawJaggedLightning(fxG, p.x, p.y, b.x, b.y, 0x22d3ee, 2.2, 0.92, 5, 11, true);
+      }
+    }
+  }
+
+  // Mizu's Independent Swimming Golden Sky Dragons (sculpted oriental dragon head + glowing ribbon spine!)
+  for (const d of state.dragons) {
+    if (d.tail.length > 1) {
+      for (let i = 1; i < d.tail.length; i++) {
+        const frac = i / d.tail.length;
+        const col = lerpColor(d.secondaryColor, d.color, frac);
+        ribbonG
+          .moveTo(d.tail[i - 1].x, d.tail[i - 1].y)
+          .lineTo(d.tail[i].x, d.tail[i].y)
+          .stroke({ color: col, width: 4 + frac * 14, alpha: frac * 0.55, cap: 'round' });
+        ribbonG
+          .moveTo(d.tail[i - 1].x, d.tail[i - 1].y)
+          .lineTo(d.tail[i].x, d.tail[i].y)
+          .stroke({ color: 0xffffff, width: 1.2 + frac * 3.2, alpha: frac * 0.78, cap: 'round' });
+      }
+    }
+    const c = Math.cos(d.heading);
+    const s = Math.sin(d.heading);
+    const dp = (lx: number, ly: number): [number, number] => [d.x + lx * c - ly * s, d.y + lx * s + ly * c];
+    addGlow(d.x, d.y, 38, d.color, 0.52);
+
+    // Twin flowing dragon horns & whiskers!
+    for (const side of [-1, 1]) {
+      const [h0x, h0y] = dp(2, side * 4);
+      const [h1x, h1y] = dp(-11, side * 12);
+      entityG.moveTo(h0x, h0y).lineTo(h1x, h1y).stroke({ color: 0xfde047, width: 2.2, cap: 'round' });
+      const wWave = Math.sin(time * 10 + side) * 4;
+      const [w0x, w0y] = dp(12, side * 3);
+      const [w1x, w1y] = dp(4, side * (13 + wWave));
+      fxG.moveTo(w0x, w0y).lineTo(w1x, w1y).stroke({ color: 0x5eead4, width: 1.6, alpha: 0.85, cap: 'round' });
+    }
+    entityG
+      .poly([...dp(17, 0), ...dp(4, -9), ...dp(-11, -5), ...dp(-11, 5), ...dp(4, 9)])
+      .fill({ color: 0xfffbeb, alpha: 0.98 })
+      .stroke({ color: d.color, width: 2.2 });
+    const [e1x, e1y] = dp(7, -3.5);
+    const [e2x, e2y] = dp(7, 3.5);
+    entityG.circle(e1x, e1y, 1.8).fill({ color: 0x0f172a });
+    entityG.circle(e2x, e2y, 1.8).fill({ color: 0x0f172a });
+  }
+
+  // Kori's Orbiting Foxfire Wisps with Curved Comet Trails!
+  if (state.spiritId === 'kori' && state.skills.kori_foxfire > 0) {
+    const evolved = state.evolvedSkills.includes('kori_foxfire');
+    const count = evolved ? 6 : state.skills.kori_foxfire + 1;
+    const orbitR = evolved ? 66 : 52 + state.skills.kori_foxfire * 3;
+    const col = evolved ? 0xfde047 : 0x38bdf8;
+    for (let i = 0; i < count; i++) {
+      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
+      const ox = state.player.x + Math.cos(a) * orbitR;
+      const oy = state.player.y + Math.sin(a) * orbitR;
+      // Curved comet tail arc trailing behind each wisp
+      for (let t = 0; t <= 6; t++) {
+        const ta = a - t * 0.085;
+        const tx = state.player.x + Math.cos(ta) * orbitR;
+        const ty = state.player.y + Math.sin(ta) * orbitR;
+        if (t === 0) fxG.moveTo(tx, ty);
+        else fxG.lineTo(tx, ty);
+      }
+      fxG.stroke({ color: col, width: evolved ? 7.5 : 5.5, alpha: 0.42, cap: 'round' });
+      addGlow(ox, oy, evolved ? 28 : 20, col, 0.62);
+      drawStarFlare(fxG, ox, oy, evolved ? 11 : 8, col, 0.92, a);
+    }
+  }
+
+  // Sylva's Orbiting Sakura Blossom Cyclone Ring!
+  if (state.spiritId === 'sylva' && state.skills.sylva_petals > 0) {
+    const evolved = state.evolvedSkills.includes('sylva_petals');
+    const count = evolved ? 10 : state.skills.sylva_petals * 2 + 1;
+    const orbitR = evolved ? 72 : 56 + state.skills.sylva_petals * 4;
+    // Swirling luminous wind cyclone connecting the petals
+    fxG.circle(state.player.x, state.player.y, orbitR).stroke({
+      color: evolved ? 0xfde68a : 0x34d399,
+      width: 2.2,
+      alpha: 0.34,
+    });
+    for (let i = 0; i < count; i++) {
+      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
+      const bx = state.player.x + Math.cos(a) * orbitR;
+      const by = state.player.y + Math.sin(a) * orbitR;
+      const ta = a + Math.PI / 2;
+      const c = Math.cos(ta);
+      const s = Math.sin(ta);
+      // Trailing blossom wind arc
+      const prevA = a - 0.25;
+      fxG
+        .moveTo(bx, by)
+        .lineTo(state.player.x + Math.cos(prevA) * orbitR, state.player.y + Math.sin(prevA) * orbitR)
+        .stroke({ color: 0xf9a8d4, width: 3.5, alpha: 0.42, cap: 'round' });
+      addGlow(bx, by, 18, 0xf9a8d4, 0.42);
+      entityG
+        .poly([
+          bx + c * 12, by + s * 12,
+          bx - s * 5.5, by + c * 5.5,
+          bx - c * 11, by - s * 11,
+          bx + s * 5.5, by - c * 5.5,
+        ])
+        .fill({ color: evolved ? 0xfde68a : 0xf9a8d4, alpha: 0.96 })
+        .stroke({ color: 0x34d399, width: 1.5 });
+    }
+  }
+}
+
+/**
+ * 3. High-Impact Styled Projectiles with Motion Trails, Crescent Smears,
+ * Orbiting Plasma Rings, and Distinct Hazard Silhouette for Enemy Orbs.
+ */
+export function drawAbilityProjectiles(
+  entityG: Graphics,
+  fxG: Graphics,
+  state: RunState,
+  time: number,
+  addGlow: AddGlowFn,
+): void {
+  for (const p of state.projectiles) {
+    const c = Math.cos(p.heading);
+    const s = Math.sin(p.heading);
+    const sp = (lx: number, ly: number): [number, number] => [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
+
+    if (p.style === 'slash') {
+      // Sweeping Crescent Energy Wave with luminous outer wake + razor white edge!
+      addGlow(p.x, p.y, p.r * 1.9, p.color, 0.46);
+      // Outer glowing crescent arc
+      fxG
+        .poly([
+          ...sp(p.r * 0.95, 0),
+          ...sp(p.r * 0.2, -p.r * 0.95),
+          ...sp(-p.r * 0.65, -p.r * 1.15),
+          ...sp(p.r * 0.15, 0),
+          ...sp(-p.r * 0.65, p.r * 1.15),
+          ...sp(p.r * 0.2, p.r * 0.95),
+        ])
+        .fill({ color: p.color, alpha: 0.62 });
+      // Razor pure-white leading blade crescent
+      entityG
+        .poly([
+          ...sp(p.r * 0.85, 0),
+          ...sp(p.r * 0.18, -p.r * 0.82),
+          ...sp(-p.r * 0.3, -p.r * 0.92),
+          ...sp(p.r * 0.38, 0),
+          ...sp(-p.r * 0.3, p.r * 0.92),
+          ...sp(p.r * 0.18, p.r * 0.82),
+        ])
+        .fill({ color: 0xffffff, alpha: 0.98 });
+      // Trailing motion wind streaks
+      for (const side of [-0.65, 0, 0.65]) {
+        const [t0x, t0y] = sp(-p.r * 0.1, side * p.r);
+        const [t1x, t1y] = sp(-p.r * 1.35, side * p.r * 1.15);
+        fxG.moveTo(t0x, t0y).lineTo(t1x, t1y).stroke({ color: p.color, width: 2.2, alpha: 0.45, cap: 'round' });
+      }
+    } else if (p.style === 'feather') {
+      // Razor Astral Moon-Feather with silver-violet contrail streak!
+      const [tailX, tailY] = sp(-26, 0);
+      fxG
+        .moveTo(p.x, p.y)
+        .lineTo(tailX, tailY)
+        .stroke({ color: p.color, width: 4.2, alpha: 0.45, cap: 'round' });
+      fxG
+        .moveTo(p.x, p.y)
+        .lineTo(tailX, tailY)
+        .stroke({ color: 0xffffff, width: 1.5, alpha: 0.8, cap: 'round' });
+      entityG
+        .poly([...sp(15, 0), ...sp(2, -5.2), ...sp(-12, 0), ...sp(2, 5.2)])
+        .fill({ color: 0xffffff, alpha: 0.98 })
+        .stroke({ color: p.color, width: 1.8 });
+    } else if (p.style === 'foxfire' || p.style === 'ember') {
+      // Blazing Spirit Comet with sinuous twin flame wake & starburst core!
+      const wag = Math.sin(time * 24 + p.id) * 4.5;
+      const [m1x, m1y] = sp(-12, wag * 0.5);
+      const [t1x, t1y] = sp(-26, -wag);
+      addGlow(p.x, p.y, p.r * 3.2, p.color, 0.52);
+      fxG
+        .moveTo(p.x, p.y)
+        .lineTo(m1x, m1y)
+        .lineTo(t1x, t1y)
+        .stroke({ color: p.color, width: p.r * 1.65, alpha: 0.48, cap: 'round', join: 'round' });
+      fxG
+        .moveTo(p.x, p.y)
+        .lineTo(m1x, m1y)
+        .stroke({ color: 0xfef08a, width: p.r * 0.8, alpha: 0.85, cap: 'round' });
+      entityG
+        .poly([...sp(p.r * 1.45, 0), ...sp(0, -p.r * 0.9), ...sp(-p.r * 1.3, 0), ...sp(0, p.r * 0.9)])
+        .fill({ color: 0xffffff, alpha: 0.98 })
+        .stroke({ color: p.color, width: 1.6 });
+    } else if (p.style === 'plasma') {
+      // Volt's Unstable Ball Lightning with 2 Orbiting Electric Rings & Spark Flares!
+      addGlow(p.x, p.y, p.r * 2.8, 0x22d3ee, 0.58);
+      const rot1 = time * 5 + p.id;
+      fxG.ellipse(p.x, p.y, p.r * 1.35, p.r * 0.55).stroke({ color: 0x38bdf8, width: 2.2, alpha: 0.8 });
+      fxG.ellipse(p.x, p.y, p.r * 0.55, p.r * 1.35).stroke({ color: 0xe879f9, width: 2, alpha: 0.78 });
+      entityG
+        .circle(p.x, p.y, p.r * 0.88)
+        .fill({ color: 0xe0f2fe, alpha: 0.88 })
+        .stroke({ color: 0x38bdf8, width: 2.6 });
+      // 3 Orbiting lightning sparks
+      for (let k = 0; k < 3; k++) {
+        const a = rot1 + (Math.PI * 2 * k) / 3;
+        const sx = p.x + Math.cos(a) * (p.r + 5);
+        const sy = p.y + Math.sin(a) * (p.r + 5);
+        fxG.circle(sx, sy, 2.5).fill({ color: 0xffffff, alpha: 0.95 });
+      }
+      drawStarFlare(fxG, p.x, p.y, p.r * 0.95, 0x7dd3fc, 0.9, rot1);
+    } else if (p.style === 'bossOrb') {
+      // Distinct Hostile Cursed Orb: dark obsidian core + crimson hazard pulse + shadow tail!
+      const [tx, ty] = sp(-15, 0);
+      addGlow(p.x, p.y, p.r * 2.4, p.color, 0.45);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: p.r * 1.1, alpha: 0.42, cap: 'round' });
+      entityG
+        .circle(p.x, p.y, p.r + 1.5)
+        .fill({ color: 0x160a1e, alpha: 0.96 })
+        .stroke({ color: p.color, width: 2.4 });
+      entityG.circle(p.x, p.y, p.r * 0.45).fill({ color: 0xfef08a, alpha: 0.95 });
+    } else {
+      const [tx, ty] = sp(-16, 0);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: p.r * 1.4, alpha: 0.4, cap: 'round' });
+      fxG.circle(p.x, p.y, p.r * 2.1).fill({ color: p.color, alpha: 0.32 });
+      entityG.circle(p.x, p.y, p.r).fill({ color: 0xffffff, alpha: 0.95 });
+    }
+  }
+}
+
+/**
+ * 4. Dramatic Additive Ability FX: Kori's 9-Tail Harmonic Aurora Beams,
+ * Heaven-Piercing Sky-Bolts / Sunflare Pillars, and Multi-Segment Crackling Lightning Arcs.
+ */
+export function drawAdditiveAbilityFx(
+  fxG: Graphics,
+  state: RunState,
+  time: number,
+  addGlow: AddGlowFn,
+): void {
+  // Kori's Ultimate: 9 Spinning Harmonic Aurora Laser Beams + Central Muzzle Star!
+  if (state.beams.length > 0) {
+    drawStarFlare(fxG, state.player.x, state.player.y, 44, 0xfde047, 0.95, time * 5);
+    for (const beam of state.beams) {
+      const cos = Math.cos(beam.angle);
+      const sin = Math.sin(beam.angle);
+      const bx2 = state.player.x + cos * beam.length;
+      const by2 = state.player.y + sin * beam.length;
+
+      // Outer atmospheric bloom shaft
+      fxG
+        .moveTo(state.player.x, state.player.y)
+        .lineTo(bx2, by2)
+        .stroke({ color: beam.color, width: 20, alpha: 0.28, cap: 'round' });
+      // Braided harmonic energy wave spiraling around the beam!
+      const nx = -sin;
+      const ny = cos;
+      for (let s = 0; s <= 12; s++) {
+        const frac = s / 12;
+        const amp = Math.sin(frac * Math.PI * 5 - time * 26) * 7.5;
+        const wx = state.player.x + cos * beam.length * frac + nx * amp;
+        const wy = state.player.y + sin * beam.length * frac + ny * amp;
+        if (s === 0) fxG.moveTo(wx, wy);
+        else fxG.lineTo(wx, wy);
+      }
+      fxG.stroke({ color: 0xfde047, width: 2.2, alpha: 0.68, cap: 'round' });
+      // Pure-white blazing laser core
+      fxG
+        .moveTo(state.player.x, state.player.y)
+        .lineTo(bx2, by2)
+        .stroke({ color: 0xffffff, width: 4.5, alpha: 0.95, cap: 'round' });
+    }
+  }
+
+  // Dramatic Heaven-Piercing Sky-Bolts & Sunflare Pillars!
+  for (const sb of state.skyBolts) {
+    const topY = sb.y - 460;
+    const wGlow = 32 * sb.life;
+    addGlow(sb.x, sb.y, 74 * sb.life + 16, sb.color, sb.life * 0.72);
+
+    // Wide atmospheric light pillar shaft
+    fxG
+      .moveTo(sb.x, topY)
+      .lineTo(sb.x, sb.y)
+      .stroke({ color: sb.color, width: wGlow, alpha: sb.life * 0.28, cap: 'round' });
+    // Jagged crackling core bolt down the shaft
+    drawJaggedLightning(fxG, sb.x, topY, sb.x, sb.y, sb.color, 3.6 * sb.life + 1.5, sb.life, 6, 16, true);
+    // Concentric ground rune impact rings + blinding cross-flare!
+    const ringR = 14 + (1 - sb.life) * 58;
+    fxG
+      .circle(sb.x, sb.y, ringR)
+      .stroke({ color: sb.color, width: 3.2 * sb.life, alpha: sb.life * 0.88 });
+    fxG
+      .circle(sb.x, sb.y, ringR * 0.58)
+      .stroke({ color: 0xffffff, width: 2 * sb.life, alpha: sb.life * 0.95 });
+    drawStarFlare(fxG, sb.x, sb.y, 34 * sb.life + 8, sb.color, sb.life, time * 4);
+  }
+
+  // Multi-Segment Jagged Chain Lightning Arcs with Endpoint Spark Flares!
+  for (const arc of state.arcs) {
+    const wArc = arc.width ?? 2.4;
+    drawJaggedLightning(fxG, arc.x1, arc.y1, arc.x2, arc.y2, arc.color, wArc, arc.life, 5, 13, true);
+    drawStarFlare(fxG, arc.x2, arc.y2, 12 * arc.life, arc.color, arc.life, time * 7);
+  }
+}

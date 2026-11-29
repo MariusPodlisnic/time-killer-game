@@ -3,9 +3,25 @@ import type { GameEvent, GameEventBus, RibbonSkinId, RunState, SpiritId, Vec2 } 
 import { BIOMES, getMapDefinition } from '../data/biomes';
 import { RIBBON_SKINS } from '../data/ribbons';
 import { SPIRIT_REGISTRY } from '../data/spirits';
+import {
+  drawAbilityProjectiles,
+  drawAbilitySummons,
+  drawAbilityZones,
+  drawAdditiveAbilityFx,
+  drawStarFlare,
+} from './abilityFxRenderer';
 import { drawEnemy } from './enemyRenderer';
 import { drawMapObjects, drawMapTerrain } from './mapFeatureRenderer';
 import { drawSpiritAnimal } from './spiritRenderer';
+
+interface StarFlareFx {
+  x: number;
+  y: number;
+  maxR: number;
+  color: number;
+  life: number;
+  rot: number;
+}
 
 interface ShockwaveFx {
   x: number;
@@ -161,8 +177,11 @@ export class PixiStageRenderer {
   private ambientMotes: AmbientMote[] = [];
   private shockwaves: ShockwaveFx[] = [];
   private particles: ParticleFx[] = [];
+  private starFlares: StarFlareFx[] = [];
   private flashPolys: FlashPolyFx[] = [];
   private popups: PopupFx[] = [];
+  private screenFlashAlpha = 0;
+  private screenFlashColor = 0xfde047;
   private detachEvents: (() => void) | null = null;
   private destroyed = false;
 
@@ -289,39 +308,69 @@ export class PixiStageRenderer {
   private handleEvent(ev: GameEvent): void {
     if (ev.type === 'loop_snap') {
       this.flashPolys.push({ poly: ev.poly, color: ev.color, life: 1 });
+      const big = ev.hits >= 4;
       this.shockwaves.push({
         x: ev.x,
         y: ev.y,
-        r: 12,
-        maxR: 100 + ev.hits * 10,
+        r: 14,
+        maxR: 115 + ev.hits * 12,
         color: 0xfde68a,
         life: 1,
       });
-      this.spawnBurst(ev.x, ev.y, 0xfde68a, Math.min(28, 12 + ev.hits * 2));
-      this.shake = Math.min(12, 4 + ev.hits * 0.75);
-      if (ev.hits >= 4) this.hitStopSec = 0.04;
-      const comboSuffix = ev.combo > 1 ? `  FLOW ×${ev.combo}` : '';
-      this.spawnPopup(ev.x, ev.y - 16, `${ev.finisher.toUpperCase()} ×${ev.hits}${comboSuffix}`, '#fde68a', 15);
-    } else if (ev.type === 'ultimate_cast') {
-      this.shake = 14;
-      this.hitStopSec = 0.06;
-      this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 220, color: ev.color, life: 1 });
-      this.spawnBurst(ev.x, ev.y, 0xfde68a, 32);
-      this.spawnPopup(ev.x, ev.y - 36, `★ ${ev.name.toUpperCase()} ★`, '#fde68a', 18);
-    } else if (ev.type === 'enemy_cleansed') {
-      this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 32 : 10);
       this.shockwaves.push({
         x: ev.x,
         y: ev.y,
-        r: ev.isBoss ? 16 : 6,
-        maxR: ev.isBoss ? 190 : 34,
+        r: 8,
+        maxR: 74 + ev.hits * 8,
+        color: ev.color,
+        life: 0.9,
+      });
+      this.starFlares.push({
+        x: ev.x,
+        y: ev.y,
+        maxR: Math.min(82, 34 + ev.hits * 5),
+        color: 0xfde047,
+        life: 1,
+        rot: Math.random() * Math.PI,
+      });
+      this.spawnBurst(ev.x, ev.y, 0xfde68a, Math.min(34, 14 + ev.hits * 2));
+      this.spawnBurst(ev.x, ev.y, ev.color, Math.min(18, 6 + ev.hits));
+      this.shake = Math.min(13, 4.5 + ev.hits * 0.85);
+      if (big) {
+        this.hitStopSec = 0.045;
+        this.triggerScreenFlash(ev.color, 0.22);
+      }
+      const comboSuffix = ev.combo > 1 ? `  FLOW ×${ev.combo}` : '';
+      this.spawnPopup(ev.x, ev.y - 16, `${ev.finisher.toUpperCase()} ×${ev.hits}${comboSuffix}`, '#fde68a', 15);
+    } else if (ev.type === 'ultimate_cast') {
+      this.shake = 15;
+      this.hitStopSec = 0.065;
+      this.triggerScreenFlash(ev.color, 0.34);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 250, color: ev.color, life: 1.05 });
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 150, color: 0xfde047, life: 0.95 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 96, color: ev.color, life: 1.15, rot: 0 });
+      this.spawnBurst(ev.x, ev.y, 0xfde68a, 34);
+      this.spawnBurst(ev.x, ev.y, ev.color, 20);
+      this.spawnPopup(ev.x, ev.y - 36, `★ ${ev.name.toUpperCase()} ★`, '#fde68a', 18);
+    } else if (ev.type === 'enemy_cleansed') {
+      this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 36 : 11);
+      this.shockwaves.push({
+        x: ev.x,
+        y: ev.y,
+        r: ev.isBoss ? 18 : 6,
+        maxR: ev.isBoss ? 220 : 38,
         color: ev.isBoss ? 0xfde68a : ev.color,
-        life: ev.isBoss ? 1 : 0.65,
+        life: ev.isBoss ? 1.05 : 0.65,
       });
       if (ev.isBoss) {
-        this.shake = 14;
-        this.hitStopSec = 0.055;
+        this.shake = 15;
+        this.hitStopSec = 0.06;
+        this.triggerScreenFlash(0xfde047, 0.3);
+        this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 135, color: 0xffffff, life: 0.9 });
+        this.starFlares.push({ x: ev.x, y: ev.y, maxR: 92, color: 0xfde047, life: 1.2, rot: 0.4 });
         this.spawnPopup(ev.x, ev.y - 24, 'BOSS CLEANSED!', '#fde68a', 18);
+      } else {
+        this.starFlares.push({ x: ev.x, y: ev.y, maxR: 18, color: ev.color, life: 0.65, rot: Math.random() });
       }
     } else if (ev.type === 'shockwave') {
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: ev.maxR, color: ev.color, life: 1 });
@@ -329,35 +378,49 @@ export class PixiStageRenderer {
       this.spawnBurst(ev.x, ev.y, ev.color, ev.count);
     } else if (ev.type === 'crit_hit') {
       if (this.popups.length < 18) {
-        this.spawnPopup(ev.x, ev.y - 14, `${ev.dmg}!`, '#fde047', 12);
+        this.spawnPopup(ev.x, ev.y - 14, `${ev.dmg}!`, '#fde047', 13);
       }
-      this.spawnBurst(ev.x, ev.y, 0xfde047, 4);
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 22, color: 0xfde047, life: 0.72, rot: Math.random() });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 5);
     } else if (ev.type === 'player_hit') {
       this.shake = 7;
+      this.triggerScreenFlash(0xfb7185, 0.22);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 62, color: 0xfb7185, life: 0.9 });
     } else if (ev.type === 'biome_shift') {
       this.spawnPopup(this.camX, this.camY - 90, `✦ ${ev.biomeName.toUpperCase()} ✦`, '#bae6fd', 16);
     } else if (ev.type === 'boss_spawn') {
       this.spawnPopup(this.camX, this.camY - 95, `ECLIPSE: ${ev.name.toUpperCase()}`, '#fb7185', 16);
     } else if (ev.type === 'shrine_activated') {
-      this.shake = 10;
-      this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 230, color: ev.color, life: 1 });
-      this.spawnBurst(ev.x, ev.y, 0xfde047, 26);
+      this.shake = 11;
+      this.triggerScreenFlash(ev.color, 0.24);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 240, color: ev.color, life: 1 });
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 145, color: 0xfde047, life: 0.9 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 78, color: 0xfde047, life: 1.1, rot: 0.2 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 28);
       this.spawnPopup(ev.x, ev.y - 30, `✦ ${ev.buffLabel} ✦`, '#fde047', 16);
     } else if (ev.type === 'crystal_shattered') {
       this.shake = Math.max(this.shake, 5.5);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 130, color: ev.color, life: 0.9 });
-      this.spawnBurst(ev.x, ev.y, ev.color, 18);
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 38, color: ev.color, life: 0.85, rot: Math.random() });
+      this.spawnBurst(ev.x, ev.y, ev.color, 20);
       this.spawnPopup(ev.x, ev.y - 20, 'SHATTERED! ✦', '#fef08a', 13);
     } else if (ev.type === 'map_event_start') {
       this.spawnPopup(this.camX, this.camY - 108, `✧ ${ev.title.toUpperCase()} ✧`, '#fde68a', 15);
     } else if (ev.type === 'map_event_complete') {
       this.shake = 13;
       this.hitStopSec = 0.05;
-      this.shockwaves.push({ x: ev.x, y: ev.y, r: 18, maxR: 300, color: 0xfde047, life: 1.1 });
+      this.triggerScreenFlash(0xfde047, 0.28);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 18, maxR: 310, color: 0xfde047, life: 1.1 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 94, color: 0xfde047, life: 1.2, rot: 0 });
       this.spawnBurst(ev.x, ev.y, 0xfde047, 36);
       this.spawnPopup(ev.x, ev.y - 34, `★ ${ev.title.toUpperCase()} ★`, '#fde047', 18);
     }
+  }
+
+  private triggerScreenFlash(color: number, alpha: number): void {
+    if (this.reducedMotion) return;
+    this.screenFlashColor = color;
+    this.screenFlashAlpha = Math.max(this.screenFlashAlpha, alpha);
   }
 
   private spawnBurst(x: number, y: number, color: number, count: number): void {
@@ -499,55 +562,12 @@ export class PixiStageRenderer {
     }
 
     // 1. Ground Terrain, Interactive Springs/Currents, Mini-Events & Ability Zones
+    const addGlowBound = (gx: number, gy: number, gr: number, gcol: number, ga?: number) =>
+      this.addGlow(gx, gy, gr, gcol, ga);
     this.zoneGraphics.clear();
     this.fxGraphics.clear();
-    drawMapTerrain(this.zoneGraphics, this.fxGraphics, state, this.time, (x, y, r, col, a) =>
-      this.addGlow(x, y, r, col, a),
-    );
-    for (const z of state.zones) {
-      const alpha = Math.min(1, z.life / z.maxLife);
-      if (z.kind === 'vortex') {
-        // Rotating spiral Whirlpool arcs!
-        for (let arm = 0; arm < 3; arm++) {
-          const baseA = this.time * 5 + (Math.PI * 2 * arm) / 3;
-          let started = false;
-          for (let step = 0; step <= 14; step++) {
-            const frac = step / 14;
-            const rad = z.r * (0.15 + frac * 0.85);
-            const ang = baseA + frac * 2.2;
-            const px = z.x + Math.cos(ang) * rad;
-            const py = z.y + Math.sin(ang) * rad;
-            if (!started) {
-              this.zoneGraphics.moveTo(px, py);
-              started = true;
-            } else {
-              this.zoneGraphics.lineTo(px, py);
-            }
-          }
-          this.zoneGraphics.stroke({ color: z.color, width: 2.5, alpha: alpha * 0.65 });
-        }
-        this.zoneGraphics.circle(z.x, z.y, z.r).fill({ color: z.color, alpha: alpha * 0.08 });
-      } else if (z.kind === 'garden') {
-        // Sylva's Blooming Emerald & Sakura Healing Garden!
-        this.addGlow(z.x, z.y, z.r * 1.15, 0x34d399, alpha * 0.25);
-        this.zoneGraphics
-          .circle(z.x, z.y, z.r)
-          .fill({ color: 0x34d399, alpha: alpha * 0.14 })
-          .stroke({ color: 0xf9a8d4, width: 2.2, alpha: alpha * 0.72 });
-        for (let p = 0; p < 6; p++) {
-          const a = this.time * 0.6 + (Math.PI * 2 * p) / 6;
-          const bx = z.x + Math.cos(a) * z.r * 0.65;
-          const by = z.y + Math.sin(a) * z.r * 0.65;
-          this.zoneGraphics.circle(bx, by, 4.5).fill({ color: 0xf9a8d4, alpha: alpha * 0.8 });
-        }
-      } else if (z.poly.length >= 3) {
-        const flat = z.poly.flatMap((p) => [p.x, p.y]);
-        this.zoneGraphics
-          .poly(flat)
-          .fill({ color: z.color, alpha: alpha * 0.16 })
-          .stroke({ color: 0xe879f9, width: 3, alpha: alpha * 0.9 });
-      }
-    }
+    drawMapTerrain(this.zoneGraphics, this.fxGraphics, state, this.time, addGlowBound);
+    drawAbilityZones(this.zoneGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
     for (let i = this.flashPolys.length - 1; i >= 0; i--) {
       const f = this.flashPolys[i];
@@ -560,14 +580,18 @@ export class PixiStageRenderer {
         const flat = f.poly.flatMap((p) => [p.x, p.y]);
         this.zoneGraphics
           .poly(flat)
-          .fill({ color: 0xfde68a, alpha: f.life * 0.3 })
-          .stroke({ color: 0xfde68a, width: 3.2, alpha: f.life * 0.95 });
+          .fill({ color: 0xfde68a, alpha: f.life * 0.34 })
+          .stroke({ color: 0xfde68a, width: 3.6, alpha: f.life * 0.98 });
       }
     }
 
-    // 2. Multi-Layer Glowing Aurora Silk Ribbon (supports unlockable Ribbon Skins!)
+    // 2. Multi-Layer Glowing Aurora Silk Ribbon (energizes with Flow Combo, Slipstream & Ult!)
     this.ribbonGraphics.clear();
     if (state.ribbon.length > 1) {
+      const surge =
+        (state.ultimateActiveSec > 0 ? 1.45 : 1) *
+        (state.slipstreamSec > 0 ? 1.25 : 1) *
+        (1 + (state.flowCombo - 1) * 0.12);
       for (let i = 1; i < state.ribbon.length; i++) {
         const frac = i / state.ribbon.length;
         const a = state.ribbon[i - 1];
@@ -577,123 +601,60 @@ export class PixiStageRenderer {
         this.ribbonGraphics
           .moveTo(a.x, a.y)
           .lineTo(b.x, b.y)
-          .stroke({ color: col, width: 7 + frac * 13, alpha: frac * 0.25, cap: 'round', join: 'round' });
+          .stroke({
+            color: col,
+            width: (7 + frac * 14) * surge,
+            alpha: Math.min(0.46, frac * 0.28 * surge),
+            cap: 'round',
+            join: 'round',
+          });
         this.ribbonGraphics
           .moveTo(a.x, a.y)
           .lineTo(b.x, b.y)
-          .stroke({ color: 0xffffff, width: 1.5 + frac * 3.2, alpha: frac * 0.82, cap: 'round', join: 'round' });
+          .stroke({
+            color: 0xffffff,
+            width: (1.5 + frac * 3.4) * Math.min(1.4, surge),
+            alpha: frac * 0.88,
+            cap: 'round',
+            join: 'round',
+          });
+        // Luminous sparkle nodes traveling along charged ribbons!
+        if ((state.flowCombo >= 2 || state.slipstreamSec > 0 || state.ultimateActiveSec > 0) && i % 6 === Math.floor(this.time * 18) % 6) {
+          this.fxGraphics.circle(b.x, b.y, 2.5 + frac * 2.5).fill({ color: 0xfef08a, alpha: frac * 0.9 });
+        }
       }
     }
 
     // 3. Interactive Map Objects & Entities Layer (fxGraphics already cleared in section 1!)
     this.entityGraphics.clear();
-    drawMapObjects(this.entityGraphics, this.fxGraphics, state, this.time, (x, y, r, col, a) =>
-      this.addGlow(x, y, r, col, a),
-    );
+    drawMapObjects(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
     // XP & Essence Gems
     for (const g of state.gems) {
-      const r = g.kind === 'essence' ? 5.4 : 3.8;
+      const r = g.kind === 'essence' ? 5.6 : 4.0;
       const col = g.kind === 'essence' ? 0xfde047 : 0x5eead4;
-      if (g.kind === 'essence') this.addGlow(g.x, g.y, 18, col, 0.35);
+      if (g.kind === 'essence') this.addGlow(g.x, g.y, 20, col, 0.4);
       this.entityGraphics
         .poly([g.x, g.y - r, g.x + r, g.y, g.x, g.y + r, g.x - r, g.y])
-        .fill({ color: col, alpha: 0.95 });
+        .fill({ color: col, alpha: 0.96 });
+      if (g.kind === 'essence') {
+        this.fxGraphics.circle(g.x, g.y, 2.2).fill({ color: 0xffffff, alpha: 0.85 });
+      }
     }
 
     // Radiant Boss Relic Chests on the Battlefield!
     for (const ch of state.chests) {
       const bob = Math.sin(ch.pulse) * 3;
       const cy = ch.y + bob;
-      this.addGlow(ch.x, cy, 48 + Math.sin(ch.pulse) * 6, 0xfde047, 0.58);
+      this.addGlow(ch.x, cy, 52 + Math.sin(ch.pulse) * 6, 0xfde047, 0.62);
       this.entityGraphics
-        .circle(ch.x, cy, 22 + Math.sin(ch.pulse) * 2)
-        .stroke({ color: 0xfde68a, width: 1.8, alpha: 0.65 });
+        .circle(ch.x, cy, 23 + Math.sin(ch.pulse) * 2)
+        .stroke({ color: 0xfde68a, width: 1.8, alpha: 0.7 });
       this.entityGraphics
         .poly([ch.x, cy - 13, ch.x + 13, cy, ch.x, cy + 13, ch.x - 13, cy])
-        .fill({ color: 0xfbbf24, alpha: 0.95 })
+        .fill({ color: 0xfbbf24, alpha: 0.96 })
         .stroke({ color: 0xffffff, width: 2 });
-      this.entityGraphics.circle(ch.x, cy, 4.5).fill({ color: 0xffffff, alpha: 1 });
-    }
-
-    // Mizu's Glowing Blooming Lotuses
-    for (const l of state.lotuses) {
-      const scale = 1 + Math.sin(l.pulse) * 0.12;
-      const r = l.r * scale;
-      this.addGlow(l.x, l.y, r * 2.5, l.color, 0.38);
-      for (let k = 0; k < 6; k++) {
-        const a = (Math.PI * 2 * k) / 6 + this.time * 0.6;
-        const px = l.x + Math.cos(a) * r * 0.75;
-        const py = l.y + Math.sin(a) * r * 0.75;
-        this.entityGraphics.circle(px, py, r * 0.45).fill({ color: l.color, alpha: 0.8 });
-      }
-      this.entityGraphics.circle(l.x, l.y, r * 0.36).fill({ color: 0xfde68a, alpha: 0.98 });
-    }
-
-    // Kori's Shimmering Mirage Fox Clones
-    const addGlowBound = (gx: number, gy: number, gr: number, gcol: number, ga?: number) =>
-      this.addGlow(gx, gy, gr, gcol, ga);
-    for (const c of state.clones) {
-      const pct = c.life / c.maxLife;
-      this.entityGraphics
-        .circle(c.x, c.y, c.blastR * (1 - pct * 0.6))
-        .stroke({ color: c.color, width: 1.6, alpha: 0.55 });
-      drawSpiritAnimal(
-        this.entityGraphics,
-        this.fxGraphics,
-        {
-          spiritId: 'kori',
-          x: c.x,
-          y: c.y,
-          heading: c.heading,
-          time: this.time,
-          hurt: false,
-          alpha: 0.52,
-          speedRatio: 0.3,
-        },
-        addGlowBound,
-      );
-    }
-
-    // Noctis's Crystal Starlight Totems!
-    for (const tot of state.totems) {
-      this.addGlow(tot.x, tot.y, 34, tot.color, 0.42);
-      const r = 11 + Math.sin(this.time * 6 + tot.id) * 1.8;
-      this.entityGraphics
-        .poly([tot.x, tot.y - r * 1.3, tot.x + r * 0.85, tot.y, tot.x, tot.y + r * 1.3, tot.x - r * 0.85, tot.y])
-        .fill({ color: 0xfffbeb, alpha: 0.94 })
-        .stroke({ color: 0xfde047, width: 2 });
-    }
-
-    // Volt's Tesla Pylons & Live Electric Fences!
-    const pylonLinkDist = state.evolvedSkills.includes('volt_pylons') ? 270 : 210;
-    for (let i = 0; i < state.pylons.length; i++) {
-      const p = state.pylons[i];
-      const rad = 10 + Math.sin(this.time * 8 + i) * 2;
-      this.entityGraphics.circle(p.x, p.y, 24).fill({ color: p.color, alpha: 0.22 });
-      this.entityGraphics
-        .poly([p.x, p.y - rad, p.x + rad, p.y, p.x, p.y + rad, p.x - rad, p.y])
-        .fill({ color: 0xffffff, alpha: 0.9 })
-        .stroke({ color: 0x22d3ee, width: 2 });
-
-      // Connect live crackling electric fences to nearby pylons!
-      for (let j = i + 1; j < state.pylons.length; j++) {
-        const b = state.pylons[j];
-        if (Math.hypot(p.x - b.x, p.y - b.y) <= pylonLinkDist) {
-          const midX = (p.x + b.x) / 2 + (Math.random() - 0.5) * 10;
-          const midY = (p.y + b.y) / 2 + (Math.random() - 0.5) * 10;
-          this.fxGraphics
-            .moveTo(p.x, p.y)
-            .lineTo(midX, midY)
-            .lineTo(b.x, b.y)
-            .stroke({ color: 0x22d3ee, width: 5.5, alpha: 0.32 });
-          this.fxGraphics
-            .moveTo(p.x, p.y)
-            .lineTo(midX, midY)
-            .lineTo(b.x, b.y)
-            .stroke({ color: 0xffffff, width: 1.8, alpha: 0.9 });
-        }
-      }
+      drawStarFlare(this.fxGraphics, ch.x, cy, 18, 0xfde047, 0.9, this.time * 2);
     }
 
     // Enemies (6 Handcrafted Articulated Archetypes & 3 Bosses via enemyRenderer.ts)
@@ -701,99 +662,17 @@ export class PixiStageRenderer {
       drawEnemy(this.entityGraphics, this.fxGraphics, en, this.time, addGlowBound);
     }
 
-    // Mizu's Independent Swimming Golden Sky Dragons!
-    for (const d of state.dragons) {
-      if (d.tail.length > 1) {
-        for (let i = 1; i < d.tail.length; i++) {
-          const frac = i / d.tail.length;
-          const col = lerpColor(d.secondaryColor, d.color, frac);
-          this.ribbonGraphics
-            .moveTo(d.tail[i - 1].x, d.tail[i - 1].y)
-            .lineTo(d.tail[i].x, d.tail[i].y)
-            .stroke({ color: col, width: 3 + frac * 11, alpha: frac * 0.65, cap: 'round' });
-        }
-      }
-      const c = Math.cos(d.heading);
-      const s = Math.sin(d.heading);
-      const dp = (lx: number, ly: number): [number, number] => [d.x + lx * c - ly * s, d.y + lx * s + ly * c];
-      this.entityGraphics.circle(d.x, d.y, 18).fill({ color: d.color, alpha: 0.25 });
-      this.entityGraphics
-        .poly([...dp(14, 0), ...dp(0, -8), ...dp(-10, -4), ...dp(-10, 4), ...dp(0, 8)])
-        .fill({ color: 0xfffbeb, alpha: 0.98 })
-        .stroke({ color: d.color, width: 2 });
-    }
-
-    // Kori's Orbiting Foxfire Wisps!
-    if (state.spiritId === 'kori' && state.skills.kori_foxfire > 0) {
-      const evolved = state.evolvedSkills.includes('kori_foxfire');
-      const count = evolved ? 6 : state.skills.kori_foxfire + 1;
-      const orbitR = evolved ? 66 : 52 + state.skills.kori_foxfire * 3;
-      for (let i = 0; i < count; i++) {
-        const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-        const ox = state.player.x + Math.cos(a) * orbitR;
-        const oy = state.player.y + Math.sin(a) * orbitR;
-        this.addGlow(ox, oy, evolved ? 22 : 16, evolved ? 0xfde047 : 0x38bdf8, 0.55);
-        this.entityGraphics.circle(ox, oy, evolved ? 6.5 : 5).fill({ color: 0xffffff, alpha: 0.95 });
-      }
-    }
-
-    // Sylva's Orbiting Sakura Blossom Ring!
-    if (state.spiritId === 'sylva' && state.skills.sylva_petals > 0) {
-      const evolved = state.evolvedSkills.includes('sylva_petals');
-      const count = evolved ? 10 : state.skills.sylva_petals * 2 + 1;
-      const orbitR = evolved ? 72 : 56 + state.skills.sylva_petals * 4;
-      for (let i = 0; i < count; i++) {
-        const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-        const bx = state.player.x + Math.cos(a) * orbitR;
-        const by = state.player.y + Math.sin(a) * orbitR;
-        const ta = a + Math.PI / 2;
-        const c = Math.cos(ta);
-        const s = Math.sin(ta);
-        this.addGlow(bx, by, 16, 0xf9a8d4, 0.35);
-        this.entityGraphics
-          .poly([
-            bx + c * 11, by + s * 11,
-            bx - s * 5, by + c * 5,
-            bx - c * 11, by - s * 11,
-            bx + s * 5, by - c * 5,
-          ])
-          .fill({ color: evolved ? 0xfde68a : 0xf9a8d4, alpha: 0.95 })
-          .stroke({ color: 0x34d399, width: 1.4 });
-      }
-    }
-
-    // Projectiles (Crescent Slashes, Moon Feathers, Phoenix Embers, Foxfire, Ball Lightning)
-    for (const p of state.projectiles) {
-      if (p.style === 'slash') {
-        const c = Math.cos(p.heading);
-        const s = Math.sin(p.heading);
-        const sp = (lx: number, ly: number): [number, number] => [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
-        this.fxGraphics
-          .poly([...sp(p.r * 0.7, 0), ...sp(-p.r * 0.3, -p.r), ...sp(0, 0), ...sp(-p.r * 0.3, p.r)])
-          .fill({ color: p.color, alpha: 0.75 });
-        this.entityGraphics
-          .poly([...sp(p.r * 0.6, 0), ...sp(-p.r * 0.25, -p.r * 0.85), ...sp(p.r * 0.1, 0), ...sp(-p.r * 0.25, p.r * 0.85)])
-          .fill({ color: 0xffffff, alpha: 0.95 });
-      } else if (p.style === 'feather') {
-        // Sleek Silver Moon-Feather Dagger!
-        const c = Math.cos(p.heading);
-        const s = Math.sin(p.heading);
-        const fp = (lx: number, ly: number): [number, number] => [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
-        this.entityGraphics
-          .poly([...fp(14, 0), ...fp(0, -4.5), ...fp(-12, 0), ...fp(0, 4.5)])
-          .fill({ color: 0xffffff, alpha: 0.96 })
-          .stroke({ color: p.color, width: 1.8 });
-      } else if (p.style === 'plasma') {
-        this.addGlow(p.x, p.y, p.r * 2.2, 0x22d3ee, 0.45);
-        this.entityGraphics
-          .circle(p.x, p.y, p.r)
-          .fill({ color: 0xe0f2fe, alpha: 0.82 })
-          .stroke({ color: 0x38bdf8, width: 2.5 });
-      } else {
-        this.fxGraphics.circle(p.x, p.y, p.r * 2.1).fill({ color: p.color, alpha: 0.32 });
-        this.entityGraphics.circle(p.x, p.y, p.r).fill({ color: 0xffffff, alpha: 0.95 });
-      }
-    }
+    // High-Impact Spirit Summons, Orbitals & Styled Projectiles (via abilityFxRenderer.ts)
+    drawAbilitySummons(
+      this.entityGraphics,
+      this.ribbonGraphics,
+      this.fxGraphics,
+      state,
+      this.time,
+      addGlowBound,
+      lerpColor,
+    );
+    drawAbilityProjectiles(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
     // Active Spirit Animal (articulated via spiritRenderer.ts with live velocity & Ult aura!)
     const speedRatio = Math.min(1.4, Math.hypot(state.player.vx, state.player.vy) / Math.max(1, spirit.baseSpeed));
@@ -814,84 +693,64 @@ export class PixiStageRenderer {
       addGlowBound,
     );
 
-    // 4. Additive FX Layer (Nine-Tail Beams, Sky Bolts, Lightning Arcs, Shockwaves, Particles)
+    // 4. Dramatic Additive Ability FX (Nine-Tail Beams, Sky Bolts, Multi-Segment Lightning)
+    drawAdditiveAbilityFx(this.fxGraphics, state, this.time, addGlowBound);
 
-    // Kori's Ultimate: 9 Spinning Aurora Laser Beams!
-    for (const beam of state.beams) {
-      const bx2 = state.player.x + Math.cos(beam.angle) * beam.length;
-      const by2 = state.player.y + Math.sin(beam.angle) * beam.length;
-      this.fxGraphics
-        .moveTo(state.player.x, state.player.y)
-        .lineTo(bx2, by2)
-        .stroke({ color: beam.color, width: 16, alpha: 0.32, cap: 'round' });
-      this.fxGraphics
-        .moveTo(state.player.x, state.player.y)
-        .lineTo(bx2, by2)
-        .stroke({ color: 0xffffff, width: 4, alpha: 0.92, cap: 'round' });
+    // Spinning Starburst Impact Flares!
+    for (let i = this.starFlares.length - 1; i >= 0; i--) {
+      const sf = this.starFlares[i];
+      sf.life -= dt * 3.4;
+      sf.rot += dt * 4.5;
+      if (sf.life <= 0) {
+        this.starFlares.splice(i, 1);
+        continue;
+      }
+      const rad = sf.maxR * Math.sin(Math.min(1, sf.life) * Math.PI * 0.5);
+      drawStarFlare(this.fxGraphics, sf.x, sf.y, rad, sf.color, Math.min(1, sf.life), sf.rot);
     }
 
-    // Volt's Dramatic Vertical Sky-Bolts!
-    for (const sb of state.skyBolts) {
-      const topY = sb.y - 420;
-      const zigX = sb.x + (Math.random() - 0.5) * 18;
-      this.fxGraphics
-        .moveTo(sb.x, topY)
-        .lineTo(zigX, sb.y - 200)
-        .lineTo(sb.x, sb.y)
-        .stroke({ color: sb.color, width: 12 * sb.life, alpha: sb.life * 0.45 });
-      this.fxGraphics
-        .moveTo(sb.x, topY)
-        .lineTo(zigX, sb.y - 200)
-        .lineTo(sb.x, sb.y)
-        .stroke({ color: 0xffffff, width: 3.5 * sb.life, alpha: sb.life });
-      this.fxGraphics
-        .circle(sb.x, sb.y, 38 * (1 - sb.life * 0.5))
-        .stroke({ color: sb.color, width: 2.5 * sb.life, alpha: sb.life * 0.85 });
-    }
-
-    // Chain Lightning Arcs
-    for (const arc of state.arcs) {
-      const mx = (arc.x1 + arc.x2) / 2 + (Math.random() - 0.5) * 16;
-      const my = (arc.y1 + arc.y2) / 2 + (Math.random() - 0.5) * 16;
-      const wArc = arc.width ?? 2.6;
-      this.fxGraphics
-        .moveTo(arc.x1, arc.y1)
-        .lineTo(mx, my)
-        .lineTo(arc.x2, arc.y2)
-        .stroke({ color: arc.color, width: wArc * 2.4, alpha: arc.life * 0.35 });
-      this.fxGraphics
-        .moveTo(arc.x1, arc.y1)
-        .lineTo(mx, my)
-        .lineTo(arc.x2, arc.y2)
-        .stroke({ color: 0xffffff, width: wArc * 0.85, alpha: arc.life });
-    }
-
-    // Shockwaves & Particles
+    // Shockwaves & Kinetic Streaked Spark Particles!
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
-      sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 7);
-      sw.life -= dt * 1.85;
+      sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 7.5);
+      sw.life -= dt * 1.9;
       if (sw.life <= 0) {
         this.shockwaves.splice(i, 1);
         continue;
       }
       this.fxGraphics
         .circle(sw.x, sw.y, sw.r)
-        .stroke({ color: sw.color, width: 3 * sw.life, alpha: sw.life * 0.82 });
+        .stroke({ color: sw.color, width: 3.4 * sw.life, alpha: sw.life * 0.85 });
+      if (sw.maxR >= 90) {
+        this.fxGraphics
+          .circle(sw.x, sw.y, sw.r * 0.88)
+          .stroke({ color: 0xffffff, width: 1.4 * sw.life, alpha: sw.life * 0.55 });
+      }
     }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.93;
-      p.vy *= 0.93;
-      p.life -= dt * 1.65;
+      p.vx *= 0.92;
+      p.vy *= 0.92;
+      p.life -= dt * 1.75;
       if (p.life <= 0) {
         this.particles.splice(i, 1);
         continue;
       }
-      this.fxGraphics.circle(p.x, p.y, p.r * p.life).fill({ color: p.color, alpha: p.life });
+      const spd = Math.hypot(p.vx, p.vy);
+      if (spd > 28) {
+        const tailX = p.x - p.vx * 0.04;
+        const tailY = p.y - p.vy * 0.04;
+        this.fxGraphics
+          .moveTo(p.x, p.y)
+          .lineTo(tailX, tailY)
+          .stroke({ color: p.color, width: Math.max(1.2, p.r * 1.25 * p.life), alpha: p.life * 0.9, cap: 'round' });
+        this.fxGraphics.circle(p.x, p.y, p.r * 0.55 * p.life).fill({ color: 0xffffff, alpha: p.life * 0.85 });
+      } else {
+        this.fxGraphics.circle(p.x, p.y, p.r * p.life).fill({ color: p.color, alpha: p.life });
+      }
     }
 
     // Floating Popups
@@ -908,8 +767,14 @@ export class PixiStageRenderer {
       p.textObj.alpha = Math.min(1, p.life);
     }
 
-    // 5. Floating Virtual Joystick + Off-Screen Golden Chest & Crimson Boss Beacons!
+    // 5. Screen Impact Flash + Floating Virtual Joystick + Off-Screen Beacons!
     this.stickGraphics.clear();
+    if (this.screenFlashAlpha > 0.005) {
+      this.screenFlashAlpha = Math.max(0, this.screenFlashAlpha - dt * 2.8);
+      this.stickGraphics
+        .rect(0, 0, w, h)
+        .fill({ color: this.screenFlashColor, alpha: this.screenFlashAlpha * 0.32 });
+    }
     const drawEdgeBeacon = (wx: number, wy: number, fillCol: number) => {
       const screenX = w / 2 + (wx - this.camX) * this.camZoom;
       const screenY = h / 2 + (wy - this.camY) * this.camZoom;

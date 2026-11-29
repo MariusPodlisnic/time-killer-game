@@ -179,9 +179,14 @@ export class SynthEngine {
   public attachToEngine(events: GameEventBus): () => void {
     return events.onAny((ev) => {
       if (ev.type === 'loop_snap') {
-        this.chord([0, 2, 4, Math.min(9, 4 + ev.combo)], 0.11);
+        const lift = Math.min(4, ev.combo - 1);
+        this.chord([lift, lift + 2, lift + 4, Math.min(9, 5 + ev.combo)], 0.12);
+        if (ev.hits >= 4) this.ripple(0.11);
       } else if (ev.type === 'ultimate_cast') {
+        this.ripple(0.13);
         this.chord([0, 2, 4, 5, 7, 9], 0.14);
+      } else if (ev.type === 'crit_hit') {
+        this.glass(8 + (this.step++ % 2), 0.055);
       } else if (ev.type === 'chest_opened') {
         this.chord([0, 2, 4, 6, 8, 9], 0.13);
       } else if (ev.type === 'enemy_cleansed') {
