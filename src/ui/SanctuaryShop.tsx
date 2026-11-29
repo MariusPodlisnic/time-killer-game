@@ -1,5 +1,6 @@
 import type { SanctuaryUpgradeId, SaveData } from '../core/types';
 import { getSanctuaryUpgradeCost, SANCTUARY_UPGRADES } from '../data/sanctuaryUpgrades';
+import { EssenceBadge, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 
 interface SanctuaryShopProps {
   save: SaveData;
@@ -9,17 +10,19 @@ interface SanctuaryShopProps {
 
 export function SanctuaryShop({ save, onBuy, onClose }: SanctuaryShopProps) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060614]/80 p-4 backdrop-blur-md">
-      <div className="flex max-h-[92%] w-full max-w-sm flex-col gap-3 overflow-y-auto rounded-3xl border border-sky-200/20 bg-slate-950/95 p-5 shadow-2xl">
-        <div className="flex items-center justify-between">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/84 p-3.5 backdrop-blur-md">
+      <SanctuaryPanel className="flex max-h-[92%] w-full max-w-sm flex-col gap-3 overflow-y-auto p-5">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-black tracking-wide text-white">SANCTUARY</h2>
-            <p className="text-[11px] text-indigo-300">Permanent upgrades across every Spirit & run</p>
+            <h2 className="font-display text-base font-black tracking-[0.16em] text-[#fbe8b6]">
+              SANCTUARY
+            </h2>
+            <p className="text-[10.5px] text-[#b8ae9e]">Permanent blessings across every Spirit</p>
           </div>
-          <div className="rounded-full border border-amber-300/35 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-200">
-            ✦ {Math.floor(save.essence)}
-          </div>
+          <EssenceBadge essence={save.essence} />
         </div>
+
+        <OrnamentalDivider />
 
         <div className="flex flex-col gap-2">
           {SANCTUARY_UPGRADES.map((u) => {
@@ -34,20 +37,36 @@ export function SanctuaryShop({ save, onBuy, onClose }: SanctuaryShopProps) {
                 type="button"
                 disabled={!canAfford}
                 onClick={() => onBuy(u.id)}
-                className="flex flex-col gap-1 rounded-2xl border border-indigo-200/20 bg-white/[0.04] p-3 text-left transition hover:border-sky-300/50 active:scale-[0.98] disabled:opacity-45"
+                className="sanctuary-card flex flex-col gap-1.5 rounded-2xl p-3 text-left transition hover:border-[#f7df9c]/55 active:scale-[0.98] disabled:opacity-50"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-white">
-                    {u.name}{' '}
-                    <span className="font-semibold text-slate-400">
-                      Lv.{lv}/{u.maxLevel}
-                    </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-display text-xs font-extrabold tracking-wide text-[#fffdf6]">
+                    {u.name}
                   </span>
-                  <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                      maxed
+                        ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        : canAfford
+                          ? 'btn-gilded'
+                          : 'border border-white/10 bg-white/5 text-[#b8ae9e]'
+                    }`}
+                  >
                     {maxed ? 'MAXED' : `✦ ${cost}`}
                   </span>
                 </div>
-                <div className="text-[11px] leading-snug text-slate-300">{u.description}</div>
+                <div className="text-[11px] leading-snug text-[#c8c0b4]">{u.description}</div>
+                <div className="mt-0.5 flex items-center gap-1">
+                  {Array.from({ length: u.maxLevel }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className="h-1 flex-1 rounded-full"
+                      style={{
+                        backgroundColor: idx < lv ? '#e5bf6b' : 'rgba(255,255,255,0.1)',
+                      }}
+                    />
+                  ))}
+                </div>
               </button>
             );
           })}
@@ -56,11 +75,11 @@ export function SanctuaryShop({ save, onBuy, onClose }: SanctuaryShopProps) {
         <button
           type="button"
           onClick={onClose}
-          className="mt-1 w-full rounded-2xl border border-sky-300/45 bg-gradient-to-r from-sky-500/35 to-fuchsia-500/35 py-3 text-xs font-extrabold tracking-wider text-white uppercase active:scale-95"
+          className="btn-gilded font-display mt-1 w-full rounded-2xl py-3 text-xs font-black tracking-[0.2em] uppercase active:scale-95"
         >
           Done
         </button>
-      </div>
+      </SanctuaryPanel>
     </div>
   );
 }

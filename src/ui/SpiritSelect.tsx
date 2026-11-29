@@ -1,6 +1,7 @@
 import type { SaveData, SpiritId } from '../core/types';
 import { getSkillsForSpirit } from '../data/skills';
 import { SPIRIT_LIST } from '../data/spirits';
+import { EssenceBadge, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 import { SpiritEmblem } from './SpiritEmblem';
 
 interface SpiritSelectProps {
@@ -21,19 +22,19 @@ export function SpiritSelect({
   onClose,
 }: SpiritSelectProps) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex flex-col justify-end bg-gradient-to-b from-transparent via-[#060614]/65 to-[#060614]/95 p-3">
-      <div className="flex max-h-[68%] w-full flex-col gap-3 overflow-y-auto rounded-3xl border border-sky-200/20 bg-slate-950/92 p-4 shadow-2xl backdrop-blur-md">
-        <div className="flex items-center justify-between">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex flex-col justify-end bg-gradient-to-b from-transparent via-[#070612]/62 to-[#070612]/96 p-3">
+      <SanctuaryPanel className="flex max-h-[68%] w-full flex-col gap-3 overflow-y-auto p-4">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-black tracking-wide text-white">
-              SPIRIT ANIMALS ({save.unlockedSpirits.length}/{SPIRIT_LIST.length})
+            <h2 className="font-display text-sm font-black tracking-[0.16em] text-[#fbe8b6]">
+              SPIRIT SANCTUM ({save.unlockedSpirits.length}/{SPIRIT_LIST.length})
             </h2>
-            <p className="text-[11px] text-indigo-300">Tap any card to preview live above!</p>
+            <p className="text-[10.5px] text-[#b8ae9e]">Tap a Spirit to summon live above</p>
           </div>
-          <div className="rounded-full border border-amber-300/35 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-200">
-            ✦ {Math.floor(save.essence)}
-          </div>
+          <EssenceBadge essence={save.essence} />
         </div>
+
+        <OrnamentalDivider />
 
         <div className="flex flex-col gap-2.5">
           {SPIRIT_LIST.map((sp) => {
@@ -52,20 +53,21 @@ export function SpiritSelect({
                     ? sp.hexPrimary
                     : selected
                       ? `${sp.hexPrimary}88`
-                      : 'rgba(165, 180, 252, 0.2)',
+                      : 'rgba(212, 168, 83, 0.2)',
+                  boxShadow: previewing ? `0 0 18px ${sp.hexPrimary}28` : undefined,
                 }}
-                className="flex cursor-pointer flex-col gap-2 rounded-2xl border bg-white/[0.04] p-3 transition"
+                className="sanctuary-card flex cursor-pointer flex-col gap-2 rounded-2xl p-3 transition"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <SpiritEmblem spiritId={sp.id} size={40} />
                     <div>
-                      <div className="text-sm font-black" style={{ color: sp.hexPrimary }}>
-                        {sp.name} — {sp.title}
+                      <div className="font-display text-[13px] font-black tracking-wide" style={{ color: sp.hexPrimary }}>
+                        {sp.name}
                       </div>
-                      <div className="text-[10px] font-semibold text-slate-400">
-                        HP {sp.baseHp} • Speed {sp.baseSpeed}
-                        {sp.draftCards === 4 ? ' • 4 Draft Cards' : ''}
+                      <div className="text-[10px] font-semibold text-[#c8c0b4]">
+                        {sp.title} • HP {sp.baseHp} • SPD {sp.baseSpeed}
+                        {sp.draftCards === 4 ? ' • 4 Cards' : ''}
                       </div>
                     </div>
                   </div>
@@ -74,48 +76,45 @@ export function SpiritSelect({
                       <button
                         type="button"
                         onClick={() => onTryPreview(sp.id)}
-                        className="rounded-xl border border-cyan-300/40 bg-cyan-500/15 px-2.5 py-1.5 text-[10px] font-extrabold text-cyan-100 active:scale-95"
+                        className="btn-lacquer rounded-xl px-2.5 py-1.5 text-[9.5px] font-extrabold text-cyan-200 active:scale-95"
                       >
-                        TRY FREE
+                        TRY
                       </button>
                     )}
                     <button
                       type="button"
                       disabled={!unlocked && !canAfford}
                       onClick={() => onSelectOrUnlock(sp.id)}
-                      className={`rounded-xl px-2.5 py-1.5 text-[10px] font-extrabold transition active:scale-95 ${
+                      className={`rounded-xl px-2.5 py-1.5 text-[10px] font-black tracking-wide transition active:scale-95 ${
                         selected
-                          ? 'bg-sky-400/25 text-sky-100'
+                          ? 'border border-[#f7df9c]/65 bg-[#d4a853]/25 text-[#fffbeb]'
                           : unlocked
-                            ? 'border border-white/20 bg-white/10 text-white'
+                            ? 'btn-lacquer text-[#f6f0e4]'
                             : canAfford
-                              ? 'border border-amber-300/60 bg-amber-400/25 text-amber-100'
-                              : 'bg-slate-800 text-slate-500'
+                              ? 'btn-gilded'
+                              : 'bg-white/5 text-slate-500'
                       }`}
                     >
-                      {selected ? 'EQUIPPED' : unlocked ? 'SELECT' : `✦ ${sp.unlockCost}`}
+                      {selected ? 'BOUND' : unlocked ? 'BIND' : `✦ ${sp.unlockCost}`}
                     </button>
                   </div>
                 </div>
 
-                {/* Unique 4-Skill Kit Pills */}
+                {/* 7 Exclusive Hero Skill Pills */}
                 <div className="flex flex-wrap gap-1">
                   {exclusiveSkills.map((sk) => (
                     <span
                       key={sk.id}
-                      style={{ borderColor: `${sk.color}55`, color: sk.color }}
-                      className="rounded-md border bg-slate-900/70 px-1.5 py-0.5 text-[10px] font-bold"
+                      style={{ borderColor: `${sk.color}44`, color: sk.color }}
+                      className="rounded-md border bg-[#090816]/80 px-1.5 py-0.5 text-[9.5px] font-bold"
                     >
                       {sk.name}
                     </span>
                   ))}
                 </div>
 
-                <div className="space-y-1 text-[11px] leading-snug text-slate-300">
-                  <div>
-                    <span className="font-bold text-amber-200">★ Ult — {sp.ultimateName}:</span>{' '}
-                    {sp.ultimateDesc}
-                  </div>
+                <div className="text-[10.5px] leading-snug text-[#d6cec2]">
+                  <span className="font-bold text-[#f7df9c]">★ {sp.ultimateName}:</span> {sp.ultimateDesc}
                 </div>
               </div>
             );
@@ -125,11 +124,11 @@ export function SpiritSelect({
         <button
           type="button"
           onClick={onClose}
-          className="mt-1 w-full rounded-2xl border border-sky-300/45 bg-gradient-to-r from-sky-500/35 to-fuchsia-500/35 py-3 text-xs font-extrabold tracking-wider text-white uppercase active:scale-95"
+          className="btn-gilded font-display mt-1 w-full rounded-2xl py-3 text-xs font-black tracking-[0.2em] uppercase active:scale-95"
         >
-          Back to Sanctuary
+          Return to Sanctuary
         </button>
-      </div>
+      </SanctuaryPanel>
     </div>
   );
 }

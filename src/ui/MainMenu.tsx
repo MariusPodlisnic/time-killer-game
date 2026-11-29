@@ -3,6 +3,7 @@ import { BIOMES, getMapDefinition } from '../data/biomes';
 import { LOGIN_STREAK_REWARDS } from '../data/daily';
 import { countClaimableMilestones } from '../data/milestones';
 import { SPIRIT_LIST, SPIRIT_REGISTRY } from '../data/spirits';
+import { EssenceBadge, OrnamentalDivider } from './SanctuaryFrame';
 import { SpiritEmblem } from './SpiritEmblem';
 
 interface MainMenuProps {
@@ -56,81 +57,85 @@ export function MainMenu({
   const loginReward = LOGIN_STREAK_REWARDS[nextLoginDay - 1];
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#070614]/20 via-[#070614]/45 to-[#070614]/94 px-4 pb-5 pt-4">
-      {/* Top Bar */}
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#070612]/15 via-[#070612]/38 to-[#070612]/96 px-4 pt-3.5 pb-4">
+      {/* Top Celestial Bar */}
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onOpenStore}
-          className="flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-slate-950/75 px-3 py-1.5 text-xs font-extrabold tracking-wide text-amber-200 backdrop-blur-md active:scale-95"
-        >
-          <span>✦ {Math.floor(save.essence).toLocaleString()}</span>
-          <span className="rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[9px] font-black text-amber-100">
-            {save.removeAds ? '★ PASS' : '+'}
-          </span>
-        </button>
+        <EssenceBadge essence={save.essence} passActive={save.removeAds} onClick={onOpenStore} />
+
         <div className="flex items-center gap-1.5">
           {canClaimLogin && (
             <button
               type="button"
               onClick={onClaimLogin}
-              className="animate-pulse rounded-full border border-emerald-300/60 bg-emerald-400/20 px-3 py-1.5 text-[11px] font-black text-emerald-100 backdrop-blur-md active:scale-95"
+              className="animate-pulse rounded-full border border-[#f7df9c]/75 bg-[#d4a853]/25 px-2.5 py-1.5 text-[10.5px] font-extrabold text-[#fffbeb] backdrop-blur-md active:scale-95"
             >
               Day {nextLoginDay}: {loginReward.label}
             </button>
           )}
-          <div className="rounded-full border border-indigo-300/25 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-indigo-200 backdrop-blur-md">
-            Best {formatTime(save.bestSec)}
+          <div className="btn-lacquer rounded-full px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-[#e2d4b7]">
+            BEST {formatTime(save.bestSec)}
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
             title="Settings"
-            className="grid h-7 w-7 place-items-center rounded-full border border-white/20 bg-slate-950/75 text-xs text-slate-200 backdrop-blur-md active:scale-90"
+            className="btn-lacquer grid h-8 w-8 place-items-center rounded-full text-xs text-[#e2d4b7] transition active:scale-90"
           >
-            ⚙
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+            </svg>
           </button>
         </div>
       </div>
 
-      {/* Center Spacer showing live PixiJS Spirit Animal & Equipped Ribbon above! */}
+      {/* Centerpiece: Live PixiJS Spirit Animal & Biome Showcase above Gilded Title */}
       <div className="flex flex-col items-center text-center">
-        <div className="mt-24 text-[10px] font-bold tracking-[0.26em] text-cyan-300/90 uppercase">
-          Spirit Ribbon Roguelite
+        <div className="mt-20 flex items-center gap-2 text-[9.5px] font-bold tracking-[0.32em] text-[#e5bf6b]/85 uppercase">
+          <span>✦</span>
+          <span>Spirit Ribbon Sanctuary</span>
+          <span>✦</span>
         </div>
-        <h1 className="mt-1 bg-gradient-to-br from-white via-sky-200 to-fuchsia-300 bg-clip-text text-4xl font-black tracking-wider text-transparent">
+        <h1 className="font-display mt-1 bg-gradient-to-b from-[#fffdf6] via-[#f7df9c] to-[#c4923e] bg-clip-text text-[34px] leading-none font-black tracking-[0.14em] text-transparent drop-shadow-[0_4px_18px_rgba(212,168,83,0.3)]">
           LUMEN WEAVE
         </h1>
-        <div className="mt-1.5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/60 py-1 pr-3 pl-1.5 backdrop-blur-md">
+        <OrnamentalDivider className="mt-2 w-48" />
+
+        <button
+          type="button"
+          onClick={onOpenSpirits}
+          className="btn-lacquer mt-2.5 inline-flex items-center gap-2 rounded-full py-1 pr-3.5 pl-1.5 transition active:scale-95"
+        >
           <SpiritEmblem spiritId={spirit.id} size={24} />
-          <span className="text-xs font-bold" style={{ color: spirit.hexPrimary }}>
-            {spirit.name} — {spirit.title}
+          <span className="text-[11.5px] font-bold tracking-wide" style={{ color: spirit.hexPrimary }}>
+            {spirit.name}
           </span>
-        </div>
+          <span className="text-[10px] font-medium text-[#b8ae9e]">• {spirit.title}</span>
+        </button>
       </div>
 
-      {/* Bottom Interactive Cards & Actions */}
+      {/* Bottom Organized Sanctuary Command Deck */}
       <div className="flex flex-col gap-2">
         {offlineEssence > 0 && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-300/30 bg-amber-500/10 px-3.5 py-2 backdrop-blur-md">
+          <div className="sanctuary-card flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 backdrop-blur-md">
             <div>
-              <div className="text-[9.5px] font-bold tracking-wider text-amber-200/80 uppercase">
-                Offline Sanctuary Shrine
+              <div className="text-[9px] font-bold tracking-[0.18em] text-[#d4a853] uppercase">
+                Sanctuary Shrine Offering
               </div>
-              <div className="text-xs font-black text-amber-200">+{offlineEssence} ✦ Ready</div>
+              <div className="text-xs font-extrabold text-[#fbe8b6]">+{offlineEssence} ✦ Ready</div>
             </div>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => onClaimShrine(false)}
-                className="rounded-xl border border-amber-300/35 bg-slate-900/70 px-2.5 py-1.5 text-[10.5px] font-bold text-amber-100 active:scale-95"
+                className="btn-lacquer rounded-xl px-2.5 py-1.5 text-[10.5px] font-bold active:scale-95"
               >
                 Claim
               </button>
               <button
                 type="button"
                 onClick={() => onClaimShrine(true)}
-                className="rounded-xl border border-amber-300/60 bg-amber-400/25 px-2.5 py-1.5 text-[10.5px] font-extrabold text-amber-100 active:scale-95"
+                className="btn-gilded rounded-xl px-2.5 py-1.5 text-[10.5px] font-black active:scale-95"
               >
                 {save.removeAds ? '★ 2× Free' : '▶ 2×'}
               </button>
@@ -138,38 +143,13 @@ export function MainMenu({
           </div>
         )}
 
-        {/* Daily Weave Challenge Card */}
-        <button
-          type="button"
-          onClick={onPlayDaily}
-          className="flex items-center justify-between rounded-2xl border border-fuchsia-300/35 bg-fuchsia-500/12 px-3.5 py-2.5 text-left backdrop-blur-md transition active:scale-[0.98]"
-        >
-          <div className="pr-2">
-            <div className="text-[10px] font-black tracking-wider text-fuchsia-200 uppercase">
-              Daily Weave • {dailyChallenge.title}
-            </div>
-            <div className="text-[11px] leading-snug text-slate-300">
-              {dailyChallenge.description}
-            </div>
-          </div>
-          <span
-            className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[10px] font-black ${
-              dailyDone
-                ? 'bg-emerald-500/20 text-emerald-200'
-                : 'border border-fuchsia-300/50 bg-fuchsia-500/25 text-white'
-            }`}
-          >
-            {dailyDone ? '✓ DONE' : `+${dailyChallenge.bonusEssence} ✦`}
-          </span>
-        </button>
-
-        {/* Selectable Realm / Biome Strip */}
-        <div className="rounded-2xl border border-white/12 bg-slate-950/70 p-2 backdrop-blur-md">
+        {/* Realm Atlas Selector */}
+        <div className="sanctuary-card rounded-2xl p-2 backdrop-blur-md">
           <div className="mb-1.5 flex items-center justify-between px-1">
-            <span className="text-[9.5px] font-black tracking-widest text-slate-400 uppercase">
-              Realm • <span style={{ color: activeMap.hexAccent }}>{activeMap.themeLabel}</span>
+            <span className="text-[9px] font-extrabold tracking-[0.2em] text-[#c7b99b] uppercase">
+              Realm • <span style={{ color: activeMap.hexAccent }}>{activeMap.name}</span>
             </span>
-            <span className="text-[9.5px] font-bold text-slate-300">{activeMap.traitLabel}</span>
+            <span className="text-[9.5px] font-semibold text-[#b8ae9e]">{activeMap.traitLabel}</span>
           </div>
           <div className="grid grid-cols-5 gap-1">
             {BIOMES.map((b) => {
@@ -180,19 +160,24 @@ export function MainMenu({
                   type="button"
                   onClick={() => onSelectMap(b.id)}
                   style={{
-                    borderColor: selected ? b.hexAccent : 'rgba(255,255,255,0.1)',
-                    backgroundColor: selected ? `${b.hexAccent}26` : 'rgba(15,23,42,0.55)',
+                    borderColor: selected ? b.hexAccent : 'rgba(212, 168, 83, 0.16)',
+                    backgroundColor: selected ? `${b.hexAccent}24` : 'rgba(9, 8, 20, 0.65)',
+                    boxShadow: selected ? `0 0 12px ${b.hexAccent}33` : 'none',
                   }}
                   className="flex flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center transition active:scale-95"
                 >
                   <span
-                    className="text-[9px] leading-tight font-black tracking-wide uppercase"
-                    style={{ color: selected ? b.hexAccent : '#cbd5e1' }}
+                    className="mb-0.5 h-1.5 w-1.5 rounded-full"
+                    style={{
+                      backgroundColor: b.hexAccent,
+                      opacity: selected ? 1 : 0.45,
+                    }}
+                  />
+                  <span
+                    className="text-[8.5px] leading-tight font-extrabold tracking-wider uppercase"
+                    style={{ color: selected ? '#fffdf6' : '#a8a29e' }}
                   >
                     {b.themeLabel}
-                  </span>
-                  <span className="mt-0.5 line-clamp-1 text-[8.5px] font-semibold text-slate-400">
-                    {b.name.split(' ')[0]}
                   </span>
                 </button>
               );
@@ -200,23 +185,51 @@ export function MainMenu({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Daily Trial Proclamation */}
+        <button
+          type="button"
+          onClick={onPlayDaily}
+          className="sanctuary-card flex items-center justify-between rounded-2xl px-3.5 py-2 text-left backdrop-blur-md transition hover:border-[#f7df9c]/45 active:scale-[0.98]"
+        >
+          <div className="pr-2">
+            <div className="flex items-center gap-1.5 text-[9.5px] font-extrabold tracking-[0.16em] text-[#f7df9c] uppercase">
+              <span>✧ Daily Trial</span>
+              <span className="text-[#c7b99b]">•</span>
+              <span className="text-[#f5d0fe]">{dailyChallenge.title}</span>
+            </div>
+            <div className="mt-0.5 text-[10.5px] leading-snug text-[#c8c0b4]">
+              {dailyChallenge.description}
+            </div>
+          </div>
+          <span
+            className={`shrink-0 rounded-xl px-2.5 py-1 text-[10px] font-black ${
+              dailyDone
+                ? 'border border-emerald-400/35 bg-emerald-500/15 text-emerald-200'
+                : 'border border-[#d4a853]/55 bg-[#d4a853]/20 text-[#fbe8b6]'
+            }`}
+          >
+            {dailyDone ? '✓ DONE' : `+${dailyChallenge.bonusEssence} ✦`}
+          </span>
+        </button>
+
+        {/* Primary Action Row */}
+        <div className="flex items-center gap-2 pt-0.5">
           {save.maxAscensionUnlocked > 0 && (
-            <div className="flex items-center gap-1 rounded-2xl border border-amber-300/40 bg-slate-950/80 px-2 py-2.5 text-xs font-black text-amber-200 backdrop-blur-md">
+            <div className="btn-lacquer flex items-center gap-1 rounded-2xl px-2 py-3 text-xs font-extrabold text-[#fbe8b6]">
               <button
                 type="button"
                 disabled={save.selectedAscension <= 0}
                 onClick={() => onChangeAscension(save.selectedAscension - 1)}
-                className="px-1.5 text-sm disabled:opacity-30"
+                className="px-1 text-sm disabled:opacity-30"
               >
                 ‹
               </button>
-              <span className="min-w-[34px] text-center">A{save.selectedAscension}</span>
+              <span className="font-display min-w-[30px] text-center text-xs">A{save.selectedAscension}</span>
               <button
                 type="button"
                 disabled={save.selectedAscension >= save.maxAscensionUnlocked}
                 onClick={() => onChangeAscension(save.selectedAscension + 1)}
-                className="px-1.5 text-sm disabled:opacity-30"
+                className="px-1 text-sm disabled:opacity-30"
               >
                 ›
               </button>
@@ -225,35 +238,49 @@ export function MainMenu({
           <button
             type="button"
             onClick={onPlay}
-            className="flex-1 rounded-2xl border border-sky-300/60 bg-gradient-to-r from-sky-500/50 to-fuchsia-500/55 py-3.5 text-base font-black tracking-widest text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md transition active:scale-[0.97]"
+            className="btn-gilded font-display flex-1 rounded-2xl py-3.5 text-[15px] font-black tracking-[0.18em] transition active:scale-[0.97]"
           >
-            BEGIN WEAVE →
+            BEGIN WEAVE ✦
           </button>
         </div>
 
+        {/* Sanctuary Bottom Navigation Dock */}
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={onOpenSpirits}
-            className="rounded-2xl border border-cyan-300/35 bg-cyan-500/15 py-2.5 text-[11px] font-extrabold tracking-wide text-cyan-100 backdrop-blur-md transition active:scale-95"
+            className="btn-lacquer flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
           >
-            SPIRITS {save.unlockedSpirits.length}/{SPIRIT_LIST.length}
+            <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#fbe8b6]">
+              SPIRITS
+            </span>
+            <span className="text-[9.5px] font-semibold text-[#a89f91]">
+              {save.unlockedSpirits.length} / {SPIRIT_LIST.length} Awakened
+            </span>
           </button>
+
           <button
             type="button"
             onClick={onOpenShop}
-            className="rounded-2xl border border-amber-300/35 bg-amber-500/15 py-2.5 text-[11px] font-extrabold tracking-wide text-amber-100 backdrop-blur-md transition active:scale-95"
+            className="btn-lacquer flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
           >
-            ✦ SANCTUARY
+            <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#fbe8b6]">
+              SANCTUARY
+            </span>
+            <span className="text-[9.5px] font-semibold text-[#a89f91]">Permanent Boons</span>
           </button>
+
           <button
             type="button"
             onClick={onOpenCodex}
-            className="relative rounded-2xl border border-indigo-300/35 bg-indigo-500/15 py-2.5 text-[11px] font-extrabold tracking-wide text-indigo-100 backdrop-blur-md transition active:scale-95"
+            className="btn-lacquer relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 transition active:scale-95"
           >
-            CODEX
+            <span className="font-display text-[10.5px] font-bold tracking-[0.14em] text-[#fbe8b6]">
+              CODEX
+            </span>
+            <span className="text-[9.5px] font-semibold text-[#a89f91]">Ribbons & Lore</span>
             {claimableGoals > 0 && (
-              <span className="absolute -top-1.5 -right-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 text-[10px] font-black text-slate-950 shadow">
+              <span className="absolute -top-1.5 -right-1.5 grid h-5 w-5 place-items-center rounded-full border border-[#fffdf6] bg-[#d4a853] text-[10px] font-black text-[#140f07] shadow-md">
                 {claimableGoals}
               </span>
             )}

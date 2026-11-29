@@ -7,11 +7,11 @@ interface SettingsControlsProps {
 
 export function SettingsControls({ settings, onChange }: SettingsControlsProps) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+    <div className="sanctuary-card flex flex-col gap-3 rounded-2xl p-3.5">
       <label className="flex flex-col gap-1">
-        <div className="flex justify-between text-xs font-bold text-slate-200">
-          <span>Lo-Fi Music</span>
-          <span className="text-sky-300">{Math.round(settings.musicVolume * 100)}%</span>
+        <div className="flex justify-between text-xs font-bold text-[#f6f0e4]">
+          <span>Sanctuary Music</span>
+          <span className="font-mono text-[#f7df9c]">{Math.round(settings.musicVolume * 100)}%</span>
         </div>
         <input
           type="range"
@@ -19,14 +19,14 @@ export function SettingsControls({ settings, onChange }: SettingsControlsProps) 
           max={100}
           value={Math.round(settings.musicVolume * 100)}
           onChange={(e) => onChange({ musicVolume: Number(e.target.value) / 100 })}
-          className="h-1.5 w-full cursor-pointer accent-sky-400"
+          className="h-1.5 w-full cursor-pointer accent-[#e5bf6b]"
         />
       </label>
 
       <label className="flex flex-col gap-1">
-        <div className="flex justify-between text-xs font-bold text-slate-200">
+        <div className="flex justify-between text-xs font-bold text-[#f6f0e4]">
           <span>Chimes & SFX</span>
-          <span className="text-fuchsia-300">{Math.round(settings.sfxVolume * 100)}%</span>
+          <span className="font-mono text-[#f7df9c]">{Math.round(settings.sfxVolume * 100)}%</span>
         </div>
         <input
           type="range"
@@ -34,19 +34,19 @@ export function SettingsControls({ settings, onChange }: SettingsControlsProps) 
           max={100}
           value={Math.round(settings.sfxVolume * 100)}
           onChange={(e) => onChange({ sfxVolume: Number(e.target.value) / 100 })}
-          className="h-1.5 w-full cursor-pointer accent-fuchsia-400"
+          className="h-1.5 w-full cursor-pointer accent-[#e5bf6b]"
         />
       </label>
 
       <div className="flex items-center justify-between pt-0.5">
-        <span className="text-xs font-bold text-slate-200">Haptics Vibration</span>
+        <span className="text-xs font-bold text-[#f6f0e4]">Haptics Vibration</span>
         <button
           type="button"
           onClick={() => onChange({ hapticsEnabled: !settings.hapticsEnabled })}
-          className={`rounded-xl px-3 py-1 text-[11px] font-extrabold ${
+          className={`rounded-xl px-3 py-1 text-[10.5px] font-black tracking-wider ${
             settings.hapticsEnabled
-              ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-              : 'border border-white/15 bg-white/5 text-slate-400'
+              ? 'border border-[#f7df9c]/60 bg-[#d4a853]/25 text-[#fffbeb]'
+              : 'border border-white/15 bg-white/5 text-[#847c70]'
           }`}
         >
           {settings.hapticsEnabled ? 'ON' : 'OFF'}
@@ -54,14 +54,14 @@ export function SettingsControls({ settings, onChange }: SettingsControlsProps) 
       </div>
 
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-slate-200">Reduced Motion</span>
+        <span className="text-xs font-bold text-[#f6f0e4]">Reduced Motion</span>
         <button
           type="button"
           onClick={() => onChange({ reducedMotion: !settings.reducedMotion })}
-          className={`rounded-xl px-3 py-1 text-[11px] font-extrabold ${
+          className={`rounded-xl px-3 py-1 text-[10.5px] font-black tracking-wider ${
             settings.reducedMotion
-              ? 'border border-sky-400/50 bg-sky-500/20 text-sky-200'
-              : 'border border-white/15 bg-white/5 text-slate-400'
+              ? 'border border-[#f7df9c]/60 bg-[#d4a853]/25 text-[#fffbeb]'
+              : 'border border-white/15 bg-white/5 text-[#847c70]'
           }`}
         >
           {settings.reducedMotion ? 'ON' : 'OFF'}

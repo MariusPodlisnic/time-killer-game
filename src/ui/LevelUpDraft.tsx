@@ -1,5 +1,6 @@
 import type { RunState, SkillId } from '../core/types';
 import { SKILL_REGISTRY } from '../data/skills';
+import { OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 
 interface LevelUpDraftProps {
   run: RunState;
@@ -10,43 +11,50 @@ interface LevelUpDraftProps {
 
 export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDraftProps) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060614]/78 p-4 backdrop-blur-md">
-      <div className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border border-sky-200/25 bg-slate-950/95 p-5 shadow-2xl">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/82 p-4 backdrop-blur-md">
+      <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-5">
         <div className="text-center">
-          <div className="text-lg font-black tracking-wide text-white">
-            LEVEL {run.level} — WEAVE A POWER
+          <div className="text-[9.5px] font-bold tracking-[0.26em] text-[#d4a853] uppercase">
+            ✦ Resonance Level {run.level} ✦
           </div>
-          <p className="text-xs text-indigo-300">Choose 1 upgrade to evolve your Spirit</p>
+          <h2 className="font-display mt-0.5 bg-gradient-to-b from-[#fffdf6] to-[#e5bf6b] bg-clip-text text-lg font-black text-transparent">
+            WEAVE A BLESSING
+          </h2>
+          <OrnamentalDivider className="mx-auto mt-2 w-40" />
         </div>
 
         <div className="flex flex-col gap-2.5">
           {run.draftChoices.map((c) => {
             const def = SKILL_REGISTRY[c.skillId];
+            const accent = c.isEvolution ? '#f7df9c' : def.color;
             return (
               <button
                 key={c.skillId}
                 type="button"
                 onClick={() => onPick(c.skillId)}
-                className={`flex flex-col gap-1 rounded-2xl border p-3.5 text-left transition active:scale-[0.97] ${
-                  c.isEvolution
-                    ? 'border-amber-300/75 bg-amber-400/15 shadow-[0_0_24px_rgba(251,191,36,0.25)]'
-                    : 'border-indigo-200/20 bg-white/[0.045] hover:border-sky-300/60'
-                }`}
+                style={{
+                  borderColor: c.isEvolution ? 'rgba(247, 223, 156, 0.85)' : `${def.color}55`,
+                  boxShadow: c.isEvolution ? '0 0 26px rgba(212, 168, 83, 0.28)' : undefined,
+                }}
+                className="sanctuary-card relative flex flex-col gap-1.5 overflow-hidden rounded-2xl py-3 pr-3.5 pl-4 text-left transition hover:border-[#f7df9c]/75 active:scale-[0.97]"
               >
+                {/* Left Elemental Sigil Accent Bar */}
+                <div
+                  className="absolute top-2 bottom-2 left-1.5 w-1 rounded-full"
+                  style={{ backgroundColor: accent }}
+                />
+
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="text-sm font-black"
-                    style={{ color: c.isEvolution ? '#fde68a' : def.color }}
-                  >
+                  <span className="font-display text-[13px] font-extrabold tracking-wide" style={{ color: accent }}>
                     {c.isEvolution ? `★ ${def.evolutionName}` : def.name}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black tracking-wider uppercase ${
                       c.isEvolution
-                        ? 'bg-amber-400/25 text-amber-200'
+                        ? 'border border-[#f7df9c]/65 bg-[#d4a853]/30 text-[#fffbeb]'
                         : c.currentLevel === 0
-                          ? 'bg-fuchsia-500/25 text-fuchsia-200'
-                          : 'bg-sky-500/20 text-sky-200'
+                          ? 'border border-fuchsia-300/40 bg-fuchsia-500/20 text-fuchsia-200'
+                          : 'border border-white/15 bg-white/10 text-[#e2d4b7]'
                     }`}
                   >
                     {c.isEvolution
@@ -56,9 +64,36 @@ export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDra
                         : `LV ${c.currentLevel} → ${c.nextLevel}`}
                   </span>
                 </div>
-                <p className="text-xs leading-snug text-slate-300">
+
+                <p className="text-[11.5px] leading-snug text-[#d6cec2]">
                   {c.isEvolution ? def.evolutionDesc : def.describe(c.currentLevel)}
                 </p>
+
+                {/* Skill Level Mastery Pips (shows path to Lv.5 Awakening!) */}
+                {!c.isEvolution && (
+                  <div className="mt-0.5 flex items-center gap-1">
+                    {Array.from({ length: def.maxLevel }).map((_, idx) => {
+                      const filled = idx < c.currentLevel;
+                      const gaining = idx === c.currentLevel;
+                      return (
+                        <span
+                          key={idx}
+                          className="h-1.5 w-3.5 rounded-full transition"
+                          style={{
+                            backgroundColor: filled
+                              ? accent
+                              : gaining
+                                ? '#fffdf6'
+                                : 'rgba(255,255,255,0.12)',
+                          }}
+                        />
+                      );
+                    })}
+                    {def.evolutionName && (
+                      <span className="ml-1 text-[9px] font-bold text-[#d4a853]/85">★ Evolves at 5</span>
+                    )}
+                  </div>
+                )}
               </button>
             );
           })}
@@ -67,19 +102,15 @@ export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDra
         <button
           type="button"
           onClick={onReroll}
-          className={`mt-1 w-full rounded-xl border py-2.5 text-xs font-extrabold active:scale-95 ${
-            run.freeRerollsLeft > 0
-              ? 'border-sky-300/45 bg-sky-400/15 text-sky-100'
-              : 'border-amber-300/35 bg-amber-400/10 text-amber-200'
-          }`}
+          className="btn-lacquer mt-0.5 w-full rounded-xl py-2.5 text-[11px] font-extrabold tracking-wider text-[#fbe8b6] uppercase active:scale-95"
         >
           {run.freeRerollsLeft > 0
-            ? `↻ Reroll Cards (${run.freeRerollsLeft} Free)`
+            ? `↻ Reroll Blessings (${run.freeRerollsLeft} Free)`
             : hasRemoveAds
-              ? '★ Reroll Cards (Sanctuary Pass)'
-              : '▶ Reroll Cards (Rewarded Ad)'}
+              ? '★ Reroll Blessings (Sanctuary Pass)'
+              : '▶ Reroll Blessings (Rewarded Ad)'}
         </button>
-      </div>
+      </SanctuaryPanel>
     </div>
   );
 }

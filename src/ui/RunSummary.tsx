@@ -1,4 +1,7 @@
 import type { RunState } from '../core/types';
+import { getMapDefinition } from '../data/biomes';
+import { OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
+import { SpiritEmblem } from './SpiritEmblem';
 
 interface RunSummaryProps {
   run: RunState;
@@ -26,33 +29,40 @@ export function RunSummary({
   onOpenSanctuary,
 }: RunSummaryProps) {
   const earned = Math.floor(run.runEssence);
+  const mapDef = getMapDefinition(run.mapId);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060614]/82 p-4 backdrop-blur-md">
-      <div className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border border-sky-200/20 bg-slate-950/95 p-5 shadow-2xl">
-        <div className="text-center">
-          <div className="text-lg font-black tracking-wide text-white">WEAVE COMPLETE</div>
-          <p className="text-xs text-indigo-300">Your Essence returns to the Sanctuary</p>
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060510]/86 p-4 backdrop-blur-md">
+      <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-5">
+        <div className="flex flex-col items-center text-center">
+          <SpiritEmblem spiritId={run.spiritId} size={42} />
+          <div className="font-display mt-2 bg-gradient-to-b from-[#fffdf6] to-[#e5bf6b] bg-clip-text text-xl font-black tracking-[0.16em] text-transparent">
+            WEAVE COMPLETE
+          </div>
+          <p className="text-[10.5px] font-semibold text-[#b8ae9e]">
+            {mapDef.name} • Your Essence returns to the Sanctuary
+          </p>
+          <OrnamentalDivider className="mt-2 w-44" />
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
-            <div className="text-lg font-black text-white">{formatTime(run.runSec)}</div>
-            <div className="text-[10px] font-bold text-slate-400 uppercase">Survived</div>
+          <div className="sanctuary-card rounded-2xl p-3 text-center">
+            <div className="font-mono text-lg font-black text-[#fffdf6]">{formatTime(run.runSec)}</div>
+            <div className="text-[9.5px] font-bold tracking-wider text-[#a89f91] uppercase">Survived</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
-            <div className="text-lg font-black text-white">{run.kills}</div>
-            <div className="text-[10px] font-bold text-slate-400 uppercase">Cleansed</div>
+          <div className="sanctuary-card rounded-2xl p-3 text-center">
+            <div className="font-mono text-lg font-black text-[#fffdf6]">{run.kills}</div>
+            <div className="text-[9.5px] font-bold tracking-wider text-[#a89f91] uppercase">Cleansed</div>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-center">
-            <div className="text-lg font-black text-cyan-200">×{run.bestSnap}</div>
-            <div className="text-[10px] font-bold text-slate-400 uppercase">Best Snap</div>
+          <div className="sanctuary-card rounded-2xl p-3 text-center">
+            <div className="font-mono text-lg font-black text-cyan-200">×{run.bestSnap}</div>
+            <div className="text-[9.5px] font-bold tracking-wider text-[#a89f91] uppercase">Best Snap</div>
           </div>
-          <div className="rounded-2xl border border-amber-300/25 bg-amber-500/10 p-3 text-center">
-            <div className="text-lg font-black text-amber-200">
+          <div className="sanctuary-card rounded-2xl border-[#d4a853]/45 p-3 text-center">
+            <div className="font-mono text-lg font-black text-[#fbe8b6]">
               +{doubledClaimed ? earned * 2 : earned} ✦
             </div>
-            <div className="text-[10px] font-bold text-amber-200/70 uppercase">Essence</div>
+            <div className="text-[9.5px] font-bold tracking-wider text-[#d4a853] uppercase">Essence</div>
           </div>
         </div>
 
@@ -60,7 +70,7 @@ export function RunSummary({
           <button
             type="button"
             onClick={onRevive}
-            className="w-full rounded-2xl border border-teal-300/50 bg-teal-400/15 py-3 text-xs font-extrabold text-teal-100 active:scale-95"
+            className="btn-lacquer w-full rounded-2xl border-teal-300/45 py-3 text-xs font-extrabold text-teal-100 active:scale-95"
           >
             {hasRemoveAds
               ? '★ Revive Once & Continue (Sanctuary Pass)'
@@ -72,7 +82,7 @@ export function RunSummary({
           <button
             type="button"
             onClick={onDoubleEssence}
-            className="w-full rounded-2xl border border-amber-300/50 bg-amber-400/15 py-3 text-xs font-extrabold text-amber-100 active:scale-95"
+            className="btn-lacquer w-full rounded-2xl border-[#f7df9c]/50 py-3 text-xs font-extrabold text-[#fbe8b6] active:scale-95"
           >
             {hasRemoveAds
               ? `★ Claim 2× Essence Free (+${earned} ✦)`
@@ -83,19 +93,19 @@ export function RunSummary({
         <button
           type="button"
           onClick={onRetry}
-          className="w-full rounded-2xl border border-sky-300/60 bg-gradient-to-r from-sky-500/45 to-fuchsia-500/50 py-3.5 text-sm font-black tracking-wider text-white active:scale-95"
+          className="btn-gilded font-display w-full rounded-2xl py-3.5 text-sm font-black tracking-[0.18em] active:scale-95"
         >
-          PLAY AGAIN →
+          WEAVE AGAIN ✦
         </button>
 
         <button
           type="button"
           onClick={onOpenSanctuary}
-          className="w-full rounded-2xl border border-white/15 bg-white/5 py-2.5 text-xs font-bold text-indigo-200 active:scale-95"
+          className="btn-lacquer w-full rounded-2xl py-2.5 text-xs font-bold text-[#e2d4b7] active:scale-95"
         >
-          ✦ Spend Essence in Sanctuary
+          ✦ Return to Sanctuary
         </button>
-      </div>
+      </SanctuaryPanel>
     </div>
   );
 }
