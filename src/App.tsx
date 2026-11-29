@@ -8,6 +8,7 @@ import type {
   SaveData,
   SkillId,
   SpiritId,
+  UserSettings,
 } from './core/types';
 import { LumenWeaveEngine } from './engine/gameEngine';
 import { showRewardedAd } from './platform/ads';
@@ -15,13 +16,15 @@ import { PixiStageRenderer } from './renderer/pixiStage';
 import { CodexModal } from './ui/CodexModal';
 import { LevelUpDraft } from './ui/LevelUpDraft';
 import { MainMenu } from './ui/MainMenu';
+import { PauseModal } from './ui/PauseModal';
 import { RelicChestModal } from './ui/RelicChestModal';
 import { RunHud } from './ui/RunHud';
 import { RunSummary } from './ui/RunSummary';
 import { SanctuaryShop } from './ui/SanctuaryShop';
+import { SettingsModal } from './ui/SettingsModal';
 import { SpiritSelect } from './ui/SpiritSelect';
 
-type MenuModal = 'none' | 'spirits' | 'shop' | 'codex';
+type MenuModal = 'none' | 'spirits' | 'shop' | 'codex' | 'settings';
 
 export function App() {
   const engineRef = useRef<LumenWeaveEngine | null>(null);
@@ -33,6 +36,7 @@ export function App() {
   const synth = synthRef.current;
 
   const stageHostRef = useRef<HTMLDivElement | null>(null);
+  const rendererRef = useRef<PixiStageRenderer | null>(null);
   const stickRef = useRef({ active: false, originX: 0, originY: 0, dx: 0, dy: 0 });
 
   const [runSnap, setRunSnap] = useState<RunState>(() => ({ ...engine.getRun() }));
@@ -56,11 +60,14 @@ export function App() {
     if (!host) return;
 
     const renderer = new PixiStageRenderer();
+    rendererRef.current = renderer;
+    renderer.setReducedMotion(engine.getSave().settings.reducedMotion);
+    synth.applySettings(engine.getSave().settings);
     let destroyed = false;
     let rafId = 0;
 
     const detachAudio = synth.attachToEngine(engine.events);
-    const detachHaptics = attachHaptics(engine.events);
+    const detachHaptics = attachHaptics(engine.events, () => engine.getSave().settings.hapticsEnabled);
     const detachPhaseSync = engine.events.onAny((ev) => {
       if (ev.type === 'level_up' || ev.type === 'chest_opened' || ev.type === 'run_over') {
         stickRef.current.active = false;
@@ -90,11 +97,19 @@ export function App() {
         }
         renderer.render(engine.getRun(), dt, stickRef.current);
 
-        // Refresh React HUD cleanly at ~16fps while PixiJS runs at 60-120fps
+        // Update adaptive Lo-Fi music context & refresh HUD cleanly at ~16fps
         hudAccum += dt;
-        if (hudAccum >= 0.06 && engine.getRun().phase === 'playing') {
+        if (hudAccum >= 0.06) {
           hudAccum = 0;
-          setRunSnap({ ...engine.getRun() });
+          const r = engine.getRun();
+          synth.setMusicContext({
+            playing: r.phase === 'playing',
+            flowCombo: r.flowCombo,
+            bossActive: r.enemies.some((e) => e.kind === 'boss'),
+          });
+          if (r.phase === 'playing') {
+            setRunSnap({ ...r });
+          }
         }
 
         rafId = requestAnimationFrame(loop);
@@ -109,7 +124,9 @@ export function App() {
       detachAudio();
       detachHaptics();
       detachPhaseSync();
+      synth.destroy();
       renderer.destroy();
+      rendererRef.current = null;
     };
   }, [engine, synth]);
 
@@ -186,6 +203,13 @@ export function App() {
     }
   };
 
+  const handleUpdateSettings = (partial: Partial<UserSettings>) => {
+    const next = engine.updateSettings(partial);
+    synth.applySettings(next);
+    rendererRef.current?.setReducedMotion(next.reducedMotion);
+    syncUi();
+  };
+
   const handleTriggerUltimate = () => {
     synth.unlock();
     if (engine.triggerUltimate()) {
@@ -229,9 +253,15 @@ export function App() {
 
   const handleRerollDraft = async () => {
     synth.unlock();
+    if (engine.getRun().freeRerollsLeft > 0) {
+      engine.rerollDraftChoices(true);
+      synth.glass(5, 0.08);
+      syncUi();
+      return;
+    }
     const ok = await showRewardedAd('reroll', saveSnap.removeAds);
     if (!ok) return;
-    engine.rerollDraftChoices();
+    engine.rerollDraftChoices(false);
     synth.glass(5, 0.08);
     syncUi();
   };
@@ -282,12 +312,21 @@ export function App() {
             onOpenSpirits={() => setModal('spirits')}
             onOpenShop={() => setModal('shop')}
             onOpenCodex={() => setModal('codex')}
+            onOpenSettings={() => setModal('settings')}
             onClaimShrine={handleClaimShrine}
             onClaimLogin={handleClaimLogin}
+            onChangeAscension={(next) => {
+              engine.setSelectedAscension(next);
+              synth.glass(4 + next, 0.06);
+              syncUi();
+            }}
           />
         )}
 
-        {(runSnap.phase === 'playing' || runSnap.phase === 'draft' || runSnap.phase === 'chest') && (
+        {(runSnap.phase === 'playing' ||
+          runSnap.phase === 'paused' ||
+          runSnap.phase === 'draft' ||
+          runSnap.phase === 'chest') && (
           <RunHud
             run={runSnap}
             muted={muted}
@@ -296,7 +335,24 @@ export function App() {
               setMuted(synth.toggleMute());
             }}
             onTriggerUltimate={handleTriggerUltimate}
-            onMenu={() => {
+            onPause={() => {
+              endStick();
+              engine.pauseRun();
+              syncUi();
+            }}
+          />
+        )}
+
+        {runSnap.phase === 'paused' && (
+          <PauseModal
+            run={runSnap}
+            settings={saveSnap.settings}
+            onUpdateSettings={handleUpdateSettings}
+            onResume={() => {
+              engine.resumeRun();
+              syncUi();
+            }}
+            onEndAndBank={() => {
               engine.returnToMenu(true);
               syncUi();
             }}
@@ -374,6 +430,14 @@ export function App() {
             save={saveSnap}
             onClaimMilestone={handleClaimMilestone}
             onSelectOrUnlockRibbon={handleSelectOrUnlockRibbon}
+            onClose={() => setModal('none')}
+          />
+        )}
+
+        {modal === 'settings' && (
+          <SettingsModal
+            settings={saveSnap.settings}
+            onUpdateSettings={handleUpdateSettings}
             onClose={() => setModal('none')}
           />
         )}

@@ -1,7 +1,14 @@
-import type { SanctuaryUpgradeId, SaveData } from './types';
+import type { SanctuaryUpgradeId, SaveData, UserSettings } from './types';
 
 const SAVE_KEY = 'lumen_weave_save_v2';
 const MAX_OFFLINE_HOURS = 8;
+
+const DEFAULT_SETTINGS: UserSettings = {
+  musicVolume: 0.55,
+  sfxVolume: 0.85,
+  hapticsEnabled: true,
+  reducedMotion: false,
+};
 
 const DEFAULT_UPGRADES: Record<SanctuaryUpgradeId, number> = {
   vitality: 0,
@@ -10,6 +17,10 @@ const DEFAULT_UPGRADES: Record<SanctuaryUpgradeId, number> = {
   magnetPull: 0,
   essenceGreed: 0,
   shrineRate: 0,
+  startingBoon: 0,
+  freeRerolls: 0,
+  critResonance: 0,
+  bossBounty: 0,
 };
 
 export function createDefaultSave(nowMs = Date.now()): SaveData {
@@ -33,6 +44,9 @@ export function createDefaultSave(nowMs = Date.now()): SaveData {
     claimedMilestones: [],
     discoveredEvolutions: [],
     cleansedBosses: [],
+    maxAscensionUnlocked: 0,
+    selectedAscension: 0,
+    settings: { ...DEFAULT_SETTINGS },
     removeAds: false,
   };
 }
@@ -46,10 +60,14 @@ export function loadSave(nowMs = Date.now()): SaveData {
     return {
       ...defaults,
       ...parsed,
-      version: 3,
+      version: 5,
       upgrades: {
         ...DEFAULT_UPGRADES,
         ...(parsed.upgrades ?? {}),
+      },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        ...(parsed.settings ?? {}),
       },
       unlockedSpirits:
         Array.isArray(parsed.unlockedSpirits) && parsed.unlockedSpirits.length > 0

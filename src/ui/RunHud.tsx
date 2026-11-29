@@ -7,7 +7,7 @@ interface RunHudProps {
   muted: boolean;
   onToggleMute: () => void;
   onTriggerUltimate: () => void;
-  onMenu: () => void;
+  onPause: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -16,9 +16,10 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onMenu }: RunHudProps) {
+export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }: RunHudProps) {
   const xpPct = Math.min(100, (run.xp / Math.max(1, run.xpNeed)) * 100);
   const hpPct = Math.max(0, (run.player.hp / Math.max(1, run.player.maxHp)) * 100);
+  const lowHp = hpPct < 28 && run.phase === 'playing';
   const ultPct = Math.min(100, Math.round(run.ultimateCharge * 100));
   const ultReady = run.ultimateCharge >= 1 && run.ultimateActiveSec <= 0;
   const spirit = SPIRIT_REGISTRY[run.spiritId];
@@ -26,6 +27,15 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onMenu }: 
 
   return (
     <>
+      {/* Subtle Breathing Low-HP Edge Vignette */}
+      {lowHp && (
+        <div
+          className="pointer-events-none absolute inset-0 z-10 animate-pulse"
+          style={{
+            boxShadow: 'inset 0 0 65px rgba(244, 63, 94, 0.5)',
+          }}
+        />
+      )}
       <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 flex flex-col gap-1.5 bg-gradient-to-b from-[#070614]/88 to-transparent px-3.5 pt-3 pb-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
@@ -35,6 +45,11 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onMenu }: 
             <span className="rounded-full border border-indigo-300/25 bg-slate-950/75 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-200">
               {formatTime(run.runSec)}
             </span>
+            {run.ascensionLevel > 0 && (
+              <span className="rounded-full border border-amber-300/45 bg-amber-500/20 px-2 py-1 text-[10px] font-black text-amber-200">
+                A{run.ascensionLevel}
+              </span>
+            )}
             {run.flowCombo > 1 && (
               <span className="rounded-full border border-fuchsia-400/50 bg-fuchsia-500/25 px-2.5 py-1 text-[11px] font-black text-fuchsia-200">
                 FLOW ×{run.flowCombo}
@@ -55,10 +70,11 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onMenu }: 
             </button>
             <button
               type="button"
-              onClick={onMenu}
+              onClick={onPause}
+              title="Pause"
               className="grid h-7 w-7 place-items-center rounded-lg border border-white/15 bg-slate-950/75 text-xs text-slate-200 active:scale-90"
             >
-              ☰
+              ⏸
             </button>
           </div>
         </div>

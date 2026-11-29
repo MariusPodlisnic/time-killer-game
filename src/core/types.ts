@@ -74,7 +74,11 @@ export type SanctuaryUpgradeId =
   | 'astralMight'
   | 'magnetPull'
   | 'essenceGreed'
-  | 'shrineRate';
+  | 'shrineRate'
+  | 'startingBoon'
+  | 'freeRerolls'
+  | 'critResonance'
+  | 'bossBounty';
 
 export type EnemyKind = 'moth' | 'crow' | 'beetle' | 'boss';
 
@@ -324,6 +328,13 @@ export interface DraftChoice {
   isEvolution: boolean;
 }
 
+export interface UserSettings {
+  musicVolume: number; // 0..1
+  sfxVolume: number; // 0..1
+  hapticsEnabled: boolean;
+  reducedMotion: boolean;
+}
+
 export interface SaveData {
   version: number;
   essence: number;
@@ -344,15 +355,20 @@ export interface SaveData {
   claimedMilestones: string[];
   discoveredEvolutions: SkillId[];
   cleansedBosses: BossVariant[];
+  maxAscensionUnlocked: number;
+  selectedAscension: number;
+  settings: UserSettings;
   removeAds: boolean;
 }
 
-export type GamePhase = 'menu' | 'playing' | 'draft' | 'chest' | 'gameover';
+export type GamePhase = 'menu' | 'playing' | 'paused' | 'draft' | 'chest' | 'gameover';
 
 export interface RunState {
   phase: GamePhase;
   spiritId: SpiritId;
   ribbonSkinId: RibbonSkinId;
+  ascensionLevel: number;
+  ascensionUnlockedThisRun: boolean;
   dailyChallenge: DailyChallenge | null;
   dailyCompletedThisRun: boolean;
   runSec: number;
@@ -366,7 +382,8 @@ export interface RunState {
   xp: number;
   xpNeed: number;
   reviveUsed: boolean;
-  rerollsLeft: number;
+  freeRerollsLeft: number;
+  pendingStartingDrafts: number;
   ultimateCharge: number; // 0..1
   ultimateActiveSec: number;
   timeSlowSec: number;

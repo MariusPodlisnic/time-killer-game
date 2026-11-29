@@ -15,8 +15,10 @@ interface MainMenuProps {
   onOpenSpirits: () => void;
   onOpenShop: () => void;
   onOpenCodex: () => void;
+  onOpenSettings: () => void;
   onClaimShrine: (doubled: boolean) => void;
   onClaimLogin: () => void;
+  onChangeAscension: (next: number) => void;
 }
 
 function formatTime(sec: number): string {
@@ -37,8 +39,10 @@ export function MainMenu({
   onOpenSpirits,
   onOpenShop,
   onOpenCodex,
+  onOpenSettings,
   onClaimShrine,
   onClaimLogin,
+  onChangeAscension,
 }: MainMenuProps) {
   const spirit = SPIRIT_REGISTRY[save.selectedSpirit];
   const claimableGoals = countClaimableMilestones(save);
@@ -64,6 +68,14 @@ export function MainMenu({
           <div className="rounded-full border border-indigo-300/25 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-indigo-200 backdrop-blur-md">
             Best {formatTime(save.bestSec)}
           </div>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="Settings"
+            className="grid h-7 w-7 place-items-center rounded-full border border-white/20 bg-slate-950/75 text-xs text-slate-200 backdrop-blur-md active:scale-90"
+          >
+            ⚙
+          </button>
         </div>
       </div>
 
@@ -136,13 +148,36 @@ export function MainMenu({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={onPlay}
-          className="w-full rounded-2xl border border-sky-300/60 bg-gradient-to-r from-sky-500/50 to-fuchsia-500/55 py-3.5 text-base font-black tracking-widest text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md transition active:scale-[0.97]"
-        >
-          BEGIN WEAVE →
-        </button>
+        <div className="flex items-center gap-2">
+          {save.maxAscensionUnlocked > 0 && (
+            <div className="flex items-center gap-1 rounded-2xl border border-amber-300/40 bg-slate-950/80 px-2 py-2.5 text-xs font-black text-amber-200 backdrop-blur-md">
+              <button
+                type="button"
+                disabled={save.selectedAscension <= 0}
+                onClick={() => onChangeAscension(save.selectedAscension - 1)}
+                className="px-1.5 text-sm disabled:opacity-30"
+              >
+                ‹
+              </button>
+              <span className="min-w-[34px] text-center">A{save.selectedAscension}</span>
+              <button
+                type="button"
+                disabled={save.selectedAscension >= save.maxAscensionUnlocked}
+                onClick={() => onChangeAscension(save.selectedAscension + 1)}
+                className="px-1.5 text-sm disabled:opacity-30"
+              >
+                ›
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onPlay}
+            className="flex-1 rounded-2xl border border-sky-300/60 bg-gradient-to-r from-sky-500/50 to-fuchsia-500/55 py-3.5 text-base font-black tracking-widest text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md transition active:scale-[0.97]"
+          >
+            BEGIN WEAVE →
+          </button>
+        </div>
 
         <div className="grid grid-cols-3 gap-2">
           <button

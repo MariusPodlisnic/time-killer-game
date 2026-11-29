@@ -145,8 +145,10 @@ export class PixiStageRenderer {
 
   private camX = 0;
   private camY = 0;
+  private camZoom = 1;
   private shake = 0;
   private hitStopSec = 0;
+  private reducedMotion = false;
   private time = 0;
   private moteCd = 0;
   private currentBgColor = BIOMES[0].bgEdge;
@@ -264,7 +266,16 @@ export class PixiStageRenderer {
     }
   }
 
+  public setReducedMotion(enabled: boolean): void {
+    this.reducedMotion = enabled;
+    if (enabled) {
+      this.shake = 0;
+      this.hitStopSec = 0;
+    }
+  }
+
   public consumeHitStop(dt: number): boolean {
+    if (this.reducedMotion) return false;
     if (this.hitStopSec > 0) {
       this.hitStopSec = Math.max(0, this.hitStopSec - dt);
       return true;
@@ -399,13 +410,22 @@ export class PixiStageRenderer {
       return;
     }
 
-    // Camera tracking + shake
+    // Camera tracking + dynamic Boss/Ultimate zoom pull-out + shake
+    const bossOnScreen = state.enemies.some((e) => e.kind === 'boss');
+    const targetZoom =
+      !this.reducedMotion && (state.ultimateActiveSec > 0 || bossOnScreen) ? 0.88 : 1;
+    this.camZoom += (targetZoom - this.camZoom) * Math.min(1, dt * 3.2);
+
     this.camX += (state.player.x - this.camX) * Math.min(1, dt * 7.5);
     this.camY += (state.player.y - this.camY) * Math.min(1, dt * 7.5);
-    this.shake = Math.max(0, this.shake - dt * 28);
+    this.shake = this.reducedMotion ? 0 : Math.max(0, this.shake - dt * 28);
     const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
     const sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
-    this.worldLayer.position.set(w / 2 - this.camX + sx, h / 2 - this.camY + sy);
+    this.worldLayer.scale.set(this.camZoom);
+    this.worldLayer.position.set(
+      w / 2 - this.camX * this.camZoom + sx,
+      h / 2 - this.camY * this.camZoom + sy,
+    );
 
     // Subtle infinite scrolling constellation grid
     this.gridGraphics.clear();
@@ -981,6 +1001,7 @@ export class PixiStageRenderer {
     spiritId: SpiritId,
     ribbonSkinId: RibbonSkinId,
   ): void {
+    this.worldLayer.scale.set(1);
     this.worldLayer.position.set(0, 0);
     this.gridGraphics.clear();
     this.zoneGraphics.clear();

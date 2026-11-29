@@ -14,6 +14,7 @@ import type {
   SaveData,
   SkillId,
   SpiritId,
+  UserSettings,
 } from '../core/types';
 import { BIOMES, getBiomeIndexForTime } from '../data/biomes';
 import { getDailyChallenge, getDateKey, LOGIN_STREAK_REWARDS } from '../data/daily';
@@ -214,6 +215,13 @@ export class LumenWeaveEngine {
     return getDailyChallenge(dateKey);
   }
 
+  public setSelectedAscension(level: number): number {
+    const clamped = Math.max(0, Math.min(this.save.maxAscensionUnlocked, Math.floor(level)));
+    this.save.selectedAscension = clamped;
+    persistSave(this.save);
+    return clamped;
+  }
+
   /**
    * Starts a normal or Daily Challenge run with the selected (or previewed) Spirit.
    */
@@ -233,15 +241,43 @@ export class LumenWeaveEngine {
 
     // Choreographed welcoming V-flock
     this.spawnFlock('moth', 6);
+
+    // Starting Boon Sanctuary upgrade: immediate bonus Draft right at 00:00!
+    if (this.run.pendingStartingDrafts > 0) {
+      this.run.pendingStartingDrafts -= 1;
+      this.run.draftChoices = this.rollDraftChoices();
+      this.run.phase = 'draft';
+    }
     return this.run;
   }
 
   public returnToMenu(bankEssence = true): void {
-    if (bankEssence && this.run.phase === 'playing') {
+    if (bankEssence && (this.run.phase === 'playing' || this.run.phase === 'paused')) {
       this.bankRunStats(1);
     }
     this.run.phase = 'menu';
     this.run.spiritId = this.save.selectedSpirit;
+  }
+
+  public pauseRun(): void {
+    if (this.run.phase === 'playing') {
+      this.run.phase = 'paused';
+    }
+  }
+
+  public resumeRun(): void {
+    if (this.run.phase === 'paused') {
+      this.run.phase = 'playing';
+    }
+  }
+
+  public updateSettings(partial: Partial<UserSettings>): UserSettings {
+    this.save.settings = {
+      ...this.save.settings,
+      ...partial,
+    };
+    persistSave(this.save);
+    return this.save.settings;
   }
 
   public claimDoubleRunEssence(): number {
@@ -416,12 +452,24 @@ export class LumenWeaveEngine {
       }
     }
 
+    // Chain next Starting Boon draft if player bought Lv.2/Lv.3 Starting Boon!
+    if (this.run.pendingStartingDrafts > 0) {
+      this.run.pendingStartingDrafts -= 1;
+      this.run.draftChoices = this.rollDraftChoices();
+      this.run.phase = 'draft';
+      return;
+    }
+
     this.run.draftChoices = [];
     this.run.phase = 'playing';
   }
 
-  public rerollDraftChoices(): boolean {
+  public rerollDraftChoices(consumeFree = false): boolean {
     if (this.run.phase !== 'draft') return false;
+    if (consumeFree) {
+      if (this.run.freeRerollsLeft <= 0) return false;
+      this.run.freeRerollsLeft -= 1;
+    }
     this.run.draftChoices = this.rollDraftChoices();
     return true;
   }
@@ -439,6 +487,23 @@ export class LumenWeaveEngine {
     this.run.runSec += dt;
     this.run.player.invulnSec = Math.max(0, this.run.player.invulnSec - dt);
     if (this.run.timeSlowSec > 0) this.run.timeSlowSec = Math.max(0, this.run.timeSlowSec - dt);
+
+    // Ascension Rank Unlock: surviving 3:30 (210s) at current max Ascension unlocks next tier (up to A10)!
+    if (
+      !this.run.dailyChallenge &&
+      !this.run.ascensionUnlockedThisRun &&
+      this.run.runSec >= 210 &&
+      this.run.ascensionLevel === this.save.maxAscensionUnlocked &&
+      this.save.maxAscensionUnlocked < 10
+    ) {
+      this.run.ascensionUnlockedThisRun = true;
+      this.save.maxAscensionUnlocked += 1;
+      persistSave(this.save);
+      this.events.emit({
+        type: 'biome_shift',
+        biomeName: `ASCENSION ${this.save.maxAscensionUnlocked} UNLOCKED!`,
+      });
+    }
 
     // Daily Challenge 60s completion bonus!
     if (
@@ -564,6 +629,8 @@ export class LumenWeaveEngine {
       phase,
       spiritId,
       ribbonSkinId: this.save.selectedRibbon,
+      ascensionLevel: dailyChallenge ? 0 : this.save.selectedAscension,
+      ascensionUnlockedThisRun: false,
       dailyChallenge,
       dailyCompletedThisRun: false,
       runSec: 0,
@@ -577,7 +644,8 @@ export class LumenWeaveEngine {
       xp: 0,
       xpNeed: 22,
       reviveUsed: false,
-      rerollsLeft: 1,
+      freeRerollsLeft: this.save.upgrades.freeRerolls,
+      pendingStartingDrafts: phase === 'playing' ? this.save.upgrades.startingBoon : 0,
       ultimateCharge: 0.35, // Starts partially charged so players reach their first epic Ult quickly!
       ultimateActiveSec: 0,
       timeSlowSec: 0,
@@ -1687,6 +1755,10 @@ export class LumenWeaveEngine {
       shootCd: 0,
     };
 
+    const ascHpMult = 1 + this.run.ascensionLevel * 0.28;
+    const ascSpdMult = 1 + this.run.ascensionLevel * 0.05;
+    const totalScale = scale * ascHpMult;
+
     if (kind === 'boss') {
       const variants: BossVariant[] = ['serpent', 'boar', 'mantis'];
       const names: Record<BossVariant, string> = {
@@ -1701,7 +1773,7 @@ export class LumenWeaveEngine {
       };
       const variant = variants[this.bossCount % variants.length];
       this.bossCount += 1;
-      const hp = Math.round(145 * scale);
+      const hp = Math.round(145 * totalScale);
       this.run.enemies.push({
         ...base,
         bossVariant: variant,
@@ -1711,21 +1783,21 @@ export class LumenWeaveEngine {
         r: variant === 'boar' ? 30 : 26,
         hp,
         maxHp: hp,
-        speed: variant === 'mantis' ? 62 : variant === 'serpent' ? 54 : 44,
+        speed: (variant === 'mantis' ? 62 : variant === 'serpent' ? 54 : 44) * ascSpdMult,
         color: colors[variant],
         xpValue: 0,
         shootCd: 2.0,
       });
       this.events.emit({ type: 'boss_spawn', name: names[variant] });
     } else if (kind === 'beetle') {
-      const hp = Math.round(22 * scale);
-      this.run.enemies.push({ ...base, r: 16, hp, maxHp: hp, speed: 43, color: 0xa855f7, xpValue: 14 });
+      const hp = Math.round(22 * totalScale);
+      this.run.enemies.push({ ...base, r: 16, hp, maxHp: hp, speed: 43 * ascSpdMult, color: 0xa855f7, xpValue: 14 });
     } else if (kind === 'crow') {
-      const hp = Math.round(7 * scale);
-      this.run.enemies.push({ ...base, r: 10, hp, maxHp: hp, speed: 92, color: 0xfb7185, xpValue: 8 });
+      const hp = Math.round(7 * totalScale);
+      this.run.enemies.push({ ...base, r: 10, hp, maxHp: hp, speed: 92 * ascSpdMult, color: 0xfb7185, xpValue: 8 });
     } else {
-      const hp = Math.round(5.5 * scale);
-      this.run.enemies.push({ ...base, r: 11, hp, maxHp: hp, speed: 58, color: 0x818cf8, xpValue: 6 });
+      const hp = Math.round(5.5 * totalScale);
+      this.run.enemies.push({ ...base, r: 11, hp, maxHp: hp, speed: 58 * ascSpdMult, color: 0x818cf8, xpValue: 6 });
     }
   }
 
@@ -1943,7 +2015,9 @@ export class LumenWeaveEngine {
   }
 
   private openRelicChest(bossName: string, x: number, y: number): void {
-    const greed = 1 + this.save.upgrades.essenceGreed * 0.25;
+    const bossBountyMult = 1 + this.save.upgrades.bossBounty * 0.35;
+    const ascEssMult = 1 + this.run.ascensionLevel * 0.35;
+    const greed = (1 + this.save.upgrades.essenceGreed * 0.25) * bossBountyMult * ascEssMult;
     const essenceBonus = Math.round((55 + this.run.level * 6) * greed);
     const healedHp = Math.min(35, Math.round(this.run.player.maxHp - this.run.player.hp));
     this.run.runEssence += essenceBonus;
@@ -2003,7 +2077,9 @@ export class LumenWeaveEngine {
   private damageEnemy(en: EnemyEntity, amount: number): void {
     if (en.hp <= 0) return;
     const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
-    en.hp -= amount * soakBonus;
+    const critChance = this.save.upgrades.critResonance * 0.07;
+    const critMult = critChance > 0 && Math.random() < critChance ? 2 : 1;
+    en.hp -= amount * soakBonus * critMult;
     en.hitFlash = 1;
     if (en.hp > 0) return;
 
@@ -2013,10 +2089,12 @@ export class LumenWeaveEngine {
 
     const spiritDef = SPIRIT_REGISTRY[this.run.spiritId];
     const dailyEssence = this.run.dailyChallenge?.mutatorId === 'swarm_fest' ? 1.5 : 1;
+    const ascEssence = 1 + this.run.ascensionLevel * 0.35;
     const greed =
       (1 + this.save.upgrades.essenceGreed * 0.25 + (spiritDef.essenceBonus ?? 0)) *
       (1 + (this.run.flowCombo - 1) * 0.15) *
-      dailyEssence;
+      dailyEssence *
+      ascEssence;
     this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
 
     if (en.kind === 'boss') {
@@ -2026,7 +2104,8 @@ export class LumenWeaveEngine {
         this.save.cleansedBosses = [...this.save.cleansedBosses, bossVariant];
       }
       const bossRushMult = this.run.dailyChallenge?.mutatorId === 'boss_rush' ? 1.6 : 1;
-      const ess = Math.round(45 * greed * bossRushMult);
+      const bossBountyMult = 1 + this.save.upgrades.bossBounty * 0.35;
+      const ess = Math.round(45 * greed * bossRushMult * bossBountyMult);
       this.run.runEssence += ess;
       const bossLabel =
         en.bossVariant === 'boar'

@@ -1,22 +1,77 @@
-import type { GameEventBus } from '../core/types';
+import type { GameEventBus, UserSettings } from '../core/types';
 
 // D-major / B-minor warm lo-fi pentatonic scale
 const SCALE_HZ = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77];
 
+// Cozy 4-chord lo-fi progression (Dmaj9 -> Bm9 -> Gmaj7 -> A13sus4)
+const LOFI_CHORDS: number[][] = [
+  [146.83, 220.0, 277.18, 329.63],
+  [123.47, 185.0, 246.94, 293.66],
+  [98.0, 196.0, 246.94, 369.99],
+  [110.0, 220.0, 293.66, 329.63],
+];
+
+export interface MusicContext {
+  playing: boolean;
+  flowCombo: number;
+  bossActive: boolean;
+}
+
+/**
+ * Adaptive Procedural Lo-Fi Synth Engine.
+ * Zero MP3 bloat: warm filtered Rhodes pads + dynamic Flow Combo arpeggios + Boss pulse.
+ */
 export class SynthEngine {
   private ctx: AudioContext | null = null;
+  private musicBus: GainNode | null = null;
+  private sfxBus: GainNode | null = null;
+
+  private musicVolume = 0.55;
+  private sfxVolume = 0.85;
   private muted = false;
   private lastNoteAt = 0;
   private step = 0;
 
+  private musicTimer: number | null = null;
+  private beatCount = 0;
+  private musicCtx: MusicContext = { playing: false, flowCombo: 1, bossActive: false };
+
+  public applySettings(settings: UserSettings): void {
+    this.musicVolume = settings.musicVolume;
+    this.sfxVolume = settings.sfxVolume;
+    this.syncGains();
+  }
+
   public unlock(): void {
     if (!this.ctx) {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (Ctx) this.ctx = new Ctx();
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctx) {
+        this.ctx = new Ctx();
+        this.musicBus = this.ctx.createGain();
+        this.sfxBus = this.ctx.createGain();
+
+        // Warm lo-fi low-pass filter on the music bus!
+        const warmFilter = this.ctx.createBiquadFilter();
+        warmFilter.type = 'lowpass';
+        warmFilter.frequency.value = 1350;
+        warmFilter.Q.value = 0.7;
+
+        this.musicBus.connect(warmFilter);
+        warmFilter.connect(this.ctx.destination);
+        this.sfxBus.connect(this.ctx.destination);
+        this.syncGains();
+      }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    this.ensureMusicLoop();
+  }
+
+  public setMusicContext(next: MusicContext): void {
+    this.musicCtx = next;
   }
 
   public isMuted(): boolean {
@@ -25,7 +80,100 @@ export class SynthEngine {
 
   public toggleMute(): boolean {
     this.muted = !this.muted;
+    this.syncGains();
     return this.muted;
+  }
+
+  public destroy(): void {
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  private syncGains(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.musicBus) {
+      this.musicBus.gain.setTargetAtTime(this.muted ? 0 : this.musicVolume, now, 0.05);
+    }
+    if (this.sfxBus) {
+      this.sfxBus.gain.setTargetAtTime(this.muted ? 0 : this.sfxVolume, now, 0.03);
+    }
+  }
+
+  private ensureMusicLoop(): void {
+    if (this.musicTimer !== null || typeof window === 'undefined') return;
+    // Mellow 86 BPM eighth-note step (~348ms)
+    this.musicTimer = window.setInterval(() => this.tickMusicBeat(), 348);
+  }
+
+  private tickMusicBeat(): void {
+    const ctx = this.ctx;
+    const bus = this.musicBus;
+    if (!ctx || !bus || this.muted || this.musicVolume <= 0.01) return;
+    if (!this.musicCtx.playing) return;
+
+    const now = ctx.currentTime;
+    const stepInBar = this.beatCount % 8;
+    const chordIdx = Math.floor(this.beatCount / 8) % LOFI_CHORDS.length;
+    const chord = LOFI_CHORDS[chordIdx];
+
+    // Layer 1: Warm Dreamy Lo-Fi Pad on beat 0 of every bar
+    if (stepInBar === 0) {
+      for (const freq of chord) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.042, now + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.65);
+
+        osc.connect(g);
+        g.connect(bus);
+        osc.start(now);
+        osc.stop(now + 2.75);
+      }
+    }
+
+    // Layer 2 (Flow Combo >= 2): Delicate sparkling pentatonic kalimba arpeggio
+    if (this.musicCtx.flowCombo >= 2 && (stepInBar % 2 === 0 || stepInBar === 5)) {
+      const noteFreq = SCALE_HZ[(this.beatCount + chordIdx * 2) % 8];
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(noteFreq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.045, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now);
+      osc.stop(now + 0.6);
+    }
+
+    // Layer 3 (Flow Combo >= 3 or Boss Active): Cozy muted soft heartbeat kick + sub bass!
+    if ((this.musicCtx.flowCombo >= 3 || this.musicCtx.bossActive) && (stepInBar === 0 || stepInBar === 4 || (this.musicCtx.bossActive && stepInBar === 6))) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      const startFreq = this.musicCtx.bossActive ? 115 : 95;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(this.musicCtx.bossActive ? 0.14 : 0.09, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+      osc.connect(g);
+      g.connect(bus);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    this.beatCount += 1;
   }
 
   public attachToEngine(events: GameEventBus): () => void {
@@ -57,14 +205,16 @@ export class SynthEngine {
   }
 
   public note(index: number, volume = 0.09, duration = 0.55): void {
-    if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime;
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
+    const now = ctx.currentTime;
     if (now - this.lastNoteAt < 0.03) return;
     this.lastNoteAt = now;
 
     const freq = SCALE_HZ[((index % SCALE_HZ.length) + SCALE_HZ.length) % SCALE_HZ.length];
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
 
@@ -73,20 +223,22 @@ export class SynthEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(bus);
     osc.start(now);
     osc.stop(now + duration + 0.05);
   }
 
   public glass(index: number, volume = 0.06): void {
-    if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime;
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
+    const now = ctx.currentTime;
     if (now - this.lastNoteAt < 0.032) return;
     this.lastNoteAt = now;
 
     const freq = SCALE_HZ[((index % SCALE_HZ.length) + SCALE_HZ.length) % SCALE_HZ.length] * 1.5;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, now);
 
@@ -95,16 +247,18 @@ export class SynthEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(bus);
     osc.start(now);
     osc.stop(now + 0.32);
   }
 
   public ripple(volume = 0.08): void {
-    if (this.muted || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(293.66, now);
     osc.frequency.exponentialRampToValueAtTime(587.33, now + 0.24);
@@ -114,14 +268,15 @@ export class SynthEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(bus);
     osc.start(now);
     osc.stop(now + 0.45);
   }
 
   public chord(indices: number[], volume = 0.1): void {
     const ctx = this.ctx;
-    if (this.muted || !ctx) return;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
     const now = ctx.currentTime;
 
     const sub = ctx.createOscillator();
@@ -132,7 +287,7 @@ export class SynthEngine {
     subGain.gain.linearRampToValueAtTime(volume * 0.85, now + 0.025);
     subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
     sub.connect(subGain);
-    subGain.connect(ctx.destination);
+    subGain.connect(bus);
     sub.start(now);
     sub.stop(now + 0.9);
 
@@ -149,7 +304,7 @@ export class SynthEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(bus);
       osc.start(start);
       osc.stop(start + 0.95);
     });

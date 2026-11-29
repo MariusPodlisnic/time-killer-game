@@ -66,9 +66,15 @@ export function LevelUpDraft({ run, onPick, onReroll }: LevelUpDraftProps) {
         <button
           type="button"
           onClick={onReroll}
-          className="mt-1 w-full rounded-xl border border-amber-300/35 bg-amber-400/10 py-2.5 text-xs font-extrabold text-amber-200 active:scale-95"
+          className={`mt-1 w-full rounded-xl border py-2.5 text-xs font-extrabold active:scale-95 ${
+            run.freeRerollsLeft > 0
+              ? 'border-sky-300/45 bg-sky-400/15 text-sky-100'
+              : 'border-amber-300/35 bg-amber-400/10 text-amber-200'
+          }`}
         >
-          ▶ Reroll Cards (Rewarded Ad)
+          {run.freeRerollsLeft > 0
+            ? `↻ Reroll Cards (${run.freeRerollsLeft} Free)`
+            : '▶ Reroll Cards (Rewarded Ad)'}
         </button>
       </div>
     </div>

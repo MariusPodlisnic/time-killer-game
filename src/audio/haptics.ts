@@ -1,11 +1,12 @@
 import type { GameEventBus } from '../core/types';
 
 /**
- * Lightweight haptics wrapper. Uses Vibration API in mobile browsers now,
- * and swaps seamlessly to @capacitor/haptics when packaging for Android.
+ * Haptics wrapper that respects UserSettings.hapticsEnabled.
+ * Uses Vibration API in mobile browsers and swaps cleanly to @capacitor/haptics in Milestone 6.
  */
-export function attachHaptics(events: GameEventBus): () => void {
+export function attachHaptics(events: GameEventBus, isEnabled: () => boolean): () => void {
   const pulse = (ms: number) => {
+    if (!isEnabled()) return;
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
         navigator.vibrate(ms);
@@ -17,6 +18,7 @@ export function attachHaptics(events: GameEventBus): () => void {
 
   return events.onAny((ev) => {
     if (ev.type === 'loop_snap') pulse(ev.hits >= 6 ? 28 : 16);
+    else if (ev.type === 'ultimate_cast') pulse(38);
     else if (ev.type === 'enemy_cleansed' && ev.isBoss) pulse(45);
     else if (ev.type === 'player_hit') pulse(22);
   });

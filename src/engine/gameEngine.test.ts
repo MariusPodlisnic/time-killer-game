@@ -99,4 +99,56 @@ describe('LumenWeaveEngine unique character kits', () => {
     const dailyRun = engine.startRun('kori', true);
     expect(dailyRun.dailyChallenge).not.toBeNull();
   });
+
+  it('supports Starting Boon, Free Rerolls, Ascension unlocks, and 180-enemy stress simulation', () => {
+    const save = createDefaultSave();
+    save.upgrades.startingBoon = 1;
+    save.upgrades.freeRerolls = 2;
+    const engine = new LumenWeaveEngine(save);
+
+    const run = engine.startRun('volt');
+    // Starting Boon immediately opens a draft at 00:00!
+    expect(run.phase).toBe('draft');
+    expect(run.freeRerollsLeft).toBe(2);
+    expect(engine.rerollDraftChoices(true)).toBe(true);
+    expect(run.freeRerollsLeft).toBe(1);
+    engine.pickDraftChoice(run.draftChoices[0].skillId);
+    expect(run.phase).toBe('playing');
+
+    // Surviving past 210s unlocks Ascension 1!
+    run.runSec = 209.98;
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(engine.getSave().maxAscensionUnlocked).toBe(1);
+
+    // 180-Entity Simulation Stress Test (60 frames must stay fast for 60fps mobile!)
+    for (let i = 0; i < 180; i++) {
+      run.enemies.push({
+        id: 5000 + i,
+        kind: 'moth',
+        x: Math.cos(i) * (120 + (i % 150)),
+        y: Math.sin(i) * (120 + (i % 150)),
+        vx: 0,
+        vy: 0,
+        r: 11,
+        hp: 30,
+        maxHp: 30,
+        speed: 55,
+        color: 0x818cf8,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 5,
+        shootCd: 0,
+      });
+    }
+
+    const t0 = performance.now();
+    for (let f = 0; f < 60; f++) {
+      engine.tick(0.016, { active: true, dx: Math.cos(f * 0.2), dy: Math.sin(f * 0.2) });
+    }
+    const elapsedMs = performance.now() - t0;
+    expect(elapsedMs).toBeLessThan(250);
+  });
 });
