@@ -15,6 +15,7 @@ interface MainMenuProps {
   onOpenSpirits: () => void;
   onOpenShop: () => void;
   onOpenCodex: () => void;
+  onOpenStore: () => void;
   onOpenSettings: () => void;
   onClaimShrine: (doubled: boolean) => void;
   onClaimLogin: () => void;
@@ -39,6 +40,7 @@ export function MainMenu({
   onOpenSpirits,
   onOpenShop,
   onOpenCodex,
+  onOpenStore,
   onOpenSettings,
   onClaimShrine,
   onClaimLogin,
@@ -52,9 +54,16 @@ export function MainMenu({
     <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#070614]/20 via-[#070614]/45 to-[#070614]/94 px-4 pb-5 pt-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
-        <div className="rounded-full border border-amber-300/35 bg-slate-950/75 px-3 py-1.5 text-xs font-extrabold tracking-wide text-amber-200 backdrop-blur-md">
-          ✦ {Math.floor(save.essence).toLocaleString()}
-        </div>
+        <button
+          type="button"
+          onClick={onOpenStore}
+          className="flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-slate-950/75 px-3 py-1.5 text-xs font-extrabold tracking-wide text-amber-200 backdrop-blur-md active:scale-95"
+        >
+          <span>✦ {Math.floor(save.essence).toLocaleString()}</span>
+          <span className="rounded-full bg-amber-400/25 px-1.5 py-0.2 text-[9px] font-black text-amber-100">
+            {save.removeAds ? '★ PASS' : '+'}
+          </span>
+        </button>
         <div className="flex items-center gap-1.5">
           {canClaimLogin && (
             <button
@@ -117,7 +126,7 @@ export function MainMenu({
                 onClick={() => onClaimShrine(true)}
                 className="rounded-xl border border-amber-300/60 bg-amber-400/25 px-2.5 py-1.5 text-[10.5px] font-extrabold text-amber-100 active:scale-95"
               >
-                ▶ 2×
+                {save.removeAds ? '★ 2× Free' : '▶ 2×'}
               </button>
             </div>
           </div>

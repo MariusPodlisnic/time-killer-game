@@ -1,0 +1,17 @@
+{
+  "name": "Lumen Weave",
+  "short_name": "Lumen Weave",
+  "description": "Chill infinite Spirit Animal ribbon-survivor roguelite.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060613",
+  "theme_color": "#070614",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,15 +1,23 @@
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import type { GameEventBus } from '../core/types';
 
 /**
- * Haptics wrapper that respects UserSettings.hapticsEnabled.
- * Uses Vibration API in mobile browsers and swaps cleanly to @capacitor/haptics in Milestone 6.
+ * Native Android Haptics via @capacitor/haptics with clean mobile-browser fallback.
+ * Respects UserSettings.hapticsEnabled at all times.
  */
 export function attachHaptics(events: GameEventBus, isEnabled: () => boolean): () => void {
-  const pulse = (ms: number) => {
+  const isNative = Capacitor.isNativePlatform();
+
+  const trigger = (style: ImpactStyle, webMs: number) => {
     if (!isEnabled()) return;
+    if (isNative) {
+      Haptics.impact({ style }).catch(() => {});
+      return;
+    }
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       try {
-        navigator.vibrate(ms);
+        navigator.vibrate(webMs);
       } catch {
         // Ignore browser autoplay restrictions
       }
@@ -17,9 +25,16 @@ export function attachHaptics(events: GameEventBus, isEnabled: () => boolean): (
   };
 
   return events.onAny((ev) => {
-    if (ev.type === 'loop_snap') pulse(ev.hits >= 6 ? 28 : 16);
-    else if (ev.type === 'ultimate_cast') pulse(38);
-    else if (ev.type === 'enemy_cleansed' && ev.isBoss) pulse(45);
-    else if (ev.type === 'player_hit') pulse(22);
+    if (ev.type === 'loop_snap') {
+      trigger(ev.hits >= 6 ? ImpactStyle.Heavy : ImpactStyle.Medium, ev.hits >= 6 ? 28 : 16);
+    } else if (ev.type === 'ultimate_cast') {
+      trigger(ImpactStyle.Heavy, 38);
+    } else if (ev.type === 'chest_opened') {
+      trigger(ImpactStyle.Medium, 24);
+    } else if (ev.type === 'enemy_cleansed' && ev.isBoss) {
+      trigger(ImpactStyle.Heavy, 45);
+    } else if (ev.type === 'player_hit') {
+      trigger(ImpactStyle.Light, 20);
+    }
   });
 }

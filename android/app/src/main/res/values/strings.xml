@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lumen Weave</string>
+    <string name="title_activity_main">Lumen Weave</string>
+    <string name="package_name">com.marius.lumenweave</string>
+    <string name="custom_url_scheme">com.marius.lumenweave</string>
+</resources>

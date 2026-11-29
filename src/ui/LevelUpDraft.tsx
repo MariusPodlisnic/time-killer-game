@@ -3,11 +3,12 @@ import { SKILL_REGISTRY } from '../data/skills';
 
 interface LevelUpDraftProps {
   run: RunState;
+  hasRemoveAds: boolean;
   onPick: (id: SkillId) => void;
   onReroll: () => void;
 }
 
-export function LevelUpDraft({ run, onPick, onReroll }: LevelUpDraftProps) {
+export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDraftProps) {
   return (
     <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060614]/78 p-4 backdrop-blur-md">
       <div className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border border-sky-200/25 bg-slate-950/95 p-5 shadow-2xl">
@@ -74,7 +75,9 @@ export function LevelUpDraft({ run, onPick, onReroll }: LevelUpDraftProps) {
         >
           {run.freeRerollsLeft > 0
             ? `↻ Reroll Cards (${run.freeRerollsLeft} Free)`
-            : '▶ Reroll Cards (Rewarded Ad)'}
+            : hasRemoveAds
+              ? '★ Reroll Cards (Sanctuary Pass)'
+              : '▶ Reroll Cards (Rewarded Ad)'}
         </button>
       </div>
     </div>

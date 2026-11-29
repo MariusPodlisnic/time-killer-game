@@ -2,6 +2,7 @@ import type { RunState } from '../core/types';
 
 interface RunSummaryProps {
   run: RunState;
+  hasRemoveAds: boolean;
   doubledClaimed: boolean;
   onRevive: () => void;
   onDoubleEssence: () => void;
@@ -17,6 +18,7 @@ function formatTime(sec: number): string {
 
 export function RunSummary({
   run,
+  hasRemoveAds,
   doubledClaimed,
   onRevive,
   onDoubleEssence,
@@ -60,7 +62,9 @@ export function RunSummary({
             onClick={onRevive}
             className="w-full rounded-2xl border border-teal-300/50 bg-teal-400/15 py-3 text-xs font-extrabold text-teal-100 active:scale-95"
           >
-            ▶ Revive Once & Continue (Rewarded Ad)
+            {hasRemoveAds
+              ? '★ Revive Once & Continue (Sanctuary Pass)'
+              : '▶ Revive Once & Continue (Rewarded Ad)'}
           </button>
         )}
 
@@ -70,7 +74,9 @@ export function RunSummary({
             onClick={onDoubleEssence}
             className="w-full rounded-2xl border border-amber-300/50 bg-amber-400/15 py-3 text-xs font-extrabold text-amber-100 active:scale-95"
           >
-            ▶ Double Run Essence (+{earned} ✦)
+            {hasRemoveAds
+              ? `★ Claim 2× Essence Free (+${earned} ✦)`
+              : `▶ Double Run Essence (+${earned} ✦)`}
           </button>
         )}
 

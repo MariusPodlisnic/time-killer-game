@@ -413,6 +413,7 @@ export type GameEvent =
   | { type: 'loop_snap'; x: number; y: number; poly: Vec2[]; hits: number; combo: number; color: number; finisher: string }
   | { type: 'ultimate_cast'; x: number; y: number; name: string; color: number }
   | { type: 'enemy_cleansed'; x: number; y: number; color: number; isBoss: boolean }
+  | { type: 'crit_hit'; x: number; y: number; dmg: number }
   | { type: 'chest_opened'; x: number; y: number }
   | { type: 'shockwave'; x: number; y: number; maxR: number; color: number }
   | { type: 'burst'; x: number; y: number; color: number; count: number }

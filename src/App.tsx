@@ -12,6 +12,8 @@ import type {
 } from './core/types';
 import { LumenWeaveEngine } from './engine/gameEngine';
 import { showRewardedAd } from './platform/ads';
+import { attachAndroidLifecycle } from './platform/androidLifecycle';
+import { type ProductId, purchaseProduct, restorePurchases, STORE_PRODUCTS } from './platform/billing';
 import { PixiStageRenderer } from './renderer/pixiStage';
 import { CodexModal } from './ui/CodexModal';
 import { LevelUpDraft } from './ui/LevelUpDraft';
@@ -23,8 +25,9 @@ import { RunSummary } from './ui/RunSummary';
 import { SanctuaryShop } from './ui/SanctuaryShop';
 import { SettingsModal } from './ui/SettingsModal';
 import { SpiritSelect } from './ui/SpiritSelect';
+import { StoreModal } from './ui/StoreModal';
 
-type MenuModal = 'none' | 'spirits' | 'shop' | 'codex' | 'settings';
+type MenuModal = 'none' | 'spirits' | 'shop' | 'codex' | 'store' | 'settings';
 
 export function App() {
   const engineRef = useRef<LumenWeaveEngine | null>(null);
@@ -68,6 +71,32 @@ export function App() {
 
     const detachAudio = synth.attachToEngine(engine.events);
     const detachHaptics = attachHaptics(engine.events, () => engine.getSave().settings.hapticsEnabled);
+    const detachAndroid = attachAndroidLifecycle({
+      onBackButton: () => {
+        const phase = engine.getRun().phase;
+        if (phase === 'playing') {
+          stickRef.current.active = false;
+          stickRef.current.dx = 0;
+          stickRef.current.dy = 0;
+          engine.pauseRun();
+          syncUi();
+        } else if (phase === 'paused') {
+          engine.resumeRun();
+          syncUi();
+        } else {
+          setModal('none');
+        }
+      },
+      onBackground: () => {
+        if (engine.getRun().phase === 'playing') {
+          stickRef.current.active = false;
+          stickRef.current.dx = 0;
+          stickRef.current.dy = 0;
+          engine.pauseRun();
+          syncUi();
+        }
+      },
+    });
     const detachPhaseSync = engine.events.onAny((ev) => {
       if (ev.type === 'level_up' || ev.type === 'chest_opened' || ev.type === 'run_over') {
         stickRef.current.active = false;
@@ -123,6 +152,7 @@ export function App() {
       cancelAnimationFrame(rafId);
       detachAudio();
       detachHaptics();
+      detachAndroid();
       detachPhaseSync();
       synth.destroy();
       renderer.destroy();
@@ -208,6 +238,26 @@ export function App() {
     synth.applySettings(next);
     rendererRef.current?.setReducedMotion(next.reducedMotion);
     syncUi();
+  };
+
+  const handlePurchase = async (productId: ProductId) => {
+    synth.unlock();
+    const ok = await purchaseProduct(productId);
+    if (!ok) return;
+    const prod = STORE_PRODUCTS.find((p) => p.id === productId);
+    if (prod) {
+      engine.grantStoreReward(prod.essenceGrant ?? 0, Boolean(prod.grantsRemoveAds));
+      synth.chord([0, 2, 4, 6, 8], 0.12);
+      syncUi();
+    }
+  };
+
+  const handleRestorePurchases = async () => {
+    const ids = await restorePurchases();
+    if (ids.includes('sanctuary_pass')) {
+      engine.grantStoreReward(0, true);
+      syncUi();
+    }
   };
 
   const handleTriggerUltimate = () => {
@@ -312,6 +362,7 @@ export function App() {
             onOpenSpirits={() => setModal('spirits')}
             onOpenShop={() => setModal('shop')}
             onOpenCodex={() => setModal('codex')}
+            onOpenStore={() => setModal('store')}
             onOpenSettings={() => setModal('settings')}
             onClaimShrine={handleClaimShrine}
             onClaimLogin={handleClaimLogin}
@@ -362,6 +413,7 @@ export function App() {
         {runSnap.phase === 'draft' && (
           <LevelUpDraft
             run={runSnap}
+            hasRemoveAds={saveSnap.removeAds}
             onPick={handlePickDraft}
             onReroll={handleRerollDraft}
           />
@@ -382,6 +434,7 @@ export function App() {
         {runSnap.phase === 'gameover' && (
           <RunSummary
             run={runSnap}
+            hasRemoveAds={saveSnap.removeAds}
             doubledClaimed={doubledClaimed}
             onRevive={handleRevive}
             onDoubleEssence={handleDoubleEssence}
@@ -434,10 +487,24 @@ export function App() {
           />
         )}
 
+        {modal === 'store' && (
+          <StoreModal
+            save={saveSnap}
+            onPurchase={handlePurchase}
+            onRestore={handleRestorePurchases}
+            onClose={() => setModal('none')}
+          />
+        )}
+
         {modal === 'settings' && (
           <SettingsModal
             settings={saveSnap.settings}
             onUpdateSettings={handleUpdateSettings}
+            onResetSave={() => {
+              engine.resetProgress();
+              setPreviewSpirit('kori');
+              syncUi();
+            }}
             onClose={() => setModal('none')}
           />
         )}

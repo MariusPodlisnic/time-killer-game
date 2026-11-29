@@ -1,5 +1,5 @@
 import { createEventBus } from '../core/eventBus';
-import { computeOfflineShrineEssence, loadSave, persistSave } from '../core/saveManager';
+import { computeOfflineShrineEssence, createDefaultSave, loadSave, persistSave } from '../core/saveManager';
 import type {
   BossVariant,
   ChestReward,
@@ -278,6 +278,22 @@ export class LumenWeaveEngine {
     };
     persistSave(this.save);
     return this.save.settings;
+  }
+
+  public grantStoreReward(essence: number, unlockRemoveAds: boolean): void {
+    if (essence > 0) this.save.essence += essence;
+    if (unlockRemoveAds) this.save.removeAds = true;
+    persistSave(this.save);
+  }
+
+  public resetProgress(): void {
+    const keepSettings = { ...this.save.settings };
+    const keepRemoveAds = this.save.removeAds;
+    this.save = createDefaultSave();
+    this.save.settings = keepSettings;
+    this.save.removeAds = keepRemoveAds;
+    persistSave(this.save);
+    this.run = this.createFreshRunState(this.save.selectedSpirit, 'menu');
   }
 
   public claimDoubleRunEssence(): number {
@@ -2078,9 +2094,13 @@ export class LumenWeaveEngine {
     if (en.hp <= 0) return;
     const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
     const critChance = this.save.upgrades.critResonance * 0.07;
-    const critMult = critChance > 0 && Math.random() < critChance ? 2 : 1;
-    en.hp -= amount * soakBonus * critMult;
+    const isCrit = critChance > 0 && Math.random() < critChance;
+    const finalDmg = amount * soakBonus * (isCrit ? 2 : 1);
+    en.hp -= finalDmg;
     en.hitFlash = 1;
+    if (isCrit && finalDmg >= 8) {
+      this.events.emit({ type: 'crit_hit', x: en.x, y: en.y, dmg: Math.round(finalDmg) });
+    }
     if (en.hp > 0) return;
 
     this.run.kills += 1;

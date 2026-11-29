@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#1d1847" />
+      <stop offset="100%" stop-color="#060613" />
+    </radialGradient>
+    <linearGradient id="silk" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#c084fc" />
+      <stop offset="100%" stop-color="#f472b6" />
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="45%" stop-color="#bae6fd" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <circle cx="110" cy="120" r="3" fill="#bae6fd" opacity="0.6" />
+  <circle cx="405" cy="145" r="4" fill="#fde68a" opacity="0.7" />
+  <circle cx="380" cy="390" r="3" fill="#f9a8d4" opacity="0.6" />
+  <circle cx="135" cy="375" r="3.5" fill="#7dd3fc" opacity="0.6" />
+  <!-- Glowing Aurora Silk Infinity Weave -->
+  <path
+    d="M 118 256 C 118 166, 218 166, 256 256 C 294 346, 394 346, 394 256 C 394 166, 294 166, 256 256 C 218 346, 118 346, 118 256 Z"
+    fill="none"
+    stroke="url(#silk)"
+    stroke-width="26"
+    stroke-linecap="round"
+    filter="url(#glow)"
+  />
+  <path
+    d="M 118 256 C 118 166, 218 166, 256 256 C 294 346, 394 346, 394 256 C 394 166, 294 166, 256 256 C 218 346, 118 346, 118 256 Z"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="6"
+    stroke-linecap="round"
+    opacity="0.9"
+  />
+  <!-- Radiant Spirit Core -->
+  <circle cx="256" cy="256" r="64" fill="url(#core)" />
+  <polygon points="256,214 274,256 256,298 238,256" fill="#ffffff" />
+  <polygon points="214,256 256,238 298,256 256,274" fill="#fde68a" opacity="0.9" />
+</svg>

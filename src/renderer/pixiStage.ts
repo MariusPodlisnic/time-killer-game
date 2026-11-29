@@ -317,6 +317,11 @@ export class PixiStageRenderer {
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: ev.maxR, color: ev.color, life: 1 });
     } else if (ev.type === 'burst') {
       this.spawnBurst(ev.x, ev.y, ev.color, ev.count);
+    } else if (ev.type === 'crit_hit') {
+      if (this.popups.length < 18) {
+        this.spawnPopup(ev.x, ev.y - 14, `${ev.dmg}!`, '#fde047', 12);
+      }
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 4);
     } else if (ev.type === 'player_hit') {
       this.shake = 7;
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 62, color: 0xfb7185, life: 0.9 });
@@ -884,11 +889,11 @@ export class PixiStageRenderer {
       p.textObj.alpha = Math.min(1, p.life);
     }
 
-    // 5. Floating Virtual Joystick + Off-Screen Golden Relic Chest Beacons!
+    // 5. Floating Virtual Joystick + Off-Screen Golden Chest & Crimson Boss Beacons!
     this.stickGraphics.clear();
-    for (const ch of state.chests) {
-      const screenX = w / 2 + (ch.x - this.camX);
-      const screenY = h / 2 + (ch.y - this.camY);
+    const drawEdgeBeacon = (wx: number, wy: number, fillCol: number) => {
+      const screenX = w / 2 + (wx - this.camX) * this.camZoom;
+      const screenY = h / 2 + (wy - this.camY) * this.camZoom;
       if (screenX < 20 || screenX > w - 20 || screenY < 70 || screenY > h - 70) {
         const ang = Math.atan2(screenY - h / 2, screenX - w / 2);
         const bx = Math.max(24, Math.min(w - 24, w / 2 + Math.cos(ang) * (w * 0.44)));
@@ -901,9 +906,14 @@ export class PixiStageRenderer {
             bx - c * 7 - s * 7, by - s * 7 + c * 7,
             bx - c * 7 + s * 7, by - s * 7 - c * 7,
           ])
-          .fill({ color: 0xfde047, alpha: 0.92 })
+          .fill({ color: fillCol, alpha: 0.92 })
           .stroke({ color: 0xffffff, width: 1.5 });
       }
+    };
+
+    for (const ch of state.chests) drawEdgeBeacon(ch.x, ch.y, 0xfde047);
+    for (const en of state.enemies) {
+      if (en.kind === 'boss') drawEdgeBeacon(en.x, en.y, 0xf43f5e);
     }
 
     if (stick.active && state.phase === 'playing') {

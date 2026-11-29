@@ -20,8 +20,10 @@ Open the local URL in your browser, or open the **Network** URL printed by Vite 
 ### Scripts
 - `npm run dev` — Start Vite dev server (`--host` enabled for phone testing)
 - `npm run typecheck` — Strict TypeScript check
-- `npm test` — Run Vitest simulation & math unit tests
+- `npm test` — Run Vitest simulation & stress tests
 - `npm run build` — Typecheck and build production bundle into `dist/`
+- `npm run android:sync` — Build web bundle & sync into native Capacitor `android/` project
+- `npm run android:open` — Open the `android/` project in Android Studio to run on your phone or build an `.apk` / `.aab`
 
 ## Architecture
 ```text
