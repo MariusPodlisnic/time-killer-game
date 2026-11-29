@@ -1,12 +1,24 @@
 export type SpiritId = 'kori' | 'mizu' | 'volt';
 
 export type SkillId =
-  | 'petals'
-  | 'silkLightning'
-  | 'echoPulse'
-  | 'starfall'
-  | 'spiritLanterns'
-  | 'swiftHarmony';
+  // Kori (Aurora Fox) exclusive kit
+  | 'kori_foxfire'
+  | 'kori_mirage'
+  | 'kori_pounce'
+  | 'kori_flare'
+  // Mizu (Celestial Koi) exclusive kit
+  | 'mizu_tidal'
+  | 'mizu_lotus'
+  | 'mizu_dragon'
+  | 'mizu_whirlpool'
+  // Volt (Abyssal Manta) exclusive kit
+  | 'volt_chain'
+  | 'volt_pylons'
+  | 'volt_plasma'
+  | 'volt_cage'
+  // Universal passives
+  | 'swiftHarmony'
+  | 'silkOverdrive';
 
 export type SanctuaryUpgradeId =
   | 'vitality'
@@ -36,14 +48,17 @@ export interface SpiritDefinition {
   baseHp: number;
   baseSpeed: number;
   ribbonBonus: number;
-  signatureAttackName: string;
-  signatureAttackDesc: string;
+  starterSkill: SkillId;
+  ultimateName: string;
+  ultimateDesc: string;
   loopFinisherName: string;
   loopFinisherDesc: string;
 }
 
 export interface SkillDefinition {
   id: SkillId;
+  /** If set, this ability belongs exclusively to that Spirit Animal */
+  spiritId?: SpiritId;
   name: string;
   tag: string;
   color: string;
@@ -98,6 +113,9 @@ export interface EnemyEntity {
   color: number;
   rot: number;
   hitFlash: number;
+  soakedSec: number;
+  burnSec: number;
+  burnDps: number;
   xpValue: number;
   shootCd: number;
 }
@@ -114,6 +132,10 @@ export interface ProjectileEntity {
   life: number;
   homing: boolean;
   friendly: boolean;
+  pierce: number;
+  style: 'orb' | 'foxfire' | 'slash' | 'plasma' | 'bossOrb';
+  heading: number;
+  zapCd?: number;
 }
 
 export interface GemEntity {
@@ -123,6 +145,53 @@ export interface GemEntity {
   kind: 'xp' | 'essence';
   value: number;
   magnetized: boolean;
+}
+
+export interface MirageClone {
+  id: number;
+  x: number;
+  y: number;
+  heading: number;
+  life: number;
+  maxLife: number;
+  blastR: number;
+  dmg: number;
+  color: number;
+}
+
+export interface LotusMine {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  blastR: number;
+  dmg: number;
+  life: number;
+  pulse: number;
+  color: number;
+}
+
+export interface SpiritDragonEntity {
+  id: number;
+  x: number;
+  y: number;
+  heading: number;
+  speed: number;
+  dmg: number;
+  color: number;
+  secondaryColor: number;
+  tail: Vec2[];
+  hitCd: number;
+}
+
+export interface StormPylon {
+  id: number;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  dmg: number;
+  color: number;
 }
 
 export interface ActiveZone {
@@ -146,6 +215,20 @@ export interface LightningArc {
   y2: number;
   color: number;
   life: number;
+  width?: number;
+}
+
+export interface SkyBoltFx {
+  x: number;
+  y: number;
+  color: number;
+  life: number;
+}
+
+export interface RotatingBeam {
+  angle: number;
+  length: number;
+  color: number;
 }
 
 export interface DraftChoice {
@@ -184,23 +267,33 @@ export interface RunState {
   xpNeed: number;
   reviveUsed: boolean;
   rerollsLeft: number;
+  ultimateCharge: number; // 0..1
+  ultimateActiveSec: number;
   player: PlayerEntity;
   ribbon: Vec2[];
   enemies: EnemyEntity[];
   projectiles: ProjectileEntity[];
   gems: GemEntity[];
+  clones: MirageClone[];
+  lotuses: LotusMine[];
+  dragons: SpiritDragonEntity[];
+  pylons: StormPylon[];
   zones: ActiveZone[];
   arcs: LightningArc[];
+  skyBolts: SkyBoltFx[];
+  beams: RotatingBeam[];
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
-  bladeAngle: number;
+  orbitAngle: number;
   draftChoices: DraftChoice[];
 }
 
 export type GameEvent =
   | { type: 'loop_snap'; x: number; y: number; poly: Vec2[]; hits: number; combo: number; color: number; finisher: string }
+  | { type: 'ultimate_cast'; x: number; y: number; name: string; color: number }
   | { type: 'enemy_cleansed'; x: number; y: number; color: number; isBoss: boolean }
   | { type: 'shockwave'; x: number; y: number; maxR: number; color: number }
+  | { type: 'burst'; x: number; y: number; color: number; count: number }
   | { type: 'player_hit'; x: number; y: number }
   | { type: 'gem_pickup'; kind: 'xp' | 'essence' }
   | { type: 'level_up'; level: number }

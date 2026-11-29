@@ -1,10 +1,12 @@
 import type { RunState } from '../core/types';
-import { SKILL_LIST } from '../data/skills';
+import { getSkillsForSpirit } from '../data/skills';
+import { SPIRIT_REGISTRY } from '../data/spirits';
 
 interface RunHudProps {
   run: RunState;
   muted: boolean;
   onToggleMute: () => void;
+  onTriggerUltimate: () => void;
   onMenu: () => void;
 }
 
@@ -14,9 +16,13 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function RunHud({ run, muted, onToggleMute, onMenu }: RunHudProps) {
+export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onMenu }: RunHudProps) {
   const xpPct = Math.min(100, (run.xp / Math.max(1, run.xpNeed)) * 100);
   const hpPct = Math.max(0, (run.player.hp / Math.max(1, run.player.maxHp)) * 100);
+  const ultPct = Math.min(100, Math.round(run.ultimateCharge * 100));
+  const ultReady = run.ultimateCharge >= 1 && run.ultimateActiveSec <= 0;
+  const spirit = SPIRIT_REGISTRY[run.spiritId];
+  const activeSkills = getSkillsForSpirit(run.spiritId).filter((s) => run.skills[s.id] > 0);
 
   return (
     <>
@@ -76,20 +82,44 @@ export function RunHud({ run, muted, onToggleMute, onMenu }: RunHudProps) {
         </div>
       </div>
 
-      {/* Active Skills Strip at Bottom */}
-      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-wrap justify-center gap-1.5">
-        {SKILL_LIST.filter((s) => run.skills[s.id] > 0).map((s) => {
-          const evolved = run.evolvedSkills.includes(s.id);
-          return (
-            <div
-              key={s.id}
-              style={{ borderColor: evolved ? '#fde047' : `${s.color}66` }}
-              className="rounded-lg border bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-slate-200 backdrop-blur-sm"
-            >
-              {evolved ? `★ ${s.evolutionName}` : `${s.name} Lv.${run.skills[s.id]}`}
-            </div>
-          );
-        })}
+      {/* Bottom Bar: Active Skills + Glowing Ultimate Button */}
+      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex items-end justify-between gap-2">
+        <div className="flex flex-1 flex-wrap gap-1">
+          {activeSkills.map((s) => {
+            const evolved = run.evolvedSkills.includes(s.id);
+            return (
+              <div
+                key={s.id}
+                style={{ borderColor: evolved ? '#fde047' : `${s.color}66` }}
+                className="rounded-lg border bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-slate-200 backdrop-blur-sm"
+              >
+                {evolved ? `★ ${s.evolutionName}` : `${s.name} ${run.skills[s.id]}`}
+              </div>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onTriggerUltimate}
+          disabled={!ultReady}
+          style={{
+            borderColor: ultReady ? '#fde047' : `${spirit.hexPrimary}55`,
+            boxShadow: ultReady ? `0 0 24px ${spirit.hexPrimary}aa` : 'none',
+          }}
+          className={`pointer-events-auto flex h-14 min-w-[92px] flex-col items-center justify-center rounded-2xl border px-2.5 text-center backdrop-blur-md transition active:scale-90 ${
+            ultReady
+              ? 'animate-pulse bg-gradient-to-br from-amber-400/35 via-sky-400/35 to-fuchsia-500/40 text-white'
+              : 'bg-slate-950/75 text-slate-300'
+          }`}
+        >
+          <span className="text-[9px] font-black tracking-wider uppercase" style={{ color: ultReady ? '#fde68a' : spirit.hexPrimary }}>
+            {run.ultimateActiveSec > 0 ? 'ACTIVE!' : ultReady ? '★ TAP ULT' : `ULT ${ultPct}%`}
+          </span>
+          <span className="mt-0.5 text-[10px] leading-tight font-extrabold">
+            {spirit.ultimateName.split(' ')[0]}
+          </span>
+        </button>
       </div>
     </>
   );

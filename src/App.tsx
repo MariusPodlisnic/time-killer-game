@@ -143,13 +143,20 @@ export function App() {
     stickRef.current.dy = 0;
   };
 
-  const handleStartRun = () => {
+  const handleStartRun = (overrideSpiritId?: SpiritId) => {
     synth.unlock();
     setModal('none');
     setDoubledClaimed(false);
-    engine.startRun();
+    engine.startRun(overrideSpiritId);
     synth.chord([0, 2, 4], 0.09);
     syncUi();
+  };
+
+  const handleTriggerUltimate = () => {
+    synth.unlock();
+    if (engine.triggerUltimate()) {
+      syncUi();
+    }
   };
 
   const handleClaimShrine = async (doubled: boolean) => {
@@ -232,7 +239,7 @@ export function App() {
           <MainMenu
             save={saveSnap}
             offlineEssence={offlineEssence}
-            onPlay={handleStartRun}
+            onPlay={() => handleStartRun()}
             onOpenSpirits={() => setModal('spirits')}
             onOpenShop={() => setModal('shop')}
             onClaimShrine={handleClaimShrine}
@@ -247,6 +254,7 @@ export function App() {
               synth.unlock();
               setMuted(synth.toggleMute());
             }}
+            onTriggerUltimate={handleTriggerUltimate}
             onMenu={() => {
               engine.returnToMenu(true);
               syncUi();
@@ -268,7 +276,7 @@ export function App() {
             doubledClaimed={doubledClaimed}
             onRevive={handleRevive}
             onDoubleEssence={handleDoubleEssence}
-            onRetry={handleStartRun}
+            onRetry={() => handleStartRun(runSnap.spiritId)}
             onOpenSanctuary={() => {
               engine.returnToMenu(false);
               setModal('shop');
@@ -281,6 +289,7 @@ export function App() {
           <SpiritSelect
             save={saveSnap}
             onSelectOrUnlock={handleSelectOrUnlockSpirit}
+            onTryPreview={(id) => handleStartRun(id)}
             onClose={() => setModal('none')}
           />
         )}

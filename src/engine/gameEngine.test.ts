@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeOfflineShrineEssence, createDefaultSave } from '../core/saveManager';
+import { getSkillsForSpirit } from '../data/skills';
 import { LumenWeaveEngine } from './gameEngine';
 import { detectRibbonLoop, pointInPolygon } from './ribbonSystem';
 import { SpatialHash } from './spatialHash';
@@ -39,11 +40,11 @@ describe('SpatialHash', () => {
   });
 });
 
-describe('LumenWeaveEngine', () => {
+describe('LumenWeaveEngine unique character kits', () => {
   it('computes capped offline shrine Essence and claims cleanly', () => {
     const now = 1_700_000_000_000;
     const save = createDefaultSave(now);
-    save.lastShrineClaimMs = now - 20 * 60 * 60 * 1000; // 20h elapsed -> caps at 8h
+    save.lastShrineClaimMs = now - 20 * 60 * 60 * 1000;
     const offline = computeOfflineShrineEssence(save, now);
     expect(offline).toBeGreaterThan(200);
 
@@ -53,15 +54,21 @@ describe('LumenWeaveEngine', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('unlocks Mizu when player has enough Essence and starts a run with Mizu', () => {
-    const save = createDefaultSave();
-    save.essence = 200;
-    const engine = new LumenWeaveEngine(save);
+  it('gives Kori, Mizu, and Volt completely distinct skill pools & Ultimates', () => {
+    const koriSkills = getSkillsForSpirit('kori').map((s) => s.id);
+    const mizuSkills = getSkillsForSpirit('mizu').map((s) => s.id);
+    const voltSkills = getSkillsForSpirit('volt').map((s) => s.id);
 
-    expect(engine.selectOrUnlockSpirit('mizu')).toBe(true);
-    expect(engine.getSave().selectedSpirit).toBe('mizu');
-    const run = engine.startRun();
-    expect(run.spiritId).toBe('mizu');
-    expect(run.enemies.length).toBeGreaterThan(0);
+    expect(koriSkills).toContain('kori_mirage');
+    expect(koriSkills).not.toContain('mizu_dragon');
+    expect(mizuSkills).toContain('mizu_dragon');
+    expect(voltSkills).toContain('volt_pylons');
+
+    const engine = new LumenWeaveEngine(createDefaultSave());
+    const run = engine.startRun('kori');
+    expect(run.skills.kori_foxfire).toBe(1);
+    run.ultimateCharge = 1;
+    expect(engine.triggerUltimate()).toBe(true);
+    expect(run.beams.length).toBe(9);
   });
 });

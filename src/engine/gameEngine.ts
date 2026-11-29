@@ -13,7 +13,7 @@ import type {
 } from '../core/types';
 import { BIOMES, getBiomeIndexForTime } from '../data/biomes';
 import { getSanctuaryUpgradeCost, SANCTUARY_UPGRADES } from '../data/sanctuaryUpgrades';
-import { SKILL_LIST, SKILL_REGISTRY } from '../data/skills';
+import { getSkillsForSpirit, SKILL_REGISTRY } from '../data/skills';
 import { SPIRIT_REGISTRY } from '../data/spirits';
 import { detectRibbonLoop, pointInPolygon, polygonCentroid } from './ribbonSystem';
 import { SpatialHash } from './spatialHash';
@@ -24,6 +24,41 @@ export interface JoystickInput {
   dy: number;
 }
 
+function createZeroSkills(): Record<SkillId, number> {
+  return {
+    kori_foxfire: 0,
+    kori_mirage: 0,
+    kori_pounce: 0,
+    kori_flare: 0,
+    mizu_tidal: 0,
+    mizu_lotus: 0,
+    mizu_dragon: 0,
+    mizu_whirlpool: 0,
+    volt_chain: 0,
+    volt_pylons: 0,
+    volt_plasma: 0,
+    volt_cage: 0,
+    swiftHarmony: 0,
+    silkOverdrive: 0,
+  };
+}
+
+function pointToSegmentDist(
+  px: number,
+  py: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
 export class LumenWeaveEngine {
   public readonly events: GameEventBus = createEventBus();
   private save: SaveData;
@@ -32,12 +67,16 @@ export class LumenWeaveEngine {
 
   private nextId = 1;
   private spawnCd = 0;
-  private bossCd = 55;
-  private signatureCd = 0.6;
-  private echoCd = 1.4;
-  private starfallCd = 1.1;
-  private ribbonZapCd = 0;
+  private bossCd = 52;
   private bossCount = 0;
+
+  // Per-kit ability cooldowns
+  private cdPrimary = 0.4;
+  private cdSecondary = 1.6;
+  private cdTertiary = 1.2;
+  private cdRibbonZap = 0;
+  private cdPylonTick = 0;
+  private cdUltTick = 0;
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -96,17 +135,23 @@ export class LumenWeaveEngine {
     return true;
   }
 
-  public startRun(): RunState {
-    this.run = this.createFreshRunState(this.save.selectedSpirit, 'playing');
+  /**
+   * Starts a run with the selected Spirit (or an optional preview Spirit via "Try Free"!).
+   */
+  public startRun(overrideSpiritId?: SpiritId): RunState {
+    const spiritId = overrideSpiritId ?? this.save.selectedSpirit;
+    this.run = this.createFreshRunState(spiritId, 'playing');
     this.spawnCd = 0.25;
-    this.bossCd = 55;
-    this.signatureCd = 0.5;
-    this.echoCd = 1.4;
-    this.starfallCd = 1.0;
-    this.ribbonZapCd = 0;
+    this.bossCd = 52;
     this.bossCount = 0;
+    this.cdPrimary = 0.4;
+    this.cdSecondary = 1.4;
+    this.cdTertiary = 1.0;
+    this.cdRibbonZap = 0;
+    this.cdPylonTick = 0;
+    this.cdUltTick = 0;
 
-    // Choreographed welcoming V-flock of Ink Moths
+    // Choreographed welcoming V-flock
     this.spawnFlock('moth', 6);
     return this.run;
   }
@@ -116,6 +161,7 @@ export class LumenWeaveEngine {
       this.bankRunStats(1);
     }
     this.run.phase = 'menu';
+    this.run.spiritId = this.save.selectedSpirit;
   }
 
   public claimDoubleRunEssence(): number {
@@ -133,23 +179,87 @@ export class LumenWeaveEngine {
     this.run.player.invulnSec = 2.0;
     this.run.phase = 'playing';
 
-    // Gentle shockwave pushing nearby threats clear
     for (const en of this.run.enemies) {
       const dx = en.x - this.run.player.x;
       const dy = en.y - this.run.player.y;
       const d = Math.hypot(dx, dy) || 1;
-      if (d < 200) {
-        en.x += (dx / d) * 140;
-        en.y += (dy / d) * 140;
+      if (d < 210) {
+        en.x += (dx / d) * 145;
+        en.y += (dy / d) * 145;
       }
     }
     this.events.emit({
       type: 'shockwave',
       x: this.run.player.x,
       y: this.run.player.y,
-      maxR: 200,
+      maxR: 210,
       color: 0x5eead4,
     });
+    return true;
+  }
+
+  /**
+   * Unleash the active Spirit Animal's signature screen-filling Ultimate!
+   */
+  public triggerUltimate(): boolean {
+    if (this.run.phase !== 'playing' || this.run.ultimateCharge < 1) return false;
+    this.run.ultimateCharge = 0;
+
+    const spirit = SPIRIT_REGISTRY[this.run.spiritId];
+    const mult = this.damageMultiplier();
+    this.events.emit({
+      type: 'ultimate_cast',
+      x: this.run.player.x,
+      y: this.run.player.y,
+      name: spirit.ultimateName,
+      color: spirit.primaryColor,
+    });
+
+    if (this.run.spiritId === 'kori') {
+      // NINE-TAIL ECLIPSE: 9 spinning aurora laser beams for 2.8 seconds!
+      this.run.ultimateActiveSec = 2.8;
+      this.run.beams = Array.from({ length: 9 }, (_, i) => ({
+        angle: (Math.PI * 2 * i) / 9,
+        length: 255,
+        color: i % 2 === 0 ? 0x38bdf8 : 0xfde047,
+      }));
+    } else if (this.run.spiritId === 'mizu') {
+      // ASCENDING KOI DRAGON: Giant double tidal blast + supercharged golden dragons!
+      this.run.ultimateActiveSec = 3.2;
+      this.events.emit({
+        type: 'shockwave',
+        x: this.run.player.x,
+        y: this.run.player.y,
+        maxR: 270,
+        color: 0x2dd4bf,
+      });
+      this.events.emit({
+        type: 'shockwave',
+        x: this.run.player.x,
+        y: this.run.player.y,
+        maxR: 210,
+        color: 0xfbbf24,
+      });
+      for (const en of this.run.enemies) {
+        const d = Math.hypot(en.x - this.run.player.x, en.y - this.run.player.y);
+        if (d < 270) {
+          en.soakedSec = 5;
+          const a = Math.atan2(en.y - this.run.player.y, en.x - this.run.player.x);
+          en.x += Math.cos(a) * 65;
+          en.y += Math.sin(a) * 65;
+          this.damageEnemy(en, 32 * mult);
+        }
+      }
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 25);
+      // Summon an extra golden surge dragon if fewer than 2 are swimming
+      while (this.run.dragons.length < 2) {
+        this.spawnSpiritDragon();
+      }
+    } else if (this.run.spiritId === 'volt') {
+      // OVERLOAD TEMPEST: 2.2s electric storm calling down massive vertical Sky-Bolts!
+      this.run.ultimateActiveSec = 2.2;
+      this.cdUltTick = 0;
+    }
     return true;
   }
 
@@ -167,7 +277,15 @@ export class LumenWeaveEngine {
     }
 
     if (skillId === 'swiftHarmony') {
-      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 30);
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 35);
+    }
+
+    // Immediately summon Mizu's Spirit Dragon(s) when drafted/evolved
+    if (skillId === 'mizu_dragon') {
+      const targetDragons = this.run.evolvedSkills.includes('mizu_dragon') ? 2 : 1;
+      while (this.run.dragons.length < targetDragons) {
+        this.spawnSpiritDragon();
+      }
     }
 
     this.run.draftChoices = [];
@@ -187,22 +305,17 @@ export class LumenWeaveEngine {
     this.run.runSec += dt;
     this.run.player.invulnSec = Math.max(0, this.run.player.invulnSec - dt);
 
-    // Seamless Biome Shift check
     const nextBiome = getBiomeIndexForTime(this.run.runSec);
     if (nextBiome !== this.run.biomeIndex) {
       this.run.biomeIndex = nextBiome;
       this.events.emit({ type: 'biome_shift', biomeName: BIOMES[nextBiome].name });
     }
 
-    // Flow Combo decay
     if (this.run.flowTimerSec > 0) {
       this.run.flowTimerSec -= dt;
-      if (this.run.flowTimerSec <= 0) {
-        this.run.flowCombo = 1;
-      }
+      if (this.run.flowTimerSec <= 0) this.run.flowCombo = 1;
     }
 
-    // Passive shield regen from Vitality Sanctuary upgrade
     if (this.save.upgrades.vitality > 0 && this.run.player.hp < this.run.player.maxHp) {
       this.run.player.hp = Math.min(
         this.run.player.maxHp,
@@ -213,7 +326,6 @@ export class LumenWeaveEngine {
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
     const maxSpeed = spirit.baseSpeed * (1 + this.run.skills.swiftHarmony * 0.1);
 
-    // Silky 1-thumb glide steering with soft inertia
     if (input.active) {
       this.run.player.vx += (input.dx * maxSpeed - this.run.player.vx) * Math.min(1, dt * 11);
       this.run.player.vy += (input.dy * maxSpeed - this.run.player.vy) * Math.min(1, dt * 11);
@@ -233,10 +345,15 @@ export class LumenWeaveEngine {
     this.run.player.y += this.run.player.vy * dt;
 
     // Sample Aurora Silk Ribbon & check Loop-Snap!
+    const loopBonusSkill =
+      this.run.skills.kori_flare + this.run.skills.mizu_whirlpool + this.run.skills.volt_cage;
     const maxRibbonPts = Math.round(
       44 *
         spirit.ribbonBonus *
-        (1 + this.save.upgrades.silkReach * 0.22 + this.run.skills.spiritLanterns * 0.16),
+        (1 +
+          this.save.upgrades.silkReach * 0.22 +
+          this.run.skills.silkOverdrive * 0.18 +
+          loopBonusSkill * 0.12),
     );
     const lastPt = this.run.ribbon[this.run.ribbon.length - 1];
     if (!lastPt || Math.hypot(this.run.player.x - lastPt.x, this.run.player.y - lastPt.y) >= 11) {
@@ -245,23 +362,25 @@ export class LumenWeaveEngine {
       this.checkLoopSnap();
     }
 
-    // Rebuild Spatial Hash for O(1) combat broad-phase
+    // Rebuild Spatial Hash
     this.enemyHash.clear();
     for (const en of this.run.enemies) this.enemyHash.insert(en);
 
     this.updateWaveSpawning(dt);
-    this.updateSpiritSignatureAttack(dt);
-    this.updateActiveSkills(dt);
+    this.updateActiveUltimate(dt);
+
+    if (this.run.spiritId === 'kori') this.updateKoriKit(dt);
+    else if (this.run.spiritId === 'mizu') this.updateMizuKit(dt);
+    else this.updateVoltKit(dt);
+
     this.updateZones(dt);
     this.updateProjectiles(dt);
     this.updateEnemies(dt);
     this.updateGems(dt);
 
-    // Decay lightning arcs
-    this.run.arcs = this.run.arcs.filter((arc) => {
-      arc.life -= dt * 5.2;
-      return arc.life > 0;
-    });
+    // Decay transient VFX arrays
+    this.run.arcs = this.run.arcs.filter((a) => (a.life -= dt * 5.2) > 0);
+    this.run.skyBolts = this.run.skyBolts.filter((b) => (b.life -= dt * 3.8) > 0);
 
     return this.run;
   }
@@ -269,6 +388,9 @@ export class LumenWeaveEngine {
   private createFreshRunState(spiritId: SpiritId, phase: RunState['phase']): RunState {
     const spirit = SPIRIT_REGISTRY[spiritId];
     const maxHp = spirit.baseHp + this.save.upgrades.vitality * 25;
+    const skills = createZeroSkills();
+    skills[spirit.starterSkill] = 1;
+
     return {
       phase,
       spiritId,
@@ -281,9 +403,11 @@ export class LumenWeaveEngine {
       runEssence: 0,
       level: 1,
       xp: 0,
-      xpNeed: 24,
+      xpNeed: 22,
       reviveUsed: false,
       rerollsLeft: 1,
+      ultimateCharge: 0.35, // Starts partially charged so players reach their first epic Ult quickly!
+      ultimateActiveSec: 0,
       player: {
         x: 0,
         y: 0,
@@ -299,435 +423,570 @@ export class LumenWeaveEngine {
       enemies: [],
       projectiles: [],
       gems: [],
+      clones: [],
+      lotuses: [],
+      dragons: [],
+      pylons: [],
       zones: [],
       arcs: [],
-      skills: {
-        petals: 1,
-        silkLightning: 0,
-        echoPulse: 0,
-        starfall: 0,
-        spiritLanterns: 0,
-        swiftHarmony: 0,
-      },
+      skyBolts: [],
+      beams: [],
+      skills,
       evolvedSkills: [],
-      bladeAngle: 0,
+      orbitAngle: 0,
       draftChoices: [],
     };
+  }
+
+  private addUltimateCharge(amount: number): void {
+    if (this.run.ultimateActiveSec > 0) return;
+    const rate = 1 + this.run.skills.silkOverdrive * 0.25;
+    this.run.ultimateCharge = Math.min(1, this.run.ultimateCharge + amount * rate);
   }
 
   private damageMultiplier(): number {
     return 1 + this.save.upgrades.astralMight * 0.2;
   }
 
-  private spawnFlock(kind: EnemyKind, count: number): void {
-    const baseAngle = Math.random() * Math.PI * 2;
-    const dist = 330 + Math.random() * 60;
-    const anchorX = this.run.player.x + Math.cos(baseAngle) * dist;
-    const anchorY = this.run.player.y + Math.sin(baseAngle) * dist;
-    const perpX = -Math.sin(baseAngle);
-    const perpY = Math.cos(baseAngle);
-    const scale = 1 + this.run.runSec / 52;
-
-    for (let i = 0; i < count; i++) {
-      const offset = (i - (count - 1) / 2) * 26;
-      const back = Math.abs(i - (count - 1) / 2) * 14;
-      const x = anchorX + perpX * offset + Math.cos(baseAngle) * back;
-      const y = anchorY + perpY * offset + Math.sin(baseAngle) * back;
-      this.pushEnemy(kind, x, y, scale);
-    }
-  }
-
-  private pushEnemy(kind: EnemyKind, x: number, y: number, scale: number): void {
-    if (kind === 'boss') {
-      const hp = Math.round(135 * scale);
-      this.run.enemies.push({
-        id: this.nextId++,
-        kind: 'boss',
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        r: 28,
-        hp,
-        maxHp: hp,
-        speed: 45,
-        color: 0xf43f5e,
-        rot: 0,
-        hitFlash: 0,
-        xpValue: 0,
-        shootCd: 2.2,
-      });
-      this.bossCount += 1;
-      const bossNames = ['Masked Serpent', 'Eclipse Boar', 'Void Mantis'];
-      this.events.emit({
-        type: 'boss_spawn',
-        name: bossNames[(this.bossCount - 1) % bossNames.length],
-      });
+  // ===================== ACTIVE ULTIMATES =====================
+  private updateActiveUltimate(dt: number): void {
+    if (this.run.ultimateActiveSec <= 0) {
+      if (this.run.beams.length > 0) this.run.beams = [];
       return;
     }
 
-    if (kind === 'beetle') {
-      const hp = Math.round(20 * scale);
-      this.run.enemies.push({
-        id: this.nextId++,
-        kind,
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        r: 16,
-        hp,
-        maxHp: hp,
-        speed: 42,
-        color: 0xa855f7,
-        rot: 0,
-        hitFlash: 0,
-        xpValue: 14,
-        shootCd: 0,
-      });
-    } else if (kind === 'crow') {
-      const hp = Math.round(6 * scale);
-      this.run.enemies.push({
-        id: this.nextId++,
-        kind,
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        r: 10,
-        hp,
-        maxHp: hp,
-        speed: 92,
-        color: 0xfb7185,
-        rot: 0,
-        hitFlash: 0,
-        xpValue: 8,
-        shootCd: 0,
-      });
-    } else {
-      const hp = Math.round(5 * scale);
-      this.run.enemies.push({
-        id: this.nextId++,
-        kind: 'moth',
-        x,
-        y,
-        vx: 0,
-        vy: 0,
-        r: 11,
-        hp,
-        maxHp: hp,
-        speed: 58,
-        color: 0x818cf8,
-        rot: 0,
-        hitFlash: 0,
-        xpValue: 6,
-        shootCd: 0,
-      });
-    }
-  }
-
-  private updateWaveSpawning(dt: number): void {
-    this.spawnCd -= dt;
-    const cap = 75;
-    if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
-      this.spawnCd = Math.max(0.45, 1.55 - this.run.runSec * 0.006);
-      const r = Math.random();
-      if (this.run.runSec > 35 && r < 0.2) {
-        this.spawnFlock('beetle', 2);
-      } else if (this.run.runSec > 16 && r < 0.45) {
-        this.spawnFlock('crow', 3);
-      } else {
-        this.spawnFlock('moth', this.run.runSec > 45 ? 5 : 4);
-      }
-    }
-
-    this.bossCd -= dt;
-    if (this.bossCd <= 0) {
-      this.bossCd = 58;
-      this.spawnFlock('boss', 1);
-    }
-  }
-
-  /**
-   * Each Spirit Animal has its own distinct Signature Auto-Attack!
-   */
-  private updateSpiritSignatureAttack(dt: number): void {
-    this.signatureCd -= dt;
-    if (this.signatureCd > 0) return;
-
-    const spirit = SPIRIT_REGISTRY[this.run.spiritId];
+    this.run.ultimateActiveSec -= dt;
     const mult = this.damageMultiplier();
 
     if (this.run.spiritId === 'kori') {
-      // Kori (Aurora Fox): Twin Foxfire Wisps dart out to sear nearby Ink Spirits
-      const nearby = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 240);
-      if (nearby.length === 0) return;
-      this.signatureCd = 1.15;
-      for (let i = 0; i < 2; i++) {
-        const target = nearby[i % nearby.length];
-        const ang = Math.atan2(target.y - this.run.player.y, target.x - this.run.player.x);
-        this.run.projectiles.push({
-          id: this.nextId++,
-          x: this.run.player.x,
-          y: this.run.player.y,
-          vx: Math.cos(ang) * 260,
-          vy: Math.sin(ang) * 260,
-          r: 6,
-          dmg: 8 * mult,
-          color: spirit.primaryColor,
-          life: 1.8,
-          homing: true,
-          friendly: true,
-        });
+      // Spin 9 aurora laser beams around Kori!
+      for (const beam of this.run.beams) {
+        beam.angle += 2.6 * dt;
+        const x2 = this.run.player.x + Math.cos(beam.angle) * beam.length;
+        const y2 = this.run.player.y + Math.sin(beam.angle) * beam.length;
+        const hits = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, beam.length);
+        for (const en of hits) {
+          if (pointToSegmentDist(en.x, en.y, this.run.player.x, this.run.player.y, x2, y2) < en.r + 12) {
+            this.damageEnemy(en, 34 * mult * dt);
+            en.burnSec = 2;
+            en.burnDps = 6 * mult;
+          }
+        }
       }
-    } else if (this.run.spiritId === 'mizu') {
-      // Mizu (Celestial Koi): Concentric Tidal Ripples push back swarms & deal wave damage
-      this.signatureCd = 1.9;
-      const rad = 128;
-      const hits = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad);
-      this.events.emit({
-        type: 'shockwave',
-        x: this.run.player.x,
-        y: this.run.player.y,
-        maxR: rad,
-        color: spirit.primaryColor,
-      });
-      for (const en of hits) {
-        const ang = Math.atan2(en.y - this.run.player.y, en.x - this.run.player.x);
-        en.x += Math.cos(ang) * 26;
-        en.y += Math.sin(ang) * 26;
-        this.damageEnemy(en, 9 * mult);
-      }
+      if (this.run.ultimateActiveSec <= 0) this.run.beams = [];
     } else if (this.run.spiritId === 'volt') {
-      // Volt (Abyssal Manta): High-voltage cyan chain lightning jumps across up to 4 shadows
-      const nearby = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 210);
-      if (nearby.length === 0) return;
-      this.signatureCd = 1.05;
-      let prevX = this.run.player.x;
-      let prevY = this.run.player.y;
-      const targets = nearby.slice(0, 4);
-      for (const en of targets) {
-        this.run.arcs.push({
-          x1: prevX,
-          y1: prevY,
-          x2: en.x,
-          y2: en.y,
-          color: spirit.primaryColor,
-          life: 1,
-        });
-        prevX = en.x;
-        prevY = en.y;
-        this.damageEnemy(en, 10 * mult);
+      // Overload Tempest: strike shadows rapidly with dramatic vertical Sky-Bolts!
+      this.cdUltTick -= dt;
+      if (this.cdUltTick <= 0 && this.run.enemies.length > 0) {
+        this.cdUltTick = 0.13;
+        const target = this.run.enemies[Math.floor(Math.random() * this.run.enemies.length)];
+        this.strikeSkyBolt(target.x, target.y, 26 * mult, 0x22d3ee);
       }
     }
   }
 
-  private updateActiveSkills(dt: number): void {
+  private strikeSkyBolt(x: number, y: number, dmg: number, color: number): void {
+    this.run.skyBolts.push({ x, y, color, life: 1 });
+    this.events.emit({ type: 'burst', x, y, color, count: 10 });
+    const hits = this.enemyHash.queryRadius(x, y, 52);
+    for (const en of hits) {
+      this.damageEnemy(en, dmg);
+    }
+  }
+
+  // ===================== 1. KORI (AURORA FOX) KIT =====================
+  private updateKoriKit(dt: number): void {
     const mult = this.damageMultiplier();
 
-    // 1. Origami Petals (Evolution: Blossom Cyclone — dual razor rings!)
-    if (this.run.skills.petals > 0) {
-      const evolved = this.run.evolvedSkills.includes('petals');
-      const count = evolved ? 10 : this.run.skills.petals + 1;
-      const orbitR = evolved ? 68 : 54 + this.run.skills.petals * 4;
-      this.run.bladeAngle += (evolved ? 5.2 : 2.8 + this.run.skills.petals * 0.35) * dt;
-      const bladeDmg = (evolved ? 14 : 3.5 + this.run.skills.petals * 1.6) * mult * dt * 11;
+    // Skill 1: Foxfire Wisps (orbiting spirit-flames + searing comets!)
+    const foxLv = this.run.skills.kori_foxfire;
+    if (foxLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_foxfire');
+      const count = evolved ? 6 : foxLv + 1;
+      const orbitR = evolved ? 66 : 52 + foxLv * 3;
+      this.run.orbitAngle += (evolved ? 4.4 : 2.9 + foxLv * 0.3) * dt;
+      const orbDmg = (evolved ? 13 : 4 + foxLv * 1.8) * mult * dt * 10;
 
-      for (let b = 0; b < count; b++) {
-        const a = this.run.bladeAngle + (Math.PI * 2 * b) / count;
-        const bx = this.run.player.x + Math.cos(a) * orbitR;
-        const by = this.run.player.y + Math.sin(a) * orbitR;
-        const hits = this.enemyHash.queryRadius(bx, by, 26);
-        for (const en of hits) {
-          if (Math.hypot(bx - en.x, by - en.y) < en.r + 13) {
-            this.damageEnemy(en, bladeDmg);
+      for (let i = 0; i < count; i++) {
+        const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
+        const ox = this.run.player.x + Math.cos(a) * orbitR;
+        const oy = this.run.player.y + Math.sin(a) * orbitR;
+        for (const en of this.enemyHash.queryRadius(ox, oy, 26)) {
+          if (Math.hypot(ox - en.x, oy - en.y) < en.r + 12) {
+            this.damageEnemy(en, orbDmg);
+            en.burnSec = 2.2;
+            en.burnDps = (3 + foxLv * 1.4) * mult;
           }
         }
       }
-    }
 
-    // 2. Silk Lightning (electrified ribbon trail; Volt also gets subtle base filament!)
-    const arcLv = this.run.skills.silkLightning + (this.run.spiritId === 'volt' ? 1 : 0);
-    if (arcLv > 0 && this.run.ribbon.length > 4) {
-      const evolved = this.run.evolvedSkills.includes('silkLightning');
-      this.ribbonZapCd -= dt;
-      if (this.ribbonZapCd <= 0) {
-        this.ribbonZapCd = evolved ? 0.14 : Math.max(0.2, 0.48 - arcLv * 0.05);
-        const reach = (evolved ? 56 : 28 + arcLv * 9);
-        const zapDmg = (evolved ? 16 : 4 + arcLv * 2.5) * mult;
-        let zaps = 0;
-        const maxZaps = evolved ? 8 : 3 + arcLv;
-
-        for (let i = 0; i < this.run.ribbon.length && zaps < maxZaps; i += 3) {
-          const pt = this.run.ribbon[i];
-          const nearby = this.enemyHash.queryRadius(pt.x, pt.y, reach);
-          if (nearby.length > 0) {
-            const target = nearby[0];
-            this.run.arcs.push({
-              x1: pt.x,
-              y1: pt.y,
-              x2: target.x,
-              y2: target.y,
-              color: 0xc084fc,
-              life: 1,
+      // Periodically launch blazing Foxfire comets!
+      this.cdPrimary -= dt;
+      if (this.cdPrimary <= 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 260);
+        if (near.length > 0) {
+          this.cdPrimary = evolved ? 0.45 : Math.max(0.65, 1.3 - foxLv * 0.12);
+          const shots = evolved ? 3 : foxLv >= 3 ? 2 : 1;
+          for (let s = 0; s < shots; s++) {
+            const t = near[s % near.length];
+            const ang = Math.atan2(t.y - this.run.player.y, t.x - this.run.player.x);
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: this.run.player.x,
+              y: this.run.player.y,
+              vx: Math.cos(ang) * 280,
+              vy: Math.sin(ang) * 280,
+              r: evolved ? 7 : 5.5,
+              dmg: (evolved ? 20 : 9 + foxLv * 3) * mult,
+              color: 0x38bdf8,
+              life: 1.9,
+              homing: true,
+              friendly: true,
+              pierce: 0,
+              style: 'foxfire',
+              heading: ang,
             });
-            this.damageEnemy(target, zapDmg);
-            zaps += 1;
           }
         }
       }
     }
 
-    // 3. Echo Pulse (harmonic shockwave)
-    if (this.run.skills.echoPulse > 0) {
-      const evolved = this.run.evolvedSkills.includes('echoPulse');
-      this.echoCd -= dt;
-      if (this.echoCd <= 0) {
-        this.echoCd = evolved ? 1.05 : Math.max(1.3, 2.9 - this.run.skills.echoPulse * 0.3);
-        const rad = evolved ? 185 : 118 + this.run.skills.echoPulse * 20;
-        const dmg = (evolved ? 22 : 7 + this.run.skills.echoPulse * 3.5) * mult;
-        this.events.emit({
-          type: 'shockwave',
+    // Skill 2: Aurora Mirage (glowing Fox Clones that lure shadows & starburst!)
+    const mirLv = this.run.skills.kori_mirage;
+    if (mirLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_mirage');
+      this.cdSecondary -= dt;
+      if (this.cdSecondary <= 0) {
+        this.cdSecondary = evolved ? 1.5 : Math.max(2.2, 4.2 - mirLv * 0.4);
+        this.run.clones.push({
+          id: this.nextId++,
           x: this.run.player.x,
           y: this.run.player.y,
-          maxR: rad,
-          color: 0x34d399,
+          heading: this.run.player.heading,
+          life: 1.45,
+          maxLife: 1.45,
+          blastR: evolved ? 155 : 92 + mirLv * 14,
+          dmg: (evolved ? 38 : 14 + mirLv * 6) * mult,
+          color: 0xf472b6,
         });
-        const hits = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad);
-        for (const en of hits) {
-          const ang = Math.atan2(en.y - this.run.player.y, en.x - this.run.player.x);
-          en.x += Math.cos(ang) * 28;
-          en.y += Math.sin(ang) * 28;
-          this.damageEnemy(en, dmg);
-        }
       }
     }
 
-    // 4. Starfall Chimes (homing comets)
-    if (this.run.skills.starfall > 0 && this.run.enemies.length > 0) {
-      const evolved = this.run.evolvedSkills.includes('starfall');
-      this.starfallCd -= dt;
-      if (this.starfallCd <= 0) {
-        this.starfallCd = evolved ? 0.55 : Math.max(0.7, 1.55 - this.run.skills.starfall * 0.14);
-        const count = evolved ? 5 : this.run.skills.starfall;
-        for (let k = 0; k < count; k++) {
-          const target = this.run.enemies[Math.floor(Math.random() * this.run.enemies.length)];
-          const ang =
-            Math.atan2(target.y - this.run.player.y, target.x - this.run.player.x) +
-            (Math.random() - 0.5) * 0.5;
+    // Update active Mirage Clones (gently taunt enemies inward, then detonate!)
+    for (let i = this.run.clones.length - 1; i >= 0; i--) {
+      const c = this.run.clones[i];
+      c.life -= dt;
+      for (const en of this.enemyHash.queryRadius(c.x, c.y, c.blastR + 40)) {
+        if (en.kind !== 'boss') {
+          const ang = Math.atan2(c.y - en.y, c.x - en.x);
+          en.x += Math.cos(ang) * 36 * dt;
+          en.y += Math.sin(ang) * 36 * dt;
+        }
+      }
+      if (c.life <= 0) {
+        this.events.emit({ type: 'shockwave', x: c.x, y: c.y, maxR: c.blastR, color: c.color });
+        this.events.emit({ type: 'burst', x: c.x, y: c.y, color: 0xfde68a, count: 16 });
+        for (const en of this.enemyHash.queryRadius(c.x, c.y, c.blastR)) {
+          this.damageEnemy(en, c.dmg);
+        }
+        this.run.clones.splice(i, 1);
+      }
+    }
+
+    // Skill 3: Crescent Slash (piercing moon-slash waves fired ahead!)
+    const pounceLv = this.run.skills.kori_pounce;
+    if (pounceLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_pounce');
+      this.cdTertiary -= dt;
+      if (this.cdTertiary <= 0) {
+        this.cdTertiary = evolved ? 0.6 : Math.max(0.85, 1.75 - pounceLv * 0.18);
+        const fan = evolved ? [-0.32, 0, 0.32] : pounceLv >= 3 ? [-0.18, 0.18] : [0];
+        for (const offset of fan) {
+          const ang = this.run.player.heading + offset;
           this.run.projectiles.push({
             id: this.nextId++,
-            x: this.run.player.x,
-            y: this.run.player.y,
-            vx: Math.cos(ang) * 250,
-            vy: Math.sin(ang) * 250,
-            r: evolved ? 6.5 : 5,
-            dmg: (evolved ? 20 : 8 + this.run.skills.starfall * 3) * mult,
-            color: 0xfbbf24,
-            life: 2.3,
-            homing: true,
+            x: this.run.player.x + Math.cos(ang) * 18,
+            y: this.run.player.y + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * 340,
+            vy: Math.sin(ang) * 340,
+            r: evolved ? 22 : 15 + pounceLv * 2,
+            dmg: (evolved ? 26 : 11 + pounceLv * 4) * mult,
+            color: 0xbae6fd,
+            life: 0.85,
+            homing: false,
             friendly: true,
+            pierce: evolved ? 8 : 3 + pounceLv,
+            style: 'slash',
+            heading: ang,
           });
         }
       }
     }
   }
 
-  /**
-   * Signature Loop-Snap Mechanic — every Spirit Animal triggers its own Finisher!
-   */
+  // ===================== 2. MIZU (CELESTIAL KOI) KIT =====================
+  private spawnSpiritDragon(): void {
+    this.run.dragons.push({
+      id: this.nextId++,
+      x: this.run.player.x + (Math.random() - 0.5) * 40,
+      y: this.run.player.y + (Math.random() - 0.5) * 40,
+      heading: Math.random() * Math.PI * 2,
+      speed: 235,
+      dmg: 14,
+      color: 0xfbbf24,
+      secondaryColor: 0x2dd4bf,
+      tail: [],
+      hitCd: 0,
+    });
+  }
+
+  private updateMizuKit(dt: number): void {
+    const mult = this.damageMultiplier();
+
+    // Skill 1: Tidal Surge (concentric moonlit waves that push back & SOAK enemies!)
+    const tidLv = this.run.skills.mizu_tidal;
+    if (tidLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_tidal');
+      this.cdPrimary -= dt;
+      if (this.cdPrimary <= 0) {
+        this.cdPrimary = evolved ? 0.95 : Math.max(1.25, 2.35 - tidLv * 0.22);
+        const rad = evolved ? 185 : 122 + tidLv * 15;
+        const dmg = (evolved ? 24 : 9 + tidLv * 4) * mult;
+        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: rad, color: 0x2dd4bf });
+        if (evolved) {
+          this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: rad * 0.72, color: 0xfbbf24 });
+        }
+        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
+          en.soakedSec = 4.0;
+          const ang = Math.atan2(en.y - this.run.player.y, en.x - this.run.player.x);
+          en.x += Math.cos(ang) * (evolved ? 38 : 26);
+          en.y += Math.sin(ang) * (evolved ? 38 : 26);
+          this.damageEnemy(en, dmg);
+        }
+      }
+    }
+
+    // Skill 2: Blooming Lotus (glowing water-lily mines behind Mizu!)
+    const lotLv = this.run.skills.mizu_lotus;
+    if (lotLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_lotus');
+      this.cdSecondary -= dt;
+      if (this.cdSecondary <= 0 && this.run.lotuses.length < (evolved ? 10 : 6)) {
+        this.cdSecondary = evolved ? 0.8 : Math.max(1.25, 2.4 - lotLv * 0.24);
+        this.run.lotuses.push({
+          id: this.nextId++,
+          x: this.run.player.x,
+          y: this.run.player.y,
+          r: evolved ? 15 : 12,
+          blastR: evolved ? 115 : 74 + lotLv * 10,
+          dmg: (evolved ? 34 : 14 + lotLv * 5) * mult,
+          life: 12,
+          pulse: 0,
+          color: 0xf9a8d4,
+        });
+      }
+    }
+
+    for (let i = this.run.lotuses.length - 1; i >= 0; i--) {
+      const l = this.run.lotuses[i];
+      l.life -= dt;
+      l.pulse += dt * 4;
+      const trigger = this.enemyHash.queryRadius(l.x, l.y, l.r + 22);
+      if (trigger.length > 0 || l.life <= 0) {
+        if (trigger.length > 0) {
+          this.events.emit({ type: 'shockwave', x: l.x, y: l.y, maxR: l.blastR, color: l.color });
+          this.events.emit({ type: 'burst', x: l.x, y: l.y, color: 0xfbbf24, count: 12 });
+          for (const en of this.enemyHash.queryRadius(l.x, l.y, l.blastR)) {
+            en.soakedSec = 3.5;
+            this.damageEnemy(en, l.dmg);
+          }
+          if (this.run.evolvedSkills.includes('mizu_lotus')) {
+            this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 4);
+          }
+        }
+        this.run.lotuses.splice(i, 1);
+      }
+    }
+
+    // Skill 3: Spirit Dragon (independent luminous Sky Dragon swimming through flocks!)
+    const dragLv = this.run.skills.mizu_dragon;
+    const evolvedDrag = this.run.evolvedSkills.includes('mizu_dragon');
+    const boosted = this.run.ultimateActiveSec > 0;
+    for (const d of this.run.dragons) {
+      d.hitCd = Math.max(0, d.hitCd - dt);
+      let targetX = this.run.player.x + Math.cos(this.run.runSec * 1.4 + d.id) * 140;
+      let targetY = this.run.player.y + Math.sin(this.run.runSec * 1.4 + d.id) * 140;
+
+      if (this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(d.x, d.y, 260);
+        const pick = near.length > 0 ? near[0] : this.run.enemies[d.id % this.run.enemies.length];
+        if (pick) {
+          targetX = pick.x;
+          targetY = pick.y;
+        }
+      }
+
+      const desired = Math.atan2(targetY - d.y, targetX - d.x);
+      let diff = desired - d.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      d.heading += diff * Math.min(1, dt * 6.5);
+
+      const spd = (220 + dragLv * 20) * (boosted ? 1.4 : 1);
+      d.x += Math.cos(d.heading) * spd * dt;
+      d.y += Math.sin(d.heading) * spd * dt;
+      d.tail.push({ x: d.x, y: d.y });
+      if (d.tail.length > 18) d.tail.shift();
+
+      if (d.hitCd <= 0) {
+        const hits = this.enemyHash.queryRadius(d.x, d.y, 28);
+        if (hits.length > 0) {
+          d.hitCd = 0.18;
+          const biteDmg = (evolvedDrag ? 26 : 11 + dragLv * 5) * mult * (boosted ? 1.5 : 1);
+          for (const en of hits) {
+            this.damageEnemy(en, biteDmg);
+            this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfbbf24, count: 5 });
+          }
+        }
+      }
+    }
+  }
+
+  // ===================== 3. VOLT (ABYSSAL MANTA) KIT =====================
+  private updateVoltKit(dt: number): void {
+    const mult = this.damageMultiplier();
+
+    // Skill 1: Chain Arc (high-voltage jumping cyan lightning!)
+    const chainLv = this.run.skills.volt_chain;
+    if (chainLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_chain');
+      this.cdPrimary -= dt;
+      if (this.cdPrimary <= 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 235);
+        if (near.length > 0) {
+          this.cdPrimary = evolved ? 0.42 : Math.max(0.58, 1.15 - chainLv * 0.11);
+          const bounces = evolved ? 10 : chainLv + 3;
+          const dmg = (evolved ? 22 : 9 + chainLv * 3.5) * mult;
+          let px = this.run.player.x;
+          let py = this.run.player.y;
+          const hitSet = new Set<number>();
+
+          for (let b = 0; b < bounces; b++) {
+            const cands = this.enemyHash
+              .queryRadius(px, py, 175)
+              .filter((e) => e.hp > 0 && !hitSet.has(e.id));
+            if (cands.length === 0) break;
+            const next = cands[0];
+            hitSet.add(next.id);
+            this.run.arcs.push({ x1: px, y1: py, x2: next.x, y2: next.y, color: 0x22d3ee, life: 1, width: evolved ? 3.5 : 2.6 });
+            this.damageEnemy(next, dmg);
+            px = next.x;
+            py = next.y;
+          }
+        }
+      }
+    }
+
+    // Skill 2: Tesla Pylons (floating plasma conductors linked by live ELECTRIC FENCES!)
+    const pyLv = this.run.skills.volt_pylons;
+    if (pyLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_pylons');
+      this.cdSecondary -= dt;
+      const maxPylons = evolved ? 7 : Math.min(6, 2 + pyLv);
+      if (this.cdSecondary <= 0) {
+        this.cdSecondary = evolved ? 1.5 : Math.max(2.0, 3.6 - pyLv * 0.35);
+        this.run.pylons.push({
+          id: this.nextId++,
+          x: this.run.player.x,
+          y: this.run.player.y,
+          life: evolved ? 12 : 8.5,
+          maxLife: evolved ? 12 : 8.5,
+          dmg: (evolved ? 20 : 8 + pyLv * 3.5) * mult,
+          color: 0xa78bfa,
+        });
+        if (this.run.pylons.length > maxPylons) this.run.pylons.shift();
+      }
+    }
+
+    // Electric fences between nearby pylons slice everything crossing!
+    this.cdPylonTick -= dt;
+    for (let i = this.run.pylons.length - 1; i >= 0; i--) {
+      this.run.pylons[i].life -= dt;
+      if (this.run.pylons[i].life <= 0) this.run.pylons.splice(i, 1);
+    }
+    if (this.cdPylonTick <= 0 && this.run.pylons.length >= 2) {
+      this.cdPylonTick = 0.22;
+      const linkDist = this.run.evolvedSkills.includes('volt_pylons') ? 270 : 210;
+      for (let i = 0; i < this.run.pylons.length; i++) {
+        for (let j = i + 1; j < this.run.pylons.length; j++) {
+          const a = this.run.pylons[i];
+          const b = this.run.pylons[j];
+          if (Math.hypot(a.x - b.x, a.y - b.y) <= linkDist) {
+            const mx = (a.x + b.x) / 2;
+            const my = (a.y + b.y) / 2;
+            for (const en of this.enemyHash.queryRadius(mx, my, linkDist * 0.6)) {
+              if (pointToSegmentDist(en.x, en.y, a.x, a.y, b.x, b.y) < en.r + 12) {
+                this.damageEnemy(en, a.dmg);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Skill 3: Ball Lightning (slow drifting crackling Plasma Spheres!)
+    const plLv = this.run.skills.volt_plasma;
+    if (plLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_plasma');
+      this.cdTertiary -= dt;
+      if (this.cdTertiary <= 0) {
+        this.cdTertiary = evolved ? 1.4 : Math.max(1.9, 3.2 - plLv * 0.28);
+        const ang = this.run.player.heading;
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: this.run.player.x,
+          y: this.run.player.y,
+          vx: Math.cos(ang) * 95,
+          vy: Math.sin(ang) * 95,
+          r: evolved ? 22 : 14 + plLv * 1.5,
+          dmg: (evolved ? 18 : 7 + plLv * 3) * mult,
+          color: 0x7dd3fc,
+          life: evolved ? 4.5 : 3.4,
+          homing: false,
+          friendly: true,
+          pierce: 99,
+          style: 'plasma',
+          heading: ang,
+          zapCd: 0,
+        });
+      }
+    }
+
+    // Volt's innate Electrified Silk Ribbon (stronger with Thunder Cage skill!)
+    const cageLv = this.run.skills.volt_cage;
+    if (this.run.ribbon.length > 4) {
+      this.cdRibbonZap -= dt;
+      if (this.cdRibbonZap <= 0) {
+        this.cdRibbonZap = Math.max(0.18, 0.42 - cageLv * 0.05);
+        const reach = 32 + cageLv * 10;
+        const zapDmg = (5 + cageLv * 3) * mult;
+        let zaps = 0;
+        for (let i = 0; i < this.run.ribbon.length && zaps < 3 + cageLv; i += 3) {
+          const pt = this.run.ribbon[i];
+          const near = this.enemyHash.queryRadius(pt.x, pt.y, reach);
+          if (near.length > 0) {
+            this.run.arcs.push({ x1: pt.x, y1: pt.y, x2: near[0].x, y2: near[0].y, color: 0xa78bfa, life: 1 });
+            this.damageEnemy(near[0], zapDmg);
+            zaps += 1;
+          }
+        }
+      }
+    }
+  }
+
+  // ===================== LOOP-SNAP FINISHERS =====================
   private checkLoopSnap(): void {
     const poly = detectRibbonLoop(this.run.ribbon, 10);
     if (!poly) return;
 
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
     const center = polygonCentroid(poly);
-    const baseSnapDmg =
-      (24 + this.save.upgrades.silkReach * 9 + this.run.skills.spiritLanterns * 12) *
+    const loopSkillLv =
+      this.run.skills.kori_flare + this.run.skills.mizu_whirlpool + this.run.skills.volt_cage;
+    const snapDmg =
+      (26 +
+        this.save.upgrades.silkReach * 9 +
+        this.run.skills.silkOverdrive * 8 +
+        loopSkillLv * 12) *
       this.damageMultiplier();
 
     let hits = 0;
     for (const en of this.run.enemies) {
       if (en.hp > 0 && pointInPolygon(en.x, en.y, poly)) {
         hits += 1;
-        this.damageEnemy(en, baseSnapDmg);
+        this.damageEnemy(en, snapDmg);
       }
     }
 
-    // Auto-vacuum all gems inside the closed loop
     for (const g of this.run.gems) {
       if (pointInPolygon(g.x, g.y, poly)) g.magnetized = true;
     }
 
     if (hits > 0) {
       this.run.flowCombo = Math.min(5, this.run.flowCombo + 1);
-      this.run.flowTimerSec = 6.0;
+      this.run.flowTimerSec = 6.5;
       if (hits > this.run.bestSnap) this.run.bestSnap = hits;
+      this.addUltimateCharge(Math.min(0.32, 0.08 + hits * 0.028));
 
-      // Spirit-Specific Loop-Snap Finishers!
+      // Character-Unique Epic Loop-Snap Finishers!
       if (this.run.spiritId === 'kori') {
-        // Nine-Tail Flare: Extra golden AoE + wide XP vacuum
+        const evolved = this.run.evolvedSkills.includes('kori_flare');
+        const flareLv = this.run.skills.kori_flare;
         for (const g of this.run.gems) {
-          if (Math.hypot(g.x - center.x, g.y - center.y) < center.radius + 140) {
-            g.magnetized = true;
-          }
+          if (Math.hypot(g.x - center.x, g.y - center.y) < center.radius + 190) g.magnetized = true;
+        }
+        if (flareLv > 0 || evolved) {
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (evolved ? 12 : 5));
+        }
+        const flares = evolved ? 10 : 3 + flareLv * 2;
+        for (let k = 0; k < flares; k++) {
+          const ang = (Math.PI * 2 * k) / flares;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: center.x,
+            y: center.y,
+            vx: Math.cos(ang) * 260,
+            vy: Math.sin(ang) * 260,
+            r: 6,
+            dmg: (12 + flareLv * 4) * this.damageMultiplier(),
+            color: 0xfde047,
+            life: 2.0,
+            homing: true,
+            friendly: true,
+            pierce: 0,
+            style: 'foxfire',
+            heading: ang,
+          });
         }
       } else if (this.run.spiritId === 'mizu') {
-        // Whirlpool Surge: Spawns a 2.2s spinning vortex pulling nearby foes in!
+        const evolved = this.run.evolvedSkills.includes('mizu_whirlpool');
+        const whirlLv = this.run.skills.mizu_whirlpool;
+        const dur = evolved ? 4.0 : 2.3 + whirlLv * 0.35;
         this.run.zones.push({
           id: this.nextId++,
           kind: 'vortex',
           x: center.x,
           y: center.y,
-          r: Math.max(85, center.radius + 35),
+          r: Math.max(95, center.radius + 45 + whirlLv * 14),
           poly,
-          life: 2.2,
-          maxLife: 2.2,
-          tickCd: 0.25,
-          dmg: 9 * this.damageMultiplier(),
+          life: dur,
+          maxLife: dur,
+          tickCd: 0.22,
+          dmg: (11 + whirlLv * 5) * this.damageMultiplier(),
           color: spirit.primaryColor,
         });
+        if (whirlLv > 0) {
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 6);
+        }
       } else if (this.run.spiritId === 'volt') {
-        // Thunder Cage: Electrifies the polygon for 3s frying trapped enemies!
+        const evolved = this.run.evolvedSkills.includes('volt_cage');
+        const cageLv = this.run.skills.volt_cage;
+        const dur = evolved ? 4.4 : 3.0 + cageLv * 0.3;
         this.run.zones.push({
           id: this.nextId++,
           kind: 'thunderCage',
           x: center.x,
           y: center.y,
-          r: Math.max(85, center.radius + 25),
+          r: Math.max(90, center.radius + 32),
           poly,
-          life: 3.0,
-          maxLife: 3.0,
-          tickCd: 0.22,
-          dmg: 11 * this.damageMultiplier(),
+          life: dur,
+          maxLife: dur,
+          tickCd: evolved ? 0.16 : 0.25,
+          dmg: (13 + cageLv * 5) * this.damageMultiplier(),
           color: spirit.primaryColor,
         });
-      }
-
-      // Loop Supernova Skill (and Awakened Constellation Burst!)
-      if (this.run.skills.spiritLanterns > 0) {
-        const evolved = this.run.evolvedSkills.includes('spiritLanterns');
-        this.run.player.hp = Math.min(
-          this.run.player.maxHp,
-          this.run.player.hp + (evolved ? 12 : 5),
-        );
-        const wispCount = evolved ? 10 : 2 + this.run.skills.spiritLanterns * 2;
-        for (let w = 0; w < wispCount; w++) {
-          const ang = (Math.PI * 2 * w) / wispCount;
-          this.run.projectiles.push({
-            id: this.nextId++,
-            x: center.x,
-            y: center.y,
-            vx: Math.cos(ang) * 230,
-            vy: Math.sin(ang) * 230,
-            r: 5.5,
-            dmg: 10 * this.damageMultiplier(),
-            color: 0xf472b6,
-            life: 2.1,
-            homing: true,
-            friendly: true,
-          });
-        }
+        // Immediate celebratory Sky-Bolt right at the loop center!
+        this.strikeSkyBolt(center.x, center.y, (18 + cageLv * 6) * this.damageMultiplier(), 0xe879f9);
       }
 
       this.events.emit({
@@ -752,30 +1011,26 @@ export class LumenWeaveEngine {
       z.tickCd -= dt;
 
       if (z.kind === 'vortex') {
-        const affected = this.enemyHash.queryRadius(z.x, z.y, z.r);
-        for (const en of affected) {
+        for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 30)) {
+          en.soakedSec = 2.5;
           const dx = z.x - en.x;
           const dy = z.y - en.y;
           const d = Math.hypot(dx, dy) || 1;
-          en.x += (dx / d) * 115 * dt;
-          en.y += (dy / d) * 115 * dt;
+          en.x += (dx / d) * 145 * dt;
+          en.y += (dy / d) * 145 * dt;
         }
       }
 
       if (z.tickCd <= 0) {
-        z.tickCd = 0.28;
+        z.tickCd = 0.26;
         const affected = this.enemyHash.queryRadius(z.x, z.y, z.r);
         for (const en of affected) {
           this.damageEnemy(en, z.dmg);
           if (z.kind === 'thunderCage') {
-            this.run.arcs.push({
-              x1: z.x,
-              y1: z.y,
-              x2: en.x,
-              y2: en.y,
-              color: z.color,
-              life: 0.9,
-            });
+            this.run.arcs.push({ x1: z.x, y1: z.y, x2: en.x, y2: en.y, color: z.color, life: 0.9 });
+            if (Math.random() < 0.25) {
+              this.run.skyBolts.push({ x: en.x, y: en.y, color: 0xe879f9, life: 0.85 });
+            }
           }
         }
       }
@@ -790,31 +1045,55 @@ export class LumenWeaveEngine {
       p.life -= dt;
 
       if (p.friendly && p.homing && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(p.x, p.y, 260);
+        const near = this.enemyHash.queryRadius(p.x, p.y, 280);
         const target = near.length > 0 ? near[0] : this.run.enemies[0];
         if (target) {
           const ang = Math.atan2(target.y - p.y, target.x - p.x);
-          p.vx += Math.cos(ang) * 580 * dt;
-          p.vy += Math.sin(ang) * 580 * dt;
+          p.vx += Math.cos(ang) * 620 * dt;
+          p.vy += Math.sin(ang) * 620 * dt;
           const spd = Math.hypot(p.vx, p.vy);
-          if (spd > 300) {
-            p.vx = (p.vx / spd) * 300;
-            p.vy = (p.vy / spd) * 300;
+          if (spd > 315) {
+            p.vx = (p.vx / spd) * 315;
+            p.vy = (p.vy / spd) * 315;
           }
+          p.heading = Math.atan2(p.vy, p.vx);
         }
       }
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
+      // Special: Volt's Ball Lightning continuously radiates radial arcs!
+      if (p.style === 'plasma') {
+        p.zapCd = (p.zapCd ?? 0) - dt;
+        if (p.zapCd <= 0) {
+          p.zapCd = 0.24;
+          const zapped = this.enemyHash.queryRadius(p.x, p.y, p.r + 75).slice(0, 3);
+          for (const en of zapped) {
+            this.run.arcs.push({ x1: p.x, y1: p.y, x2: en.x, y2: en.y, color: 0x7dd3fc, life: 0.85 });
+            this.damageEnemy(en, p.dmg);
+          }
+        }
+        if (p.life <= 0) this.run.projectiles.splice(i, 1);
+        continue;
+      }
+
       let remove = p.life <= 0;
       if (p.friendly) {
-        const hits = this.enemyHash.queryRadius(p.x, p.y, 32);
+        const hits = this.enemyHash.queryRadius(p.x, p.y, p.r + 22);
         for (const en of hits) {
           if (en.hp > 0 && Math.hypot(p.x - en.x, p.y - en.y) < en.r + p.r + 3) {
             this.damageEnemy(en, p.dmg);
-            remove = true;
-            break;
+            if (p.style === 'foxfire') {
+              en.burnSec = 2.4;
+              en.burnDps = Math.max(en.burnDps, 5 * this.damageMultiplier());
+            }
+            if (p.pierce > 0) {
+              p.pierce -= 1;
+            } else {
+              remove = true;
+              break;
+            }
           }
         }
       } else if (
@@ -829,6 +1108,75 @@ export class LumenWeaveEngine {
     }
   }
 
+  private spawnFlock(kind: EnemyKind, count: number): void {
+    const baseAngle = Math.random() * Math.PI * 2;
+    const dist = 330 + Math.random() * 60;
+    const anchorX = this.run.player.x + Math.cos(baseAngle) * dist;
+    const anchorY = this.run.player.y + Math.sin(baseAngle) * dist;
+    const perpX = -Math.sin(baseAngle);
+    const perpY = Math.cos(baseAngle);
+    const scale = 1 + this.run.runSec / 50;
+
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * 26;
+      const back = Math.abs(i - (count - 1) / 2) * 14;
+      const x = anchorX + perpX * offset + Math.cos(baseAngle) * back;
+      const y = anchorY + perpY * offset + Math.sin(baseAngle) * back;
+      this.pushEnemy(kind, x, y, scale);
+    }
+  }
+
+  private pushEnemy(kind: EnemyKind, x: number, y: number, scale: number): void {
+    const base = {
+      id: this.nextId++,
+      kind,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      shootCd: 0,
+    };
+
+    if (kind === 'boss') {
+      const hp = Math.round(150 * scale);
+      this.run.enemies.push({ ...base, r: 28, hp, maxHp: hp, speed: 46, color: 0xf43f5e, xpValue: 0, shootCd: 2.2 });
+      this.bossCount += 1;
+      const names = ['Masked Serpent', 'Eclipse Boar', 'Void Mantis'];
+      this.events.emit({ type: 'boss_spawn', name: names[(this.bossCount - 1) % names.length] });
+    } else if (kind === 'beetle') {
+      const hp = Math.round(22 * scale);
+      this.run.enemies.push({ ...base, r: 16, hp, maxHp: hp, speed: 43, color: 0xa855f7, xpValue: 14 });
+    } else if (kind === 'crow') {
+      const hp = Math.round(7 * scale);
+      this.run.enemies.push({ ...base, r: 10, hp, maxHp: hp, speed: 92, color: 0xfb7185, xpValue: 8 });
+    } else {
+      const hp = Math.round(5.5 * scale);
+      this.run.enemies.push({ ...base, r: 11, hp, maxHp: hp, speed: 58, color: 0x818cf8, xpValue: 6 });
+    }
+  }
+
+  private updateWaveSpawning(dt: number): void {
+    this.spawnCd -= dt;
+    if (this.spawnCd <= 0 && this.run.enemies.length < 78) {
+      this.spawnCd = Math.max(0.42, 1.5 - this.run.runSec * 0.006);
+      const r = Math.random();
+      if (this.run.runSec > 32 && r < 0.2) this.spawnFlock('beetle', 2);
+      else if (this.run.runSec > 15 && r < 0.45) this.spawnFlock('crow', 3);
+      else this.spawnFlock('moth', this.run.runSec > 40 ? 5 : 4);
+    }
+
+    this.bossCd -= dt;
+    if (this.bossCd <= 0) {
+      this.bossCd = 55;
+      this.spawnFlock('boss', 1);
+    }
+  }
+
   private updateEnemies(dt: number): void {
     for (let i = this.run.enemies.length - 1; i >= 0; i--) {
       const en = this.run.enemies[i];
@@ -838,16 +1186,26 @@ export class LumenWeaveEngine {
       }
 
       en.hitFlash = Math.max(0, en.hitFlash - dt * 7);
+      if (en.soakedSec > 0) en.soakedSec = Math.max(0, en.soakedSec - dt);
+      if (en.burnSec > 0) {
+        en.burnSec = Math.max(0, en.burnSec - dt);
+        this.damageEnemy(en, en.burnDps * dt);
+        if (en.hp <= 0) {
+          this.run.enemies.splice(i, 1);
+          continue;
+        }
+      }
+
       const dx = this.run.player.x - en.x;
       const dy = this.run.player.y - en.y;
       const dist = Math.hypot(dx, dy) || 1;
       const ang = Math.atan2(dy, dx);
       en.rot = ang;
 
-      // Subtle cozy "grace slow" right at melee edge for silky dodging feel
       const grace = dist < 44 && en.kind !== 'boss' ? 0.82 : 1;
-      en.x += (dx / dist) * en.speed * grace * dt;
-      en.y += (dy / dist) * en.speed * grace * dt;
+      const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
+      en.x += (dx / dist) * en.speed * grace * soakSlow * dt;
+      en.y += (dy / dist) * en.speed * grace * soakSlow * dt;
 
       if (en.kind === 'boss') {
         en.shootCd -= dt;
@@ -867,6 +1225,9 @@ export class LumenWeaveEngine {
               life: 4,
               homing: false,
               friendly: false,
+              pierce: 0,
+              style: 'bossOrb',
+              heading: a,
             });
           }
         }
@@ -879,9 +1240,7 @@ export class LumenWeaveEngine {
   }
 
   private updateGems(dt: number): void {
-    const pullR =
-      94 * (1 + this.save.upgrades.magnetPull * 0.28 + this.run.skills.swiftHarmony * 0.22);
-
+    const pullR = 96 * (1 + this.save.upgrades.magnetPull * 0.28 + this.run.skills.swiftHarmony * 0.24);
     for (let i = this.run.gems.length - 1; i >= 0; i--) {
       const g = this.run.gems[i];
       const dx = this.run.player.x - g.x;
@@ -891,8 +1250,8 @@ export class LumenWeaveEngine {
       if (d < pullR || g.magnetized) {
         g.magnetized = true;
         const inv = d > 0.01 ? 1 / d : 0;
-        g.x += dx * inv * 370 * dt;
-        g.y += dy * inv * 370 * dt;
+        g.x += dx * inv * 380 * dt;
+        g.y += dy * inv * 380 * dt;
       }
 
       if (d < this.run.player.r + 11) {
@@ -905,7 +1264,7 @@ export class LumenWeaveEngine {
           if (this.run.xp >= this.run.xpNeed) {
             this.run.xp -= this.run.xpNeed;
             this.run.level += 1;
-            this.run.xpNeed = Math.round(this.run.xpNeed * 1.3 + 10);
+            this.run.xpNeed = Math.round(this.run.xpNeed * 1.28 + 10);
             this.run.draftChoices = this.rollDraftChoices();
             this.run.phase = 'draft';
             this.events.emit({ type: 'level_up', level: this.run.level });
@@ -918,42 +1277,38 @@ export class LumenWeaveEngine {
 
   private damageEnemy(en: EnemyEntity, amount: number): void {
     if (en.hp <= 0) return;
-    en.hp -= amount;
+    const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
+    en.hp -= amount * soakBonus;
     en.hitFlash = 1;
     if (en.hp > 0) return;
 
     this.run.kills += 1;
-    const greed = (1 + this.save.upgrades.essenceGreed * 0.25) * (1 + (this.run.flowCombo - 1) * 0.15);
+    this.addUltimateCharge(en.kind === 'boss' ? 0.35 : 0.018);
 
-    this.events.emit({
-      type: 'enemy_cleansed',
-      x: en.x,
-      y: en.y,
-      color: en.color,
-      isBoss: en.kind === 'boss',
-    });
+    const greed = (1 + this.save.upgrades.essenceGreed * 0.25) * (1 + (this.run.flowCombo - 1) * 0.15);
+    this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
 
     if (en.kind === 'boss') {
-      const ess = Math.round(40 * greed);
+      const ess = Math.round(45 * greed);
       this.run.runEssence += ess;
       for (let k = 0; k < 10; k++) {
         this.run.gems.push({
           id: this.nextId++,
-          x: en.x + (Math.random() - 0.5) * 48,
-          y: en.y + (Math.random() - 0.5) * 48,
+          x: en.x + (Math.random() - 0.5) * 50,
+          y: en.y + (Math.random() - 0.5) * 50,
           kind: k % 3 === 0 ? 'essence' : 'xp',
-          value: k % 3 === 0 ? Math.round(5 * greed) : 14,
+          value: k % 3 === 0 ? Math.round(6 * greed) : 14,
           magnetized: false,
         });
       }
     } else {
-      const isEssence = en.kind === 'beetle' || Math.random() < 0.22;
+      const isEssence = en.kind === 'beetle' || Math.random() < 0.24;
       this.run.gems.push({
         id: this.nextId++,
         x: en.x,
         y: en.y,
         kind: isEssence ? 'essence' : 'xp',
-        value: isEssence ? Math.round((en.kind === 'beetle' ? 5 : 2) * greed) : en.xpValue,
+        value: isEssence ? Math.round((en.kind === 'beetle' ? 6 : 2) * greed) : en.xpValue,
         magnetized: false,
       });
     }
@@ -963,7 +1318,6 @@ export class LumenWeaveEngine {
     this.run.player.hp = Math.max(0, this.run.player.hp - dmg);
     this.run.player.invulnSec = 0.6;
     this.events.emit({ type: 'player_hit', x: this.run.player.x, y: this.run.player.y });
-
     if (this.run.player.hp <= 0) {
       this.bankRunStats(1);
       this.run.phase = 'gameover';
@@ -980,29 +1334,19 @@ export class LumenWeaveEngine {
   }
 
   private rollDraftChoices(): DraftChoice[] {
+    const available = getSkillsForSpirit(this.run.spiritId);
     const pool: DraftChoice[] = [];
 
-    for (const def of SKILL_LIST) {
+    for (const def of available) {
       const lv = this.run.skills[def.id];
       const alreadyEvolved = this.run.evolvedSkills.includes(def.id);
       if (lv >= def.maxLevel && def.evolutionName && !alreadyEvolved) {
-        pool.push({
-          skillId: def.id,
-          currentLevel: lv,
-          nextLevel: lv + 1,
-          isEvolution: true,
-        });
+        pool.push({ skillId: def.id, currentLevel: lv, nextLevel: lv + 1, isEvolution: true });
       } else if (lv < def.maxLevel) {
-        pool.push({
-          skillId: def.id,
-          currentLevel: lv,
-          nextLevel: lv + 1,
-          isEvolution: false,
-        });
+        pool.push({ skillId: def.id, currentLevel: lv, nextLevel: lv + 1, isEvolution: false });
       }
     }
 
-    // Fallback: always allow Swift Harmony heal/speed if everything is maxed!
     if (pool.length === 0) {
       pool.push({
         skillId: 'swiftHarmony',
@@ -1012,10 +1356,9 @@ export class LumenWeaveEngine {
       });
     }
 
-    // Prioritize Evolutions at the front of the shuffled options!
-    const evolutions = pool.filter((c) => c.isEvolution);
+    const evos = pool.filter((c) => c.isEvolution);
     const normals = pool.filter((c) => !c.isEvolution).sort(() => Math.random() - 0.5);
-    return [...evolutions, ...normals].slice(0, 3);
+    return [...evos, ...normals].slice(0, 3);
   }
 
   public getSkillDefinition(id: SkillId) {
