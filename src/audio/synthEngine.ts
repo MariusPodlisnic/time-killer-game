@@ -34,6 +34,8 @@ export class SynthEngine {
         this.chord([0, 2, 4, Math.min(9, 4 + ev.combo)], 0.11);
       } else if (ev.type === 'ultimate_cast') {
         this.chord([0, 2, 4, 5, 7, 9], 0.14);
+      } else if (ev.type === 'chest_opened') {
+        this.chord([0, 2, 4, 6, 8, 9], 0.13);
       } else if (ev.type === 'enemy_cleansed') {
         if (ev.isBoss) {
           this.chord([0, 2, 4, 6, 8], 0.13);

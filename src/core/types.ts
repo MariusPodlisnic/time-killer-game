@@ -30,6 +30,8 @@ export type SanctuaryUpgradeId =
 
 export type EnemyKind = 'moth' | 'crow' | 'beetle' | 'boss';
 
+export type BossVariant = 'serpent' | 'boar' | 'mantis';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -102,6 +104,12 @@ export interface PlayerEntity {
 export interface EnemyEntity {
   id: number;
   kind: EnemyKind;
+  bossVariant?: BossVariant;
+  bossTail?: Vec2[];
+  chargePhase?: 'idle' | 'telegraph' | 'charging';
+  chargeTimer?: number;
+  chargeDirX?: number;
+  chargeDirY?: number;
   x: number;
   y: number;
   vx: number;
@@ -145,6 +153,23 @@ export interface GemEntity {
   kind: 'xp' | 'essence';
   value: number;
   magnetized: boolean;
+}
+
+export interface RelicChestEntity {
+  id: number;
+  x: number;
+  y: number;
+  pulse: number;
+  bossName: string;
+}
+
+export interface ChestReward {
+  bossName: string;
+  essenceBonus: number;
+  healedHp: number;
+  upgradedSkillId: SkillId | null;
+  newLevel: number;
+  isEvolution: boolean;
 }
 
 export interface MirageClone {
@@ -250,7 +275,7 @@ export interface SaveData {
   removeAds: boolean;
 }
 
-export type GamePhase = 'menu' | 'playing' | 'draft' | 'gameover';
+export type GamePhase = 'menu' | 'playing' | 'draft' | 'chest' | 'gameover';
 
 export interface RunState {
   phase: GamePhase;
@@ -274,6 +299,8 @@ export interface RunState {
   enemies: EnemyEntity[];
   projectiles: ProjectileEntity[];
   gems: GemEntity[];
+  chests: RelicChestEntity[];
+  pendingChestReward: ChestReward | null;
   clones: MirageClone[];
   lotuses: LotusMine[];
   dragons: SpiritDragonEntity[];
@@ -292,6 +319,7 @@ export type GameEvent =
   | { type: 'loop_snap'; x: number; y: number; poly: Vec2[]; hits: number; combo: number; color: number; finisher: string }
   | { type: 'ultimate_cast'; x: number; y: number; name: string; color: number }
   | { type: 'enemy_cleansed'; x: number; y: number; color: number; isBoss: boolean }
+  | { type: 'chest_opened'; x: number; y: number }
   | { type: 'shockwave'; x: number; y: number; maxR: number; color: number }
   | { type: 'burst'; x: number; y: number; color: number; count: number }
   | { type: 'player_hit'; x: number; y: number }

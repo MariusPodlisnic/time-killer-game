@@ -1,6 +1,8 @@
 import { createEventBus } from '../core/eventBus';
 import { computeOfflineShrineEssence, loadSave, persistSave } from '../core/saveManager';
 import type {
+  BossVariant,
+  ChestReward,
   DraftChoice,
   EnemyEntity,
   EnemyKind,
@@ -142,7 +144,7 @@ export class LumenWeaveEngine {
     const spiritId = overrideSpiritId ?? this.save.selectedSpirit;
     this.run = this.createFreshRunState(spiritId, 'playing');
     this.spawnCd = 0.25;
-    this.bossCd = 52;
+    this.bossCd = 40;
     this.bossCount = 0;
     this.cdPrimary = 0.4;
     this.cdSecondary = 1.4;
@@ -298,6 +300,12 @@ export class LumenWeaveEngine {
     return true;
   }
 
+  public dismissChest(): void {
+    if (this.run.phase !== 'chest') return;
+    this.run.pendingChestReward = null;
+    this.run.phase = 'playing';
+  }
+
   public tick(rawDt: number, input: JoystickInput): RunState {
     if (this.run.phase !== 'playing') return this.run;
     const dt = Math.min(Math.max(rawDt, 0), 0.05);
@@ -377,6 +385,7 @@ export class LumenWeaveEngine {
     this.updateProjectiles(dt);
     this.updateEnemies(dt);
     this.updateGems(dt);
+    this.updateChests(dt);
 
     // Decay transient VFX arrays
     this.run.arcs = this.run.arcs.filter((a) => (a.life -= dt * 5.2) > 0);
@@ -423,6 +432,8 @@ export class LumenWeaveEngine {
       enemies: [],
       projectiles: [],
       gems: [],
+      chests: [],
+      pendingChestReward: null,
       clones: [],
       lotuses: [],
       dragons: [],
@@ -1143,11 +1154,35 @@ export class LumenWeaveEngine {
     };
 
     if (kind === 'boss') {
-      const hp = Math.round(150 * scale);
-      this.run.enemies.push({ ...base, r: 28, hp, maxHp: hp, speed: 46, color: 0xf43f5e, xpValue: 0, shootCd: 2.2 });
+      const variants: BossVariant[] = ['serpent', 'boar', 'mantis'];
+      const names: Record<BossVariant, string> = {
+        serpent: 'Masked Serpent',
+        boar: 'Eclipse Boar',
+        mantis: 'Void Mantis',
+      };
+      const colors: Record<BossVariant, number> = {
+        serpent: 0xf43f5e,
+        boar: 0xf97316,
+        mantis: 0xe879f9,
+      };
+      const variant = variants[this.bossCount % variants.length];
       this.bossCount += 1;
-      const names = ['Masked Serpent', 'Eclipse Boar', 'Void Mantis'];
-      this.events.emit({ type: 'boss_spawn', name: names[(this.bossCount - 1) % names.length] });
+      const hp = Math.round(145 * scale);
+      this.run.enemies.push({
+        ...base,
+        bossVariant: variant,
+        bossTail: variant === 'serpent' ? Array.from({ length: 12 }, () => ({ x, y })) : undefined,
+        chargePhase: variant === 'boar' ? 'idle' : undefined,
+        chargeTimer: variant === 'boar' ? 2.4 : undefined,
+        r: variant === 'boar' ? 30 : 26,
+        hp,
+        maxHp: hp,
+        speed: variant === 'mantis' ? 62 : variant === 'serpent' ? 54 : 44,
+        color: colors[variant],
+        xpValue: 0,
+        shootCd: 2.0,
+      });
+      this.events.emit({ type: 'boss_spawn', name: names[variant] });
     } else if (kind === 'beetle') {
       const hp = Math.round(22 * scale);
       this.run.enemies.push({ ...base, r: 16, hp, maxHp: hp, speed: 43, color: 0xa855f7, xpValue: 14 });
@@ -1204,25 +1239,74 @@ export class LumenWeaveEngine {
 
       const grace = dist < 44 && en.kind !== 'boss' ? 0.82 : 1;
       const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
-      en.x += (dx / dist) * en.speed * grace * soakSlow * dt;
-      en.y += (dy / dist) * en.speed * grace * soakSlow * dt;
 
-      if (en.kind === 'boss') {
+      if (en.kind === 'boss' && en.bossVariant === 'boar') {
+        // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge!
+        en.chargeTimer = (en.chargeTimer ?? 2.2) - dt;
+        if (en.chargePhase === 'idle') {
+          en.x += (dx / dist) * en.speed * soakSlow * dt;
+          en.y += (dy / dist) * en.speed * soakSlow * dt;
+          if (en.chargeTimer <= 0) {
+            en.chargePhase = 'telegraph';
+            en.chargeTimer = 0.9;
+            en.chargeDirX = dx / dist;
+            en.chargeDirY = dy / dist;
+          }
+        } else if (en.chargePhase === 'telegraph') {
+          // Hold position while red telegraph lane warns the player!
+          en.rot = Math.atan2(en.chargeDirY ?? 0, en.chargeDirX ?? 1);
+          if (en.chargeTimer <= 0) {
+            en.chargePhase = 'charging';
+            en.chargeTimer = 0.65;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 85, color: 0xf97316 });
+          }
+        } else if (en.chargePhase === 'charging') {
+          en.x += (en.chargeDirX ?? 0) * 320 * dt;
+          en.y += (en.chargeDirY ?? 0) * 320 * dt;
+          if (en.chargeTimer <= 0) {
+            en.chargePhase = 'idle';
+            en.chargeTimer = 2.8;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 95, color: 0xf97316 });
+          }
+        }
+      } else if (en.kind === 'boss' && en.bossVariant === 'serpent') {
+        // Masked Serpent: sinuous weaving slither + multi-segment trailing body!
+        const weave = Math.sin(this.run.runSec * 3.4) * 0.55;
+        const moveAng = ang + weave;
+        en.rot = moveAng;
+        en.x += Math.cos(moveAng) * en.speed * soakSlow * dt;
+        en.y += Math.sin(moveAng) * en.speed * soakSlow * dt;
+        if (en.bossTail && en.bossTail.length > 0) {
+          en.bossTail[0].x = en.x;
+          en.bossTail[0].y = en.y;
+          for (let t = 1; t < en.bossTail.length; t++) {
+            const prev = en.bossTail[t - 1];
+            const curr = en.bossTail[t];
+            const tdx = prev.x - curr.x;
+            const tdy = prev.y - curr.y;
+            const td = Math.hypot(tdx, tdy) || 1;
+            const segGap = 15;
+            if (td > segGap) {
+              curr.x = prev.x - (tdx / td) * segGap;
+              curr.y = prev.y - (tdy / td) * segGap;
+            }
+          }
+        }
         en.shootCd -= dt;
         if (en.shootCd <= 0) {
-          en.shootCd = 2.5;
-          for (let k = 0; k < 6; k++) {
-            const a = ang + (Math.PI * 2 * k) / 6;
+          en.shootCd = 2.3;
+          for (let k = -2; k <= 2; k++) {
+            const a = ang + k * 0.24;
             this.run.projectiles.push({
               id: this.nextId++,
               x: en.x,
               y: en.y,
-              vx: Math.cos(a) * 95,
-              vy: Math.sin(a) * 95,
+              vx: Math.cos(a) * 110,
+              vy: Math.sin(a) * 110,
               r: 6,
               dmg: 14,
               color: 0xfb7185,
-              life: 4,
+              life: 3.8,
               homing: false,
               friendly: false,
               pierce: 0,
@@ -1231,6 +1315,37 @@ export class LumenWeaveEngine {
             });
           }
         }
+      } else if (en.kind === 'boss' && en.bossVariant === 'mantis') {
+        // Void Mantis: agile strafing + twin crossing scythe crescents!
+        const strafe = ang + Math.sin(this.run.runSec * 2.2) * 0.65;
+        en.x += Math.cos(strafe) * en.speed * soakSlow * dt;
+        en.y += Math.sin(strafe) * en.speed * soakSlow * dt;
+        en.shootCd -= dt;
+        if (en.shootCd <= 0) {
+          en.shootCd = 1.9;
+          for (const off of [-0.22, 0.22]) {
+            const a = ang + off;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: en.x,
+              y: en.y,
+              vx: Math.cos(a) * 165,
+              vy: Math.sin(a) * 165,
+              r: 12,
+              dmg: 16,
+              color: 0xe879f9,
+              life: 2.8,
+              homing: false,
+              friendly: false,
+              pierce: 0,
+              style: 'slash',
+              heading: a,
+            });
+          }
+        }
+      } else {
+        en.x += (dx / dist) * en.speed * grace * soakSlow * dt;
+        en.y += (dy / dist) * en.speed * grace * soakSlow * dt;
       }
 
       if (this.run.player.invulnSec <= 0 && dist < en.r + this.run.player.r) {
@@ -1275,6 +1390,74 @@ export class LumenWeaveEngine {
     }
   }
 
+  private updateChests(dt: number): void {
+    if (this.run.phase !== 'playing') return;
+    for (let i = this.run.chests.length - 1; i >= 0; i--) {
+      const ch = this.run.chests[i];
+      ch.pulse += dt * 4;
+      const d = Math.hypot(this.run.player.x - ch.x, this.run.player.y - ch.y);
+      if (d < this.run.player.r + 24) {
+        this.run.chests.splice(i, 1);
+        this.openRelicChest(ch.bossName, ch.x, ch.y);
+        return;
+      }
+    }
+  }
+
+  private openRelicChest(bossName: string, x: number, y: number): void {
+    const greed = 1 + this.save.upgrades.essenceGreed * 0.25;
+    const essenceBonus = Math.round((55 + this.run.level * 6) * greed);
+    const healedHp = Math.min(35, Math.round(this.run.player.maxHp - this.run.player.hp));
+    this.run.runEssence += essenceBonus;
+    this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 35);
+
+    // Prioritize an Awakened Evolution if any Lv.5 skill is ready, else upgrade an active skill!
+    const available = getSkillsForSpirit(this.run.spiritId);
+    let upgradedSkillId: SkillId | null = null;
+    let newLevel = 0;
+    let isEvolution = false;
+
+    const evoReady = available.find(
+      (s) =>
+        this.run.skills[s.id] >= s.maxLevel &&
+        s.evolutionName &&
+        !this.run.evolvedSkills.includes(s.id),
+    );
+    if (evoReady) {
+      this.run.evolvedSkills.push(evoReady.id);
+      upgradedSkillId = evoReady.id;
+      newLevel = evoReady.maxLevel + 1;
+      isEvolution = true;
+    } else {
+      const ownedUpgradeable = available.filter(
+        (s) => this.run.skills[s.id] > 0 && this.run.skills[s.id] < s.maxLevel,
+      );
+      const anyUpgradeable = available.filter((s) => this.run.skills[s.id] < s.maxLevel);
+      const pool = ownedUpgradeable.length > 0 ? ownedUpgradeable : anyUpgradeable;
+      if (pool.length > 0) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        this.run.skills[pick.id] += 1;
+        upgradedSkillId = pick.id;
+        newLevel = this.run.skills[pick.id];
+        if (pick.id === 'mizu_dragon' && this.run.dragons.length === 0) {
+          this.spawnSpiritDragon();
+        }
+      }
+    }
+
+    const reward: ChestReward = {
+      bossName,
+      essenceBonus,
+      healedHp,
+      upgradedSkillId,
+      newLevel,
+      isEvolution,
+    };
+    this.run.pendingChestReward = reward;
+    this.run.phase = 'chest';
+    this.events.emit({ type: 'chest_opened', x, y });
+  }
+
   private damageEnemy(en: EnemyEntity, amount: number): void {
     if (en.hp <= 0) return;
     const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
@@ -1291,13 +1474,27 @@ export class LumenWeaveEngine {
     if (en.kind === 'boss') {
       const ess = Math.round(45 * greed);
       this.run.runEssence += ess;
-      for (let k = 0; k < 10; k++) {
+      const bossLabel =
+        en.bossVariant === 'boar'
+          ? 'Eclipse Boar'
+          : en.bossVariant === 'mantis'
+            ? 'Void Mantis'
+            : 'Masked Serpent';
+      // Drop a radiant Boss Relic Chest right where the Boss fell!
+      this.run.chests.push({
+        id: this.nextId++,
+        x: en.x,
+        y: en.y,
+        pulse: 0,
+        bossName: bossLabel,
+      });
+      for (let k = 0; k < 8; k++) {
         this.run.gems.push({
           id: this.nextId++,
-          x: en.x + (Math.random() - 0.5) * 50,
-          y: en.y + (Math.random() - 0.5) * 50,
-          kind: k % 3 === 0 ? 'essence' : 'xp',
-          value: k % 3 === 0 ? Math.round(6 * greed) : 14,
+          x: en.x + (Math.random() - 0.5) * 52,
+          y: en.y + (Math.random() - 0.5) * 52,
+          kind: k % 2 === 0 ? 'essence' : 'xp',
+          value: k % 2 === 0 ? Math.round(6 * greed) : 14,
           magnetized: false,
         });
       }

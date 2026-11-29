@@ -1,5 +1,5 @@
-import { Application, Container, Graphics, Text, TextStyle } from 'pixi.js';
-import type { GameEvent, GameEventBus, RunState, SpiritId, Vec2 } from '../core/types';
+import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
+import type { EnemyEntity, GameEvent, GameEventBus, RunState, SpiritId, Vec2 } from '../core/types';
 import { BIOMES } from '../data/biomes';
 import { SPIRIT_REGISTRY } from '../data/spirits';
 
@@ -42,6 +42,33 @@ interface BgStar {
   twinkle: number;
 }
 
+interface AmbientMote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  phase: number;
+}
+
+function createSoftGlowTexture(): Texture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.42)');
+    grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.1)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  return Texture.from(c);
+}
+
 function lerpColor(a: number, b: number, t: number): number {
   const ar = (a >> 16) & 0xff;
   const ag = (a >> 8) & 0xff;
@@ -64,6 +91,7 @@ function lerpColor(a: number, b: number, t: number): number {
 export class PixiStageRenderer {
   private app: Application | null = null;
   private worldLayer = new Container();
+  private glowLayer = new Container();
   private bgGraphics = new Graphics();
   private gridGraphics = new Graphics();
   private ribbonGraphics = new Graphics();
@@ -72,6 +100,10 @@ export class PixiStageRenderer {
   private fxGraphics = new Graphics();
   private popupLayer = new Container();
   private stickGraphics = new Graphics();
+
+  private glowTexture: Texture | null = null;
+  private glowPool: Sprite[] = [];
+  private glowUsed = 0;
 
   private camX = 0;
   private camY = 0;
@@ -83,6 +115,7 @@ export class PixiStageRenderer {
   private currentGridColor = BIOMES[0].gridColor;
 
   private stars: BgStar[] = [];
+  private ambientMotes: AmbientMote[] = [];
   private shockwaves: ShockwaveFx[] = [];
   private particles: ParticleFx[] = [];
   private flashPolys: FlashPolyFx[] = [];
@@ -114,11 +147,14 @@ export class PixiStageRenderer {
 
     this.ribbonGraphics.blendMode = 'add';
     this.fxGraphics.blendMode = 'add';
+    this.glowLayer.blendMode = 'add';
+    this.glowTexture = createSoftGlowTexture();
 
     app.stage.addChild(this.bgGraphics);
     app.stage.addChild(this.gridGraphics);
     this.worldLayer.addChild(
       this.zoneGraphics,
+      this.glowLayer,
       this.ribbonGraphics,
       this.entityGraphics,
       this.fxGraphics,
@@ -134,7 +170,44 @@ export class PixiStageRenderer {
       twinkle: Math.random() * Math.PI * 2,
     }));
 
+    this.ambientMotes = Array.from({ length: 24 }, () => ({
+      x: Math.random() * 500,
+      y: Math.random() * 850,
+      vx: -10 - Math.random() * 14,
+      vy: 14 + Math.random() * 18,
+      size: 2.5 + Math.random() * 3,
+      phase: Math.random() * Math.PI * 2,
+    }));
+
     this.detachEvents = events.onAny((ev) => this.handleEvent(ev));
+  }
+
+  private beginGlowFrame(): void {
+    this.glowUsed = 0;
+  }
+
+  private addGlow(x: number, y: number, radius: number, color: number, alpha = 0.5): void {
+    if (!this.glowTexture || this.glowUsed >= 90) return;
+    let sp = this.glowPool[this.glowUsed];
+    if (!sp) {
+      sp = new Sprite(this.glowTexture);
+      sp.anchor.set(0.5);
+      this.glowLayer.addChild(sp);
+      this.glowPool.push(sp);
+    }
+    sp.visible = true;
+    sp.position.set(x, y);
+    sp.width = radius * 2;
+    sp.height = radius * 2;
+    sp.tint = color;
+    sp.alpha = alpha;
+    this.glowUsed += 1;
+  }
+
+  private endGlowFrame(): void {
+    for (let i = this.glowUsed; i < this.glowPool.length; i++) {
+      this.glowPool[i].visible = false;
+    }
   }
 
   public destroy(): void {
@@ -261,8 +334,29 @@ export class PixiStageRenderer {
       this.bgGraphics.circle(s.x % w, s.y % h, s.r).fill({ color: biome.ambientColor, alpha: a });
     }
 
+    // Floating Ambient Biome Life (Petals in Sakura, Spores in Deep, Embers in Eclipse!)
+    for (const m of this.ambientMotes) {
+      m.phase += dt * 2.2;
+      const dirY = state.biomeIndex >= 2 ? -m.vy * 0.8 : m.vy;
+      m.x = (m.x + (m.vx + Math.sin(m.phase) * 10) * dt + w) % w;
+      m.y = (m.y + dirY * dt + h) % h;
+      if (state.biomeIndex === 1) {
+        // Tumbling Sakura Blossom Petals!
+        this.bgGraphics
+          .ellipse(m.x, m.y, m.size * 1.3, m.size * 0.65)
+          .fill({ color: 0xf9a8d4, alpha: 0.45 });
+      } else {
+        this.bgGraphics
+          .circle(m.x, m.y, m.size * 0.55)
+          .fill({ color: biome.ambientColor, alpha: 0.32 });
+      }
+    }
+
+    this.beginGlowFrame();
+
     if (state.phase === 'menu') {
       this.renderSanctuaryShowcase(w, h, state.spiritId);
+      this.endGlowFrame();
       this.stickGraphics.clear();
       return;
     }
@@ -382,17 +476,32 @@ export class PixiStageRenderer {
     for (const g of state.gems) {
       const r = g.kind === 'essence' ? 5.4 : 3.8;
       const col = g.kind === 'essence' ? 0xfde047 : 0x5eead4;
-      this.entityGraphics.circle(g.x, g.y, r * 2).fill({ color: col, alpha: 0.16 });
+      if (g.kind === 'essence') this.addGlow(g.x, g.y, 18, col, 0.35);
       this.entityGraphics
         .poly([g.x, g.y - r, g.x + r, g.y, g.x, g.y + r, g.x - r, g.y])
         .fill({ color: col, alpha: 0.95 });
+    }
+
+    // Radiant Boss Relic Chests on the Battlefield!
+    for (const ch of state.chests) {
+      const bob = Math.sin(ch.pulse) * 3;
+      const cy = ch.y + bob;
+      this.addGlow(ch.x, cy, 48 + Math.sin(ch.pulse) * 6, 0xfde047, 0.58);
+      this.entityGraphics
+        .circle(ch.x, cy, 22 + Math.sin(ch.pulse) * 2)
+        .stroke({ color: 0xfde68a, width: 1.8, alpha: 0.65 });
+      this.entityGraphics
+        .poly([ch.x, cy - 13, ch.x + 13, cy, ch.x, cy + 13, ch.x - 13, cy])
+        .fill({ color: 0xfbbf24, alpha: 0.95 })
+        .stroke({ color: 0xffffff, width: 2 });
+      this.entityGraphics.circle(ch.x, cy, 4.5).fill({ color: 0xffffff, alpha: 1 });
     }
 
     // Mizu's Glowing Blooming Lotuses
     for (const l of state.lotuses) {
       const scale = 1 + Math.sin(l.pulse) * 0.12;
       const r = l.r * scale;
-      this.entityGraphics.circle(l.x, l.y, r * 2.1).fill({ color: l.color, alpha: 0.18 });
+      this.addGlow(l.x, l.y, r * 2.5, l.color, 0.38);
       for (let k = 0; k < 6; k++) {
         const a = (Math.PI * 2 * k) / 6 + this.time * 0.6;
         const px = l.x + Math.cos(a) * r * 0.75;
@@ -442,7 +551,7 @@ export class PixiStageRenderer {
       }
     }
 
-    // Enemies (Corrupted Ink Spirits)
+    // Enemies (Corrupted Ink Spirits & 3 Articulated Boss Archetypes!)
     for (const en of state.enemies) {
       const fillCol = en.hitFlash > 0.2 ? 0xffffff : 0x161228;
       const rimCol = en.hitFlash > 0.2 ? 0xffffff : en.soakedSec > 0 ? 0x5eead4 : en.color;
@@ -453,6 +562,11 @@ export class PixiStageRenderer {
 
       if (en.burnSec > 0) {
         this.entityGraphics.circle(en.x, en.y, en.r + 5).stroke({ color: 0xfbbf24, width: 1.4, alpha: 0.65 });
+      }
+
+      if (en.kind === 'boss') {
+        this.drawArticulatedBoss(en, fillCol, rimCol);
+        continue;
       }
 
       if (en.kind === 'moth') {
@@ -478,23 +592,15 @@ export class PixiStageRenderer {
           .fill({ color: fillCol, alpha: 0.9 })
           .stroke({ color: rimCol, width: 2, alpha: 1 });
       } else {
-        const sides = en.kind === 'boss' ? 8 : 6;
         const pts: number[] = [];
-        for (let k = 0; k < sides; k++) {
-          const a = en.rot + (Math.PI * 2 * k) / sides;
+        for (let k = 0; k < 6; k++) {
+          const a = en.rot + (Math.PI * 2 * k) / 6;
           pts.push(en.x + Math.cos(a) * en.r, en.y + Math.sin(a) * en.r);
         }
         this.entityGraphics
           .poly(pts)
           .fill({ color: fillCol, alpha: 0.92 })
-          .stroke({ color: rimCol, width: en.kind === 'boss' ? 3.2 : 2, alpha: 1 });
-
-        if (en.kind === 'boss') {
-          const bw = 62;
-          const pct = Math.max(0, en.hp / en.maxHp);
-          this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 14, bw, 5).fill({ color: 0x0f172a, alpha: 0.85 });
-          this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 14, bw * pct, 5).fill({ color: 0xfb7185, alpha: 1 });
-        }
+          .stroke({ color: rimCol, width: 2, alpha: 1 });
       }
     }
 
@@ -665,8 +771,28 @@ export class PixiStageRenderer {
       p.textObj.alpha = Math.min(1, p.life);
     }
 
-    // 5. Floating Virtual Joystick
+    // 5. Floating Virtual Joystick + Off-Screen Golden Relic Chest Beacons!
     this.stickGraphics.clear();
+    for (const ch of state.chests) {
+      const screenX = w / 2 + (ch.x - this.camX);
+      const screenY = h / 2 + (ch.y - this.camY);
+      if (screenX < 20 || screenX > w - 20 || screenY < 70 || screenY > h - 70) {
+        const ang = Math.atan2(screenY - h / 2, screenX - w / 2);
+        const bx = Math.max(24, Math.min(w - 24, w / 2 + Math.cos(ang) * (w * 0.44)));
+        const by = Math.max(82, Math.min(h - 86, h / 2 + Math.sin(ang) * (h * 0.4)));
+        const c = Math.cos(ang);
+        const s = Math.sin(ang);
+        this.stickGraphics
+          .poly([
+            bx + c * 11, by + s * 11,
+            bx - c * 7 - s * 7, by - s * 7 + c * 7,
+            bx - c * 7 + s * 7, by - s * 7 - c * 7,
+          ])
+          .fill({ color: 0xfde047, alpha: 0.92 })
+          .stroke({ color: 0xffffff, width: 1.5 });
+      }
+    }
+
     if (stick.active && state.phase === 'playing') {
       this.stickGraphics
         .circle(stick.originX, stick.originY, 40)
@@ -675,6 +801,85 @@ export class PixiStageRenderer {
         .circle(stick.originX + stick.dx * 34, stick.originY + stick.dy * 34, 14)
         .fill({ color: 0xbae6fd, alpha: 0.42 });
     }
+
+    this.endGlowFrame();
+  }
+
+  private drawArticulatedBoss(en: EnemyEntity, fillCol: number, rimCol: number): void {
+    this.addGlow(en.x, en.y, 68, rimCol, 0.45);
+    const cos = Math.cos(en.rot);
+    const sin = Math.sin(en.rot);
+    const pt = (lx: number, ly: number): [number, number] => [
+      en.x + lx * cos - ly * sin,
+      en.y + lx * sin + ly * cos,
+    ];
+
+    if (en.bossVariant === 'serpent' && en.bossTail) {
+      // 12-Segment Slithering Masked Serpent Body!
+      for (let t = en.bossTail.length - 1; t >= 1; t--) {
+        const seg = en.bossTail[t];
+        const frac = 1 - t / en.bossTail.length;
+        const rad = 7 + frac * 15;
+        this.entityGraphics
+          .circle(seg.x, seg.y, rad)
+          .fill({ color: 0x160f24, alpha: 0.94 })
+          .stroke({ color: rimCol, width: 2.2, alpha: 0.85 });
+      }
+      // Pale Spirit Mask Head + Crimson Glowing Eyes
+      this.entityGraphics
+        .poly([...pt(28, 0), ...pt(4, -22), ...pt(-18, -14), ...pt(-18, 14), ...pt(4, 22)])
+        .fill({ color: en.hitFlash > 0.2 ? 0xffffff : 0xf1f5f9, alpha: 0.96 })
+        .stroke({ color: rimCol, width: 3 });
+      const [e1x, e1y] = pt(8, -7);
+      const [e2x, e2y] = pt(8, 7);
+      this.entityGraphics.circle(e1x, e1y, 3.6).fill({ color: 0xf43f5e });
+      this.entityGraphics.circle(e2x, e2y, 3.6).fill({ color: 0xf43f5e });
+    } else if (en.bossVariant === 'boar') {
+      // Glowing Red Charge Telegraph Lane before lunging!
+      if (en.chargePhase === 'telegraph') {
+        const dx = en.chargeDirX ?? 1;
+        const dy = en.chargeDirY ?? 0;
+        const flash = 0.35 + 0.35 * Math.abs(Math.sin(this.time * 22));
+        this.fxGraphics
+          .moveTo(en.x, en.y)
+          .lineTo(en.x + dx * 260, en.y + dy * 260)
+          .stroke({ color: 0xf97316, width: 42, alpha: flash * 0.38 });
+        this.fxGraphics
+          .moveTo(en.x, en.y)
+          .lineTo(en.x + dx * 260, en.y + dy * 260)
+          .stroke({ color: 0xfde047, width: 3, alpha: flash });
+      }
+      // Heavy Horned Eclipse Boar Silhouette + Blazing Tusks
+      this.entityGraphics
+        .poly([...pt(30, -14), ...pt(42, -24), ...pt(18, -22)])
+        .fill({ color: 0xfde047, alpha: 0.95 });
+      this.entityGraphics
+        .poly([...pt(30, 14), ...pt(42, 24), ...pt(18, 22)])
+        .fill({ color: 0xfde047, alpha: 0.95 });
+      this.entityGraphics
+        .poly([...pt(32, 0), ...pt(12, -26), ...pt(-24, -20), ...pt(-30, 0), ...pt(-24, 20), ...pt(12, 26)])
+        .fill({ color: fillCol, alpha: 0.95 })
+        .stroke({ color: rimCol, width: 3.5 });
+    } else {
+      // Void Mantis with Sweeping Twin Scythe Blades!
+      const swing = Math.sin(this.time * 7) * 5;
+      this.entityGraphics
+        .poly([...pt(10, -12), ...pt(34, -28 + swing), ...pt(22, -6)])
+        .fill({ color: 0xe879f9, alpha: 0.88 });
+      this.entityGraphics
+        .poly([...pt(10, 12), ...pt(34, 28 - swing), ...pt(22, 6)])
+        .fill({ color: 0xe879f9, alpha: 0.88 });
+      this.entityGraphics
+        .poly([...pt(26, 0), ...pt(0, -18), ...pt(-26, 0), ...pt(0, 18)])
+        .fill({ color: fillCol, alpha: 0.95 })
+        .stroke({ color: rimCol, width: 3 });
+    }
+
+    // Crisp Boss HP Bar above head
+    const bw = 68;
+    const pct = Math.max(0, en.hp / en.maxHp);
+    this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 18, bw, 5.5).fill({ color: 0x0f172a, alpha: 0.88 });
+    this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 18, bw * pct, 5.5).fill({ color: rimCol, alpha: 1 });
   }
 
   private renderSanctuaryShowcase(w: number, h: number, spiritId: SpiritId): void {
@@ -733,7 +938,7 @@ export class PixiStageRenderer {
       y + lx * sin + ly * cos,
     ];
 
-    g.circle(x, y, 32).fill({ color: hurt ? 0xfb7185 : spirit.primaryColor, alpha: 0.24 * alpha });
+    this.addGlow(x, y, 56, hurt ? 0xfb7185 : spirit.primaryColor, 0.55 * alpha);
     const bodyCol = hurt ? 0xfda4af : 0xffffff;
 
     if (spiritId === 'kori') {

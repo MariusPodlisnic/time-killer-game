@@ -7,6 +7,7 @@ import { showRewardedAd } from './platform/ads';
 import { PixiStageRenderer } from './renderer/pixiStage';
 import { LevelUpDraft } from './ui/LevelUpDraft';
 import { MainMenu } from './ui/MainMenu';
+import { RelicChestModal } from './ui/RelicChestModal';
 import { RunHud } from './ui/RunHud';
 import { RunSummary } from './ui/RunSummary';
 import { SanctuaryShop } from './ui/SanctuaryShop';
@@ -52,7 +53,7 @@ export function App() {
     const detachAudio = synth.attachToEngine(engine.events);
     const detachHaptics = attachHaptics(engine.events);
     const detachPhaseSync = engine.events.onAny((ev) => {
-      if (ev.type === 'level_up' || ev.type === 'run_over') {
+      if (ev.type === 'level_up' || ev.type === 'chest_opened' || ev.type === 'run_over') {
         stickRef.current.active = false;
         stickRef.current.dx = 0;
         stickRef.current.dy = 0;
@@ -246,7 +247,7 @@ export function App() {
           />
         )}
 
-        {(runSnap.phase === 'playing' || runSnap.phase === 'draft') && (
+        {(runSnap.phase === 'playing' || runSnap.phase === 'draft' || runSnap.phase === 'chest') && (
           <RunHud
             run={runSnap}
             muted={muted}
@@ -267,6 +268,18 @@ export function App() {
             run={runSnap}
             onPick={handlePickDraft}
             onReroll={handleRerollDraft}
+          />
+        )}
+
+        {runSnap.phase === 'chest' && runSnap.pendingChestReward && (
+          <RelicChestModal
+            reward={runSnap.pendingChestReward}
+            onClaim={() => {
+              synth.unlock();
+              engine.dismissChest();
+              synth.note(7, 0.1, 0.5);
+              syncUi();
+            }}
           />
         )}
 

@@ -82,6 +82,15 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onMenu }: 
         </div>
       </div>
 
+      {/* Gentle First-Run Onboarding Hint (disappears automatically after first Loop-Snap!) */}
+      {run.phase === 'playing' && run.bestSnap === 0 && run.runSec < 14 && (
+        <div className="pointer-events-none absolute right-6 bottom-20 left-6 z-10 flex justify-center">
+          <div className="rounded-full border border-sky-300/35 bg-slate-950/75 px-4 py-1.5 text-center text-[11px] font-bold text-sky-100 backdrop-blur-md">
+            Drag to glide • Circle shadows to <span className="text-amber-300">LOOP SNAP!</span>
+          </div>
+        </div>
+      )}
+
       {/* Bottom Bar: Active Skills + Glowing Ultimate Button */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex items-end justify-between gap-2">
         <div className="flex flex-1 flex-wrap gap-1">
