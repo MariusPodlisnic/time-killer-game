@@ -36,6 +36,21 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
   const chilledCount = run.enemies.filter((e) => e.soakedSec > 0).length;
   const chargedCount = run.enemies.filter((e) => (e.staticStacks ?? 0) > 0).length;
 
+  // Escalating Threat Tier (increments every 30s so players feel rising intensity!)
+  const threatTier = Math.floor(run.runSec / 30) + 1;
+  const threatRoman =
+    threatTier <= 1
+      ? 'I'
+      : threatTier === 2
+        ? 'II'
+        : threatTier === 3
+          ? 'III'
+          : threatTier === 4
+            ? 'IV'
+            : threatTier === 5
+              ? 'V'
+              : `${threatTier}`;
+
   const evPct = ev
     ? ev.kind === 'meteor_shower'
       ? Math.max(0, Math.min(100, (ev.remainingSec / Math.max(0.1, ev.maxSec)) * 100))
@@ -70,6 +85,17 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
             </div>
             <span className="btn-lacquer rounded-md px-2 py-1 font-mono text-[11px] font-bold text-[#e5dbc9]">
               {formatTime(run.runSec)}
+            </span>
+            <span
+              className={`rounded-md border px-1.5 py-1 font-mono text-[9.5px] font-black tracking-wider uppercase ${
+                threatTier >= 4
+                  ? 'hanko-seal'
+                  : threatTier >= 2
+                    ? 'border-[#d9a441]/60 bg-[#d9a441]/18 text-[#f2d594]'
+                    : 'border-white/15 bg-[#151319]/85 text-[#cfc4b3]'
+              }`}
+            >
+              T{threatRoman}
             </span>
             {run.ascensionLevel > 0 && (
               <span className="rounded-md border border-[#d9a441]/55 bg-[#d9a441]/20 px-1.5 py-1 font-mono text-[10px] font-black text-[#f2d594]">

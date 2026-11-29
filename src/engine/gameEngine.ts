@@ -129,7 +129,8 @@ export class LumenWeaveEngine {
 
   private nextId = 1;
   private spawnCd = 0;
-  private bossCd = 52;
+  private bossCd = 28;
+  private surgeCd = 34;
   private bossCount = 0;
   private mapEventCd = 24;
   private eventCounter = 0;
@@ -288,8 +289,9 @@ export class LumenWeaveEngine {
     const daily = isDaily ? getDailyChallenge() : null;
     this.startBiomeIndex = getMapIndex(mapId);
     this.run = this.createFreshRunState(spiritId, 'playing', daily, mapId);
-    this.spawnCd = 0.25;
-    this.bossCd = daily?.mutatorId === 'boss_rush' ? 24 : 40;
+    this.spawnCd = 0.22;
+    this.bossCd = daily?.mutatorId === 'boss_rush' ? 18 : 28;
+    this.surgeCd = 34;
     this.bossCount = 0;
     this.mapEventCd = 22;
     this.eventCounter = 0;
@@ -313,10 +315,13 @@ export class LumenWeaveEngine {
       this.spawnSummon('ballista', 44, -24, 15, 0xfde047, 18);
     }
 
-    // Choreographed welcoming flock + 1 Realm signature enemy so every biome feels distinct right away!
+    // Immediate fierce multi-archetype opening ambush so tension hits from second 1!
     const biome = getMapDefinition(mapId);
     this.spawnFlock('moth', 5);
-    this.spawnFlock(biome.signatureEnemy, 1);
+    this.spawnFlock('moth', 4);
+    this.spawnFlock('crow', 3);
+    this.spawnFlock(biome.signatureEnemy, 2);
+    this.spawnFlock('caster', 1);
 
     // Starting Boon Sanctuary upgrade: immediate bonus Draft right at 00:00!
     if (this.run.pendingStartingDrafts > 0) {
@@ -3197,25 +3202,44 @@ export class LumenWeaveEngine {
     }
   }
 
+  /** Continuous time-based difficulty curve that escalates HP, speed, damage, and aggression */
+  private getTimeDifficulty(): {
+    hpMult: number;
+    spdMult: number;
+    dmgMult: number;
+    cdMult: number;
+    projSpdMult: number;
+  } {
+    const mins = this.run.runSec / 60;
+    const asc = this.run.ascensionLevel;
+    return {
+      hpMult: (1 + mins * 0.85 + mins * mins * 0.34) * (1 + asc * 0.3),
+      spdMult: Math.min(1.85, 1 + mins * 0.16) * (1 + asc * 0.06),
+      dmgMult: (1 + mins * 0.28) * (1 + asc * 0.12),
+      cdMult: Math.max(0.62, 1 - mins * 0.11),
+      projSpdMult: Math.min(1.55, 1 + mins * 0.12),
+    };
+  }
+
   private spawnFlock(kind: EnemyKind, count: number): void {
     const baseAngle = Math.random() * Math.PI * 2;
-    const dist = 330 + Math.random() * 60;
+    const dist = 310 + Math.random() * 60;
     const anchorX = this.run.player.x + Math.cos(baseAngle) * dist;
     const anchorY = this.run.player.y + Math.sin(baseAngle) * dist;
     const perpX = -Math.sin(baseAngle);
     const perpY = Math.cos(baseAngle);
-    const scale = 1 + this.run.runSec / 50;
+    const diff = this.getTimeDifficulty();
 
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * 26;
       const back = Math.abs(i - (count - 1) / 2) * 14;
       const x = anchorX + perpX * offset + Math.cos(baseAngle) * back;
       const y = anchorY + perpY * offset + Math.sin(baseAngle) * back;
-      this.pushEnemy(kind, x, y, scale);
+      this.pushEnemy(kind, x, y, diff.hpMult, diff.spdMult);
     }
   }
 
-  private pushEnemy(kind: EnemyKind, x: number, y: number, scale: number): void {
+  private pushEnemy(kind: EnemyKind, x: number, y: number, hpScale: number, spdScale = 1): void {
     const base = {
       id: this.nextId++,
       kind,
@@ -3223,7 +3247,7 @@ export class LumenWeaveEngine {
       kbVx: 0,
       kbVy: 0,
       aiState: 'approach' as const,
-      aiTimer: 1.5 + Math.random() * 1.4,
+      aiTimer: 1.1 + Math.random() * 1.1,
       x,
       y,
       vx: 0,
@@ -3236,9 +3260,8 @@ export class LumenWeaveEngine {
       shootCd: 0,
     };
 
-    const ascHpMult = 1 + this.run.ascensionLevel * 0.28;
-    const ascSpdMult = 1 + this.run.ascensionLevel * 0.05;
-    const totalScale = scale * ascHpMult;
+    const totalScale = hpScale;
+    const spdMult = spdScale;
 
     if (kind === 'boss') {
       const variants: BossVariant[] = ['serpent', 'boar', 'mantis'];
@@ -3254,153 +3277,180 @@ export class LumenWeaveEngine {
       };
       const variant = variants[this.bossCount % variants.length];
       this.bossCount += 1;
-      const hp = Math.round(145 * totalScale);
+      const hp = Math.round(240 * totalScale);
       this.run.enemies.push({
         ...base,
         bossVariant: variant,
         bossTail: variant === 'serpent' ? Array.from({ length: 12 }, () => ({ x, y })) : undefined,
         chargePhase: variant === 'boar' ? 'idle' : undefined,
-        chargeTimer: variant === 'boar' ? 2.4 : undefined,
+        chargeTimer: variant === 'boar' ? 1.8 : undefined,
         r: variant === 'boar' ? 30 : 26,
         hp,
         maxHp: hp,
-        speed: (variant === 'mantis' ? 62 : variant === 'serpent' ? 54 : 44) * ascSpdMult,
+        speed: (variant === 'mantis' ? 76 : variant === 'serpent' ? 68 : 56) * spdMult,
         color: colors[variant],
         xpValue: 0,
-        shootCd: 2.0,
+        shootCd: 1.4,
       });
       this.events.emit({ type: 'boss_spawn', name: names[variant] });
     } else if (kind === 'beetle') {
-      const hp = Math.round(24 * totalScale);
-      this.run.enemies.push({ ...base, r: 17, hp, maxHp: hp, speed: 44 * ascSpdMult, color: 0xa855f7, xpValue: 15 });
+      const hp = Math.round(38 * totalScale);
+      this.run.enemies.push({ ...base, r: 17, hp, maxHp: hp, speed: 58 * spdMult, color: 0xa855f7, xpValue: 15 });
     } else if (kind === 'splitter') {
-      const hp = Math.round(16 * totalScale);
-      this.run.enemies.push({ ...base, r: 15, hp, maxHp: hp, speed: 48 * ascSpdMult, color: 0x2dd4bf, xpValue: 11 });
+      const hp = Math.round(25 * totalScale);
+      this.run.enemies.push({ ...base, r: 15, hp, maxHp: hp, speed: 64 * spdMult, color: 0x2dd4bf, xpValue: 11 });
     } else if (kind === 'caster') {
-      const hp = Math.round(14 * totalScale);
+      const hp = Math.round(22 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 14,
         hp,
         maxHp: hp,
-        speed: 52 * ascSpdMult,
+        speed: 68 * spdMult,
         color: 0xfb923c,
         xpValue: 13,
-        aiTimer: 1.6 + Math.random(),
+        aiTimer: 1.1 + Math.random() * 0.7,
       });
     } else if (kind === 'mite') {
-      const hp = Math.round(3.5 * totalScale);
-      this.run.enemies.push({ ...base, r: 7.5, hp, maxHp: hp, speed: 94 * ascSpdMult, color: 0x5eead4, xpValue: 3 });
+      const hp = Math.round(6 * totalScale);
+      this.run.enemies.push({ ...base, r: 7.5, hp, maxHp: hp, speed: 110 * spdMult, color: 0x5eead4, xpValue: 3 });
     } else if (kind === 'bramble') {
-      const hp = Math.round(20 * totalScale);
+      const hp = Math.round(32 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 16,
         hp,
         maxHp: hp,
-        speed: 56 * ascSpdMult,
+        speed: 72 * spdMult,
         color: 0x34d399,
         xpValue: 14,
-        aiTimer: 1.5 + Math.random() * 0.9,
+        aiTimer: 1.1 + Math.random() * 0.7,
       });
     } else if (kind === 'pulsar') {
-      const hp = Math.round(17 * totalScale);
+      const hp = Math.round(27 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 15,
         hp,
         maxHp: hp,
-        speed: 54 * ascSpdMult,
+        speed: 68 * spdMult,
         color: 0xa78bfa,
         xpValue: 15,
-        aiTimer: 1.8 + Math.random() * 0.8,
+        aiTimer: 1.2 + Math.random() * 0.7,
       });
     } else if (kind === 'nautilus') {
-      const hp = Math.round(18 * totalScale);
+      const hp = Math.round(28 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 15.5,
         hp,
         maxHp: hp,
-        speed: 68 * ascSpdMult,
+        speed: 82 * spdMult,
         color: 0x2dd4bf,
         xpValue: 14,
-        aiTimer: 1.9 + Math.random() * 0.8,
+        aiTimer: 1.3 + Math.random() * 0.7,
       });
     } else if (kind === 'oni_mask') {
-      const hp = Math.round(15 * totalScale);
+      const hp = Math.round(24 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 14,
         hp,
         maxHp: hp,
-        speed: 66 * ascSpdMult,
+        speed: 80 * spdMult,
         color: 0xf472b6,
         xpValue: 15,
-        aiTimer: 2.0 + Math.random() * 0.9,
+        aiTimer: 1.3 + Math.random() * 0.7,
       });
     } else if (kind === 'sun_golem') {
-      const hp = Math.round(26 * totalScale);
+      const hp = Math.round(40 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 17.5,
         hp,
         maxHp: hp,
-        speed: 48 * ascSpdMult,
+        speed: 62 * spdMult,
         color: 0xfbbf24,
         xpValue: 16,
-        aiTimer: 2.2 + Math.random() * 0.8,
+        aiTimer: 1.5 + Math.random() * 0.7,
       });
     } else if (kind === 'crow') {
-      const hp = Math.round(8 * totalScale);
+      const hp = Math.round(13 * totalScale);
       this.run.enemies.push({
         ...base,
         r: 11.5,
         hp,
         maxHp: hp,
-        speed: 82 * ascSpdMult,
+        speed: 102 * spdMult,
         color: 0xfb7185,
         xpValue: 9,
-        aiTimer: 1.2 + Math.random() * 0.8,
+        aiTimer: 0.9 + Math.random() * 0.6,
       });
     } else {
       const biome = getMapDefinition(this.run.mapId);
-      const hp = Math.round(5.5 * totalScale);
-      this.run.enemies.push({ ...base, r: 12, hp, maxHp: hp, speed: 58 * ascSpdMult, color: biome.enemyTint, xpValue: 6 });
+      const hp = Math.round(9 * totalScale);
+      this.run.enemies.push({ ...base, r: 12, hp, maxHp: hp, speed: 76 * spdMult, color: biome.enemyTint, xpValue: 6 });
     }
   }
 
   private updateWaveSpawning(dt: number): void {
     this.spawnCd -= dt;
     const swarmFest = this.run.dailyChallenge?.mutatorId === 'swarm_fest';
-    const cap = swarmFest ? 96 : 80;
+    const mins = this.run.runSec / 60;
+    const cap = Math.min(145, Math.round((swarmFest ? 105 : 85) + this.run.runSec * 0.28));
+    const bonusCount = Math.floor(this.run.runSec / 45);
+
     if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
-      this.spawnCd = Math.max(0.38, (swarmFest ? 1.12 : 1.48) - this.run.runSec * 0.006);
+      this.spawnCd = Math.max(0.28, (swarmFest ? 0.74 : 0.98) - this.run.runSec * 0.0042);
       const biome = getMapDefinition(this.run.mapId);
       const roster = biome.biomeRoster;
-      const r = Math.random();
-      if (this.run.runSec > 8 && r < 0.28) {
-        // Biome-Exclusive Signature Enemy!
-        this.spawnFlock(biome.signatureEnemy, swarmFest ? 3 : 2);
-      } else if (this.run.runSec > 20 && r < 0.48) {
-        this.spawnFlock(roster[2] ?? 'beetle', swarmFest ? 3 : 2);
-      } else if (this.run.runSec > 14 && r < 0.66) {
-        this.spawnFlock(roster[3] ?? 'splitter', swarmFest ? 3 : 2);
-      } else if (this.run.runSec > 12 && r < 0.78) {
-        this.spawnFlock('crow', swarmFest ? 4 : 3);
-      } else {
-        this.spawnFlock('moth', swarmFest ? 7 : this.run.runSec > 40 ? 5 : 4);
+
+      const spawnPack = () => {
+        const r = Math.random();
+        if (r < 0.26) {
+          this.spawnFlock(biome.signatureEnemy, (swarmFest ? 3 : 2) + Math.min(3, bonusCount));
+        } else if (r < 0.44) {
+          this.spawnFlock(roster[2] ?? 'beetle', (swarmFest ? 3 : 2) + Math.min(2, bonusCount));
+        } else if (r < 0.6) {
+          this.spawnFlock(roster[3] ?? 'splitter', (swarmFest ? 3 : 2) + Math.min(2, bonusCount));
+        } else if (r < 0.78) {
+          this.spawnFlock('crow', (swarmFest ? 5 : 4) + Math.min(4, bonusCount));
+        } else {
+          this.spawnFlock('moth', (swarmFest ? 8 : 6) + Math.min(5, bonusCount));
+        }
+      };
+
+      spawnPack();
+      // Escalating multi-flank pincer pressure after 40s!
+      if (this.run.runSec > 40 && Math.random() < Math.min(0.65, 0.2 + mins * 0.12)) {
+        spawnPack();
       }
+    }
+
+    // Periodic coordinated Wave Surges creating intense difficulty spikes!
+    this.surgeCd -= dt;
+    if (this.surgeCd <= 0 && this.run.enemies.length < cap + 15) {
+      this.surgeCd = Math.max(22, 36 - mins * 3.2);
+      const biome = getMapDefinition(this.run.mapId);
+      const roster = biome.biomeRoster;
+      this.spawnFlock('crow', 4 + Math.min(4, bonusCount));
+      this.spawnFlock(biome.signatureEnemy, 2 + Math.min(3, bonusCount));
+      this.spawnFlock(roster[2] ?? 'beetle', 2 + Math.min(2, bonusCount));
     }
 
     this.bossCd -= dt;
     if (this.bossCd <= 0) {
-      this.bossCd = this.run.dailyChallenge?.mutatorId === 'boss_rush' ? 26 : 52;
+      this.bossCd =
+        this.run.dailyChallenge?.mutatorId === 'boss_rush'
+          ? Math.max(16, 22 - mins * 1.5)
+          : Math.max(24, 44 - mins * 4.5);
       this.spawnFlock('boss', 1);
     }
   }
 
   private updateEnemies(dt: number): void {
+    const diff = this.getTimeDifficulty();
+    const rushMult = Math.min(1.4, diff.spdMult);
     for (let i = this.run.enemies.length - 1; i >= 0; i--) {
       const en = this.run.enemies[i];
       if (en.hp <= 0) {
@@ -3426,7 +3476,7 @@ export class LumenWeaveEngine {
       const ang = Math.atan2(dy, dx);
       en.rot = ang;
 
-      const grace = dist < 44 && en.kind !== 'boss' ? 0.82 : 1;
+      const grace = 1;
       const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
       const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
       let springSlow = 1;
@@ -3449,13 +3499,13 @@ export class LumenWeaveEngine {
 
       if (en.kind === 'crow') {
         // Rift Crow: approach -> lock on with red telegraph -> high-speed dive -> recover!
-        en.aiTimer = (en.aiTimer ?? 1.2) - dt;
+        en.aiTimer = (en.aiTimer ?? 1.0) - dt;
         if (en.aiState === 'approach') {
           en.x += (dx / dist) * en.speed * moveMult * dt;
           en.y += (dy / dist) * en.speed * moveMult * dt;
-          if (dist < 210 && en.aiTimer <= 0) {
+          if (dist < 235 && en.aiTimer <= 0) {
             en.aiState = 'telegraph';
-            en.aiTimer = 0.62;
+            en.aiTimer = 0.52 * diff.cdMult;
             en.aimDirX = dx / dist;
             en.aimDirY = dy / dist;
           }
@@ -3463,43 +3513,43 @@ export class LumenWeaveEngine {
           en.rot = Math.atan2(en.aimDirY ?? 0, en.aimDirX ?? 1);
           if (en.aiTimer <= 0) {
             en.aiState = 'action';
-            en.aiTimer = 0.46;
+            en.aiTimer = 0.48;
           }
         } else if (en.aiState === 'action') {
           en.rot = Math.atan2(en.aimDirY ?? 0, en.aimDirX ?? 1);
-          en.x += (en.aimDirX ?? 0) * 310 * timeSlow * dt;
-          en.y += (en.aimDirY ?? 0) * 310 * timeSlow * dt;
+          en.x += (en.aimDirX ?? 0) * 350 * rushMult * timeSlow * dt;
+          en.y += (en.aimDirY ?? 0) * 350 * rushMult * timeSlow * dt;
           if (en.aiTimer <= 0) {
             en.aiState = 'recover';
-            en.aiTimer = 0.75;
+            en.aiTimer = 0.55 * diff.cdMult;
           }
         } else {
-          en.x += (en.aimDirX ?? 0) * 45 * timeSlow * dt;
-          en.y += (en.aimDirY ?? 0) * 45 * timeSlow * dt;
+          en.x += (en.aimDirX ?? 0) * 55 * timeSlow * dt;
+          en.y += (en.aimDirY ?? 0) * 55 * timeSlow * dt;
           if (en.aiTimer <= 0) {
             en.aiState = 'approach';
-            en.aiTimer = 1.6;
+            en.aiTimer = 1.25 * diff.cdMult;
           }
         }
       } else if (en.kind === 'caster') {
-        // Lantern Wraith: kites smoothly at ~170px, charges lantern, fires slow cursed orbs!
-        en.aiTimer = (en.aiTimer ?? 1.8) - dt;
+        // Lantern Wraith: kites smoothly & fires escalating cursed orbs!
+        en.aiTimer = (en.aiTimer ?? 1.4) - dt;
         const desiredDist = 175;
         if (en.aiState === 'telegraph') {
-          // Hover while lantern flares bright
-          en.x += -Math.sin(ang) * 28 * moveMult * dt;
-          en.y += Math.cos(ang) * 28 * moveMult * dt;
+          en.x += -Math.sin(ang) * 32 * moveMult * dt;
+          en.y += Math.cos(ang) * 32 * moveMult * dt;
           if (en.aiTimer <= 0) {
             en.aiState = 'approach';
-            en.aiTimer = 2.6;
+            en.aiTimer = 2.0 * diff.cdMult;
+            const pSpd = 142 * diff.projSpdMult;
             this.run.projectiles.push({
               id: this.nextId++,
               x: en.x + Math.cos(ang) * 14,
               y: en.y + Math.sin(ang) * 14,
-              vx: Math.cos(ang) * 112,
-              vy: Math.sin(ang) * 112,
-              r: 5.5,
-              dmg: 11,
+              vx: Math.cos(ang) * pSpd,
+              vy: Math.sin(ang) * pSpd,
+              r: 5.8,
+              dmg: Math.round(15 * diff.dmgMult),
               color: 0xfb923c,
               life: 3.4,
               homing: false,
@@ -3514,71 +3564,72 @@ export class LumenWeaveEngine {
           const strafeDir = en.id % 2 === 0 ? 1 : -1;
           en.x += (Math.cos(ang) * radial - Math.sin(ang) * 0.65 * strafeDir) * en.speed * moveMult * dt;
           en.y += (Math.sin(ang) * radial + Math.cos(ang) * 0.65 * strafeDir) * en.speed * moveMult * dt;
-          if (dist < 260 && en.aiTimer <= 0) {
+          if (dist < 285 && en.aiTimer <= 0) {
             en.aiState = 'telegraph';
-            en.aiTimer = 0.72;
+            en.aiTimer = 0.62 * diff.cdMult;
           }
         }
       } else if (en.kind === 'splitter') {
         // Void Jelly: rhythmic jellyfish pulse-thrust propulsion!
-        const pulseThrust = 0.45 + 0.95 * Math.max(0, Math.sin(this.run.runSec * 6 + en.animPhase));
+        const pulseThrust = 0.55 + 0.95 * Math.max(0, Math.sin(this.run.runSec * 6.5 + en.animPhase));
         en.x += (dx / dist) * en.speed * pulseThrust * moveMult * dt;
         en.y += (dy / dist) * en.speed * pulseThrust * moveMult * dt;
       } else if (en.kind === 'beetle') {
-        // Obsidian Scarab: opens shell & scuttles 45% faster below half HP!
-        const enragedBoost = en.hp < en.maxHp * 0.52 ? 1.45 : 1;
+        // Obsidian Scarab: opens shell & scuttles 55% faster below half HP!
+        const enragedBoost = en.hp < en.maxHp * 0.52 ? 1.55 : 1;
         en.x += (dx / dist) * en.speed * enragedBoost * moveMult * dt;
         en.y += (dy / dist) * en.speed * enragedBoost * moveMult * dt;
       } else if (en.kind === 'moth') {
         // Wisp-Moth: graceful sinusoidal fluttering weave!
-        const weaveAng = ang + Math.sin(this.run.runSec * 4.2 + en.animPhase) * 0.42;
+        const weaveAng = ang + Math.sin(this.run.runSec * 4.2 + en.animPhase) * 0.36;
         en.rot = weaveAng;
         en.x += Math.cos(weaveAng) * en.speed * grace * moveMult * dt;
         en.y += Math.sin(weaveAng) * en.speed * grace * moveMult * dt;
       } else if (en.kind === 'mite') {
-        const skitter = ang + Math.sin(this.run.runSec * 9 + en.animPhase) * 0.35;
+        const skitter = ang + Math.sin(this.run.runSec * 9 + en.animPhase) * 0.32;
         en.rot = skitter;
         en.x += Math.cos(skitter) * en.speed * grace * moveMult * dt;
         en.y += Math.sin(skitter) * en.speed * grace * moveMult * dt;
       } else if (en.kind === 'bramble') {
         // Whispering Grove: Bramble Stalker surges in thorny root-lunges!
-        en.aiTimer = (en.aiTimer ?? 1.6) - dt;
+        en.aiTimer = (en.aiTimer ?? 1.3) - dt;
         if (en.aiState === 'action') {
-          en.x += (dx / dist) * en.speed * 1.95 * moveMult * dt;
-          en.y += (dy / dist) * en.speed * 1.95 * moveMult * dt;
+          en.x += (dx / dist) * en.speed * 2.1 * moveMult * dt;
+          en.y += (dy / dist) * en.speed * 2.1 * moveMult * dt;
           if (en.aiTimer <= 0) {
             en.aiState = 'approach';
-            en.aiTimer = 1.9;
+            en.aiTimer = 1.55 * diff.cdMult;
           }
         } else {
-          en.x += (dx / dist) * en.speed * 0.85 * moveMult * dt;
-          en.y += (dy / dist) * en.speed * 0.85 * moveMult * dt;
-          if (dist < 220 && en.aiTimer <= 0) {
+          en.x += (dx / dist) * en.speed * 0.9 * moveMult * dt;
+          en.y += (dy / dist) * en.speed * 0.9 * moveMult * dt;
+          if (dist < 245 && en.aiTimer <= 0) {
             en.aiState = 'action';
-            en.aiTimer = 0.6;
+            en.aiTimer = 0.65;
             this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 46, color: 0x34d399 });
           }
         }
       } else if (en.kind === 'pulsar') {
         // Astral Nebula: Nebula Pulsar orbits & fires a 3-orb cosmic spread!
-        en.aiTimer = (en.aiTimer ?? 1.9) - dt;
+        en.aiTimer = (en.aiTimer ?? 1.5) - dt;
         const desiredDist = 185;
         if (en.aiState === 'telegraph') {
-          en.x += -Math.sin(ang) * 35 * moveMult * dt;
-          en.y += Math.cos(ang) * 35 * moveMult * dt;
+          en.x += -Math.sin(ang) * 38 * moveMult * dt;
+          en.y += Math.cos(ang) * 38 * moveMult * dt;
           if (en.aiTimer <= 0) {
             en.aiState = 'approach';
-            en.aiTimer = 2.8;
-            for (const off of [-0.32, 0, 0.32]) {
+            en.aiTimer = 2.2 * diff.cdMult;
+            const pSpd = 142 * diff.projSpdMult;
+            for (const off of [-0.3, 0, 0.3]) {
               const a = ang + off;
               this.run.projectiles.push({
                 id: this.nextId++,
                 x: en.x + Math.cos(a) * 14,
                 y: en.y + Math.sin(a) * 14,
-                vx: Math.cos(a) * 116,
-                vy: Math.sin(a) * 116,
-                r: 5.5,
-                dmg: 11,
+                vx: Math.cos(a) * pSpd,
+                vy: Math.sin(a) * pSpd,
+                r: 5.8,
+                dmg: Math.round(15 * diff.dmgMult),
                 color: 0xe879f9,
                 life: 3.1,
                 homing: false,
@@ -3594,32 +3645,33 @@ export class LumenWeaveEngine {
           const dir = en.id % 2 === 0 ? 1 : -1;
           en.x += (Math.cos(ang) * radial - Math.sin(ang) * 0.72 * dir) * en.speed * moveMult * dt;
           en.y += (Math.sin(ang) * radial + Math.cos(ang) * 0.72 * dir) * en.speed * moveMult * dt;
-          if (dist < 265 && en.aiTimer <= 0) {
+          if (dist < 285 && en.aiTimer <= 0) {
             en.aiState = 'telegraph';
-            en.aiTimer = 0.78;
+            en.aiTimer = 0.66 * diff.cdMult;
           }
         }
       } else if (en.kind === 'nautilus') {
         // Sunken Sanctum: Abyssal Nautilus jet-spirals around the player & vents aqua orbs!
-        en.aiTimer = (en.aiTimer ?? 2.0) - dt;
+        en.aiTimer = (en.aiTimer ?? 1.6) - dt;
         const spiralSign = en.id % 2 === 0 ? 1 : -1;
-        const spiralAng = ang + spiralSign * 0.62;
-        const jet = 0.65 + 0.7 * Math.max(0, Math.sin(this.run.runSec * 5.2 + en.animPhase));
+        const spiralAng = ang + spiralSign * 0.56;
+        const jet = 0.72 + 0.72 * Math.max(0, Math.sin(this.run.runSec * 5.6 + en.animPhase));
         en.rot = spiralAng;
         en.x += Math.cos(spiralAng) * en.speed * jet * moveMult * dt;
         en.y += Math.sin(spiralAng) * en.speed * jet * moveMult * dt;
-        if (dist < 235 && en.aiTimer <= 0) {
-          en.aiTimer = 2.7;
+        if (dist < 260 && en.aiTimer <= 0) {
+          en.aiTimer = 2.15 * diff.cdMult;
+          const pSpd = 148 * diff.projSpdMult;
           for (const off of [-0.2, 0.2]) {
             const a = ang + off;
             this.run.projectiles.push({
               id: this.nextId++,
               x: en.x,
               y: en.y,
-              vx: Math.cos(a) * 122,
-              vy: Math.sin(a) * 122,
-              r: 5,
-              dmg: 10,
+              vx: Math.cos(a) * pSpd,
+              vy: Math.sin(a) * pSpd,
+              r: 5.5,
+              dmg: Math.round(14 * diff.dmgMult),
               color: 0x2dd4bf,
               life: 2.9,
               homing: false,
@@ -3632,13 +3684,13 @@ export class LumenWeaveEngine {
         }
       } else if (en.kind === 'oni_mask') {
         // Sakura Twilight: Kitsune-Oni Mask shimmers then phase-blinks along a flanking angle!
-        en.aiTimer = (en.aiTimer ?? 2.1) - dt;
+        en.aiTimer = (en.aiTimer ?? 1.6) - dt;
         if (en.aiState === 'telegraph') {
           if (en.aiTimer <= 0) {
             en.aiState = 'approach';
-            en.aiTimer = 2.6;
-            const flank = ang + (en.id % 2 === 0 ? 0.68 : -0.68);
-            const jump = Math.min(105, Math.max(0, dist - 95));
+            en.aiTimer = 2.05 * diff.cdMult;
+            const flank = ang + (en.id % 2 === 0 ? 0.62 : -0.62);
+            const jump = Math.min(120, Math.max(0, dist - 82));
             this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 8 });
             en.x += Math.cos(flank) * jump;
             en.y += Math.sin(flank) * jump;
@@ -3647,66 +3699,65 @@ export class LumenWeaveEngine {
         } else {
           en.x += (dx / dist) * en.speed * moveMult * dt;
           en.y += (dy / dist) * en.speed * moveMult * dt;
-          if (dist < 240 && dist > 115 && en.aiTimer <= 0) {
+          if (dist < 255 && dist > 105 && en.aiTimer <= 0) {
             en.aiState = 'telegraph';
-            en.aiTimer = 0.55;
+            en.aiTimer = 0.48 * diff.cdMult;
           }
         }
       } else if (en.kind === 'sun_golem') {
         // Solar Citadel: Solar Sentinel charges a glowing radial Solar Nova ring!
-        en.aiTimer = (en.aiTimer ?? 2.2) - dt;
+        en.aiTimer = (en.aiTimer ?? 1.7) - dt;
         if (en.aiState === 'telegraph') {
-          en.x += (dx / dist) * en.speed * 0.25 * moveMult * dt;
-          en.y += (dy / dist) * en.speed * 0.25 * moveMult * dt;
+          en.x += (dx / dist) * en.speed * 0.3 * moveMult * dt;
+          en.y += (dy / dist) * en.speed * 0.3 * moveMult * dt;
           if (en.aiTimer <= 0) {
             en.aiState = 'approach';
-            en.aiTimer = 2.9;
-            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 86, color: 0xf97316 });
+            en.aiTimer = 2.35 * diff.cdMult;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 92, color: 0xf97316 });
             this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde047, count: 12 });
-            if (this.run.player.invulnSec <= 0 && dist < 82) {
-              this.hurtPlayer(14);
+            if (this.run.player.invulnSec <= 0 && dist < 88) {
+              this.hurtPlayer(Math.round(19 * diff.dmgMult));
             }
           }
         } else {
           en.x += (dx / dist) * en.speed * moveMult * dt;
           en.y += (dy / dist) * en.speed * moveMult * dt;
-          if (dist < 135 && en.aiTimer <= 0) {
+          if (dist < 150 && en.aiTimer <= 0) {
             en.aiState = 'telegraph';
-            en.aiTimer = 0.85;
+            en.aiTimer = 0.72 * diff.cdMult;
           }
         }
       } else if (en.kind === 'boss' && en.bossVariant === 'boar') {
         // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge!
-        en.chargeTimer = (en.chargeTimer ?? 2.2) - dt;
+        en.chargeTimer = (en.chargeTimer ?? 1.7) - dt;
         if (en.chargePhase === 'idle') {
           en.x += (dx / dist) * en.speed * moveMult * dt;
           en.y += (dy / dist) * en.speed * moveMult * dt;
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'telegraph';
-            en.chargeTimer = 0.9;
+            en.chargeTimer = 0.75 * diff.cdMult;
             en.chargeDirX = dx / dist;
             en.chargeDirY = dy / dist;
           }
         } else if (en.chargePhase === 'telegraph') {
-          // Hold position while red telegraph lane warns the player!
           en.rot = Math.atan2(en.chargeDirY ?? 0, en.chargeDirX ?? 1);
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'charging';
-            en.chargeTimer = 0.65;
-            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 85, color: 0xf97316 });
+            en.chargeTimer = 0.68;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 92, color: 0xf97316 });
           }
         } else if (en.chargePhase === 'charging') {
-          en.x += (en.chargeDirX ?? 0) * 320 * timeSlow * dt;
-          en.y += (en.chargeDirY ?? 0) * 320 * timeSlow * dt;
+          en.x += (en.chargeDirX ?? 0) * 365 * rushMult * timeSlow * dt;
+          en.y += (en.chargeDirY ?? 0) * 365 * rushMult * timeSlow * dt;
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'idle';
-            en.chargeTimer = 2.8;
-            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 95, color: 0xf97316 });
+            en.chargeTimer = 2.1 * diff.cdMult;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 102, color: 0xf97316 });
           }
         }
       } else if (en.kind === 'boss' && en.bossVariant === 'serpent') {
         // Masked Serpent: sinuous weaving slither + multi-segment trailing body!
-        const weave = Math.sin(this.run.runSec * 3.4) * 0.55;
+        const weave = Math.sin(this.run.runSec * 3.8) * 0.52;
         const moveAng = ang + weave;
         en.rot = moveAng;
         en.x += Math.cos(moveAng) * en.speed * moveMult * dt;
@@ -3729,17 +3780,18 @@ export class LumenWeaveEngine {
         }
         en.shootCd -= dt;
         if (en.shootCd <= 0) {
-          en.shootCd = 2.3;
+          en.shootCd = 1.75 * diff.cdMult;
+          const pSpd = 138 * diff.projSpdMult;
           for (let k = -2; k <= 2; k++) {
-            const a = ang + k * 0.24;
+            const a = ang + k * 0.23;
             this.run.projectiles.push({
               id: this.nextId++,
               x: en.x,
               y: en.y,
-              vx: Math.cos(a) * 110,
-              vy: Math.sin(a) * 110,
-              r: 6,
-              dmg: 14,
+              vx: Math.cos(a) * pSpd,
+              vy: Math.sin(a) * pSpd,
+              r: 6.5,
+              dmg: Math.round(19 * diff.dmgMult),
               color: 0xfb7185,
               life: 3.8,
               homing: false,
@@ -3752,22 +3804,23 @@ export class LumenWeaveEngine {
         }
       } else if (en.kind === 'boss' && en.bossVariant === 'mantis') {
         // Void Mantis: agile strafing + twin crossing scythe crescents!
-        const strafe = ang + Math.sin(this.run.runSec * 2.2) * 0.65;
+        const strafe = ang + Math.sin(this.run.runSec * 2.5) * 0.62;
         en.x += Math.cos(strafe) * en.speed * moveMult * dt;
         en.y += Math.sin(strafe) * en.speed * moveMult * dt;
         en.shootCd -= dt;
         if (en.shootCd <= 0) {
-          en.shootCd = 1.9;
-          for (const off of [-0.22, 0.22]) {
+          en.shootCd = 1.45 * diff.cdMult;
+          const pSpd = 195 * diff.projSpdMult;
+          for (const off of [-0.24, 0, 0.24]) {
             const a = ang + off;
             this.run.projectiles.push({
               id: this.nextId++,
               x: en.x,
               y: en.y,
-              vx: Math.cos(a) * 165,
-              vy: Math.sin(a) * 165,
+              vx: Math.cos(a) * pSpd,
+              vy: Math.sin(a) * pSpd,
               r: 12,
-              dmg: 16,
+              dmg: Math.round(21 * diff.dmgMult),
               color: 0xe879f9,
               life: 2.8,
               homing: false,
@@ -3799,7 +3852,7 @@ export class LumenWeaveEngine {
       }
 
       if (this.run.player.invulnSec <= 0 && dist < en.r + this.run.player.r) {
-        this.hurtPlayer(en.kind === 'boss' ? 20 : 11);
+        this.hurtPlayer(Math.round((en.kind === 'boss' ? 26 : 15) * diff.dmgMult));
       }
     }
   }
@@ -3972,11 +4025,11 @@ export class LumenWeaveEngine {
     }
 
     // Void Jelly splits into 3 skittering Void Mites on death!
-    if (en.kind === 'splitter' && this.run.enemies.length < 95) {
-      const scale = 1 + this.run.runSec / 50;
+    if (en.kind === 'splitter' && this.run.enemies.length < 130) {
+      const diff = this.getTimeDifficulty();
       for (let m = 0; m < 3; m++) {
         const a = (Math.PI * 2 * m) / 3 + Math.random() * 0.6;
-        this.pushEnemy('mite', en.x + Math.cos(a) * 18, en.y + Math.sin(a) * 18, scale);
+        this.pushEnemy('mite', en.x + Math.cos(a) * 18, en.y + Math.sin(a) * 18, diff.hpMult, diff.spdMult);
         const spawned = this.run.enemies[this.run.enemies.length - 1];
         if (spawned) {
           spawned.kbVx = Math.cos(a) * 140;
@@ -4047,7 +4100,7 @@ export class LumenWeaveEngine {
 
   private hurtPlayer(dmg: number): void {
     this.run.player.hp = Math.max(0, this.run.player.hp - dmg);
-    this.run.player.invulnSec = 0.6;
+    this.run.player.invulnSec = 0.48;
     this.events.emit({ type: 'player_hit', x: this.run.player.x, y: this.run.player.y });
     if (this.run.player.hp <= 0) {
       this.bankRunStats(1);

@@ -238,7 +238,11 @@ describe('LumenWeaveEngine unique character kits', () => {
     const shrine = run.mapObjects.find((o) => o.kind === 'shrine')!;
     run.player.x = shrine.x;
     run.player.y = shrine.y;
+    run.enemies = [];
     for (let i = 0; i < 60; i++) {
+      if (run.phase === 'draft' && run.draftChoices.length > 0) {
+        engine.pickDraftChoice(run.draftChoices[0].skillId);
+      }
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
     }
     expect(shrine.activated).toBe(true);
@@ -369,6 +373,8 @@ describe('LumenWeaveEngine unique character kits', () => {
 
     // 4. Aurelia (Celestial Archmage): Pyroblast Orb + Cataclysm Meteor + Arcane Trap Sigil
     const aurelia = engine.startRun('aurelia');
+    aurelia.player.hp = 999;
+    aurelia.player.maxHp = 999;
     aurelia.skills.aurelia_pillars = 2;
     aurelia.skills.aurelia_sigil = 2;
     aurelia.enemies[0].x = 130;
@@ -376,17 +382,24 @@ describe('LumenWeaveEngine unique character kits', () => {
     aurelia.enemies[0].hp = 500;
     let sawFireball = false;
     let sawMeteor = false;
+    let sawSigil = false;
     for (let i = 0; i < 70; i++) {
+      if (aurelia.phase === 'draft' && aurelia.draftChoices.length > 0) {
+        engine.pickDraftChoice(aurelia.draftChoices[0].skillId);
+      }
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
       if (aurelia.projectiles.some((p) => p.style === 'fireball' && (p.explodeR ?? 0) > 0)) sawFireball = true;
       if (aurelia.spellFx.some((fx) => fx.kind === 'meteor_drop')) sawMeteor = true;
+      if (aurelia.summons.some((s) => s.kind === 'sigil')) sawSigil = true;
     }
     expect(sawFireball).toBe(true);
     expect(sawMeteor).toBe(true);
-    expect(aurelia.summons.some((s) => s.kind === 'sigil')).toBe(true);
+    expect(sawSigil).toBe(true);
 
     // 5. Mizu (Cryomancer): Glacial Lance icicles + Blizzard zone + Glacial Shatter on chilled death
     const mizu = engine.startRun('mizu');
+    mizu.player.hp = 999;
+    mizu.player.maxHp = 999;
     mizu.skills.mizu_blizzard = 2;
     mizu.enemies[0].x = 90;
     mizu.enemies[0].y = 0;
@@ -394,26 +407,80 @@ describe('LumenWeaveEngine unique character kits', () => {
     mizu.enemies[0].soakedSec = 4;
     let sawIcicle = false;
     let sawShatter = false;
+    let sawBlizzard = false;
     for (let i = 0; i < 65; i++) {
+      if (mizu.phase === 'draft' && mizu.draftChoices.length > 0) {
+        engine.pickDraftChoice(mizu.draftChoices[0].skillId);
+      }
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
       if (mizu.projectiles.some((p) => p.style === 'icicle')) sawIcicle = true;
       if (mizu.spellFx.some((fx) => fx.kind === 'ice_shatter')) sawShatter = true;
+      if (mizu.zones.some((z) => z.kind === 'blizzard')) sawBlizzard = true;
     }
     expect(sawIcicle).toBe(true);
     expect(sawShatter).toBe(true);
-    expect(mizu.zones.some((z) => z.kind === 'blizzard')).toBe(true);
+    expect(sawBlizzard).toBe(true);
 
     // 6. Volt (Storm Artificer): Laser Prism + Arc Mines + Universal Build Keystones
     const volt = engine.startRun('volt');
+    volt.player.hp = 999;
+    volt.player.maxHp = 999;
     volt.skills.volt_prism = 2;
     volt.skills.volt_mines = 2;
     volt.skills.arcaneHaste = 3;
     volt.skills.titanReach = 2;
     volt.skills.reaperCrit = 2;
+    let sawPrism = false;
+    let sawMine = false;
     for (let i = 0; i < 70; i++) {
+      if (volt.phase === 'draft' && volt.draftChoices.length > 0) {
+        engine.pickDraftChoice(volt.draftChoices[0].skillId);
+      }
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (volt.summons.some((s) => s.kind === 'prism')) sawPrism = true;
+      if (volt.summons.some((s) => s.kind === 'arcMine')) sawMine = true;
+    }
+    expect(sawPrism).toBe(true);
+    expect(sawMine).toBe(true);
+  });
+
+  it('starts with an intense multi-archetype opening wave and escalates HP, speed & damage over time', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const early = engine.startRun('kori', false, 'whispering_grove');
+
+    // Immediate opening ambush at 0:00: moths + crows + ranged caster + biome signatures (>= 14 total!)
+    expect(early.enemies.length).toBeGreaterThanOrEqual(14);
+    expect(early.enemies.some((e) => e.kind === 'crow')).toBe(true);
+    expect(early.enemies.some((e) => e.kind === 'caster')).toBe(true);
+    expect(early.enemies.some((e) => e.kind === 'bramble')).toBe(true);
+
+    const earlyMoth = early.enemies.find((e) => e.kind === 'moth')!;
+    const earlyHp = earlyMoth.maxHp;
+    const earlySpeed = earlyMoth.speed;
+
+    // Fast-forward run time to 3:00 (180s), clear enemies, and let fresh waves spawn
+    early.runSec = 180;
+    early.enemies = [];
+    for (let i = 0; i < 40; i++) {
+      if (early.phase === 'draft' && early.draftChoices.length > 0) {
+        engine.pickDraftChoice(early.draftChoices[0].skillId);
+      }
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
     }
-    expect(volt.summons.some((s) => s.kind === 'prism')).toBe(true);
-    expect(volt.summons.some((s) => s.kind === 'arcMine')).toBe(true);
+    expect(early.enemies.length).toBeGreaterThan(0);
+
+    // Every newly spawned enemy at 3:00 must be dramatically tougher & faster than at 0:00
+    const lateSample = early.enemies[0];
+    expect(lateSample.maxHp).toBeGreaterThan(earlyHp * 4);
+    expect(lateSample.speed).toBeGreaterThan(earlySpeed * 1.1);
+
+    // Verify contact damage also scales up at 3:00 vs 0:00
+    early.player.hp = 100;
+    early.player.invulnSec = 0;
+    lateSample.x = early.player.x;
+    lateSample.y = early.player.y;
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    const dmgTakenAt3Min = 100 - early.player.hp;
+    expect(dmgTakenAt3Min).toBeGreaterThanOrEqual(24);
   });
 });
