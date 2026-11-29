@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { attachHaptics } from './audio/haptics';
 import { SynthEngine } from './audio/synthEngine';
 import type {
+  MapId,
   RibbonSkinId,
   RunState,
   SanctuaryUpgradeId,
@@ -359,6 +360,12 @@ export function App() {
             nextLoginDay={engine.getNextLoginDay()}
             onPlay={() => handleStartRun()}
             onPlayDaily={() => handleStartRun(undefined, true)}
+            onSelectMap={(mapId: MapId) => {
+              synth.unlock();
+              engine.selectMap(mapId);
+              synth.glass(5, 0.06);
+              syncUi();
+            }}
             onOpenSpirits={() => setModal('spirits')}
             onOpenShop={() => setModal('shop')}
             onOpenCodex={() => setModal('codex')}

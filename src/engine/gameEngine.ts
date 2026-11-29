@@ -1,6 +1,7 @@
 import { createEventBus } from '../core/eventBus';
 import { computeOfflineShrineEssence, createDefaultSave, loadSave, persistSave } from '../core/saveManager';
 import type {
+  ActiveMapEvent,
   BossVariant,
   ChestReward,
   DailyChallenge,
@@ -8,15 +9,20 @@ import type {
   EnemyEntity,
   EnemyKind,
   GameEventBus,
+  MapEventKind,
+  MapId,
+  MapObjectEntity,
+  MapObjectKind,
   RibbonSkinId,
   RunState,
   SanctuaryUpgradeId,
   SaveData,
+  ShrineBuffKind,
   SkillId,
   SpiritId,
   UserSettings,
 } from '../core/types';
-import { BIOMES, getBiomeIndexForTime } from '../data/biomes';
+import { BIOMES, getBiomeIndexForTime, getMapDefinition, getMapIndex } from '../data/biomes';
 import { getDailyChallenge, getDateKey, LOGIN_STREAK_REWARDS } from '../data/daily';
 import { MILESTONES } from '../data/milestones';
 import { RIBBON_SKINS } from '../data/ribbons';
@@ -89,6 +95,9 @@ export class LumenWeaveEngine {
   private spawnCd = 0;
   private bossCd = 52;
   private bossCount = 0;
+  private mapEventCd = 24;
+  private eventCounter = 0;
+  private startBiomeIndex = 0;
 
   // Per-kit ability cooldowns
   private cdPrimary = 0.4;
@@ -215,6 +224,13 @@ export class LumenWeaveEngine {
     return getDailyChallenge(dateKey);
   }
 
+  public selectMap(mapId: MapId): void {
+    this.save.selectedMap = mapId;
+    this.run.mapId = mapId;
+    this.run.biomeIndex = getMapIndex(mapId);
+    persistSave(this.save);
+  }
+
   public setSelectedAscension(level: number): number {
     const clamped = Math.max(0, Math.min(this.save.maxAscensionUnlocked, Math.floor(level)));
     this.save.selectedAscension = clamped;
@@ -225,19 +241,26 @@ export class LumenWeaveEngine {
   /**
    * Starts a normal or Daily Challenge run with the selected (or previewed) Spirit.
    */
-  public startRun(overrideSpiritId?: SpiritId, isDaily = false): RunState {
+  public startRun(overrideSpiritId?: SpiritId, isDaily = false, overrideMapId?: MapId): RunState {
     const spiritId = overrideSpiritId ?? this.save.selectedSpirit;
+    const mapId = overrideMapId ?? this.save.selectedMap;
     const daily = isDaily ? getDailyChallenge() : null;
-    this.run = this.createFreshRunState(spiritId, 'playing', daily);
+    this.startBiomeIndex = getMapIndex(mapId);
+    this.run = this.createFreshRunState(spiritId, 'playing', daily, mapId);
     this.spawnCd = 0.25;
     this.bossCd = daily?.mutatorId === 'boss_rush' ? 24 : 40;
     this.bossCount = 0;
+    this.mapEventCd = 22;
+    this.eventCounter = 0;
     this.cdPrimary = 0.4;
     this.cdSecondary = 1.4;
     this.cdTertiary = 1.0;
     this.cdRibbonZap = 0;
     this.cdPylonTick = 0;
     this.cdUltTick = 0;
+
+    // Seed interactive biome terrain & landmarks around the starting clearing
+    this.seedInitialMapObjects();
 
     // Choreographed welcoming V-flock
     this.spawnFlock('moth', 6);
@@ -257,6 +280,8 @@ export class LumenWeaveEngine {
     }
     this.run.phase = 'menu';
     this.run.spiritId = this.save.selectedSpirit;
+    this.run.mapId = this.save.selectedMap;
+    this.run.biomeIndex = getMapIndex(this.save.selectedMap);
   }
 
   public pauseRun(): void {
@@ -539,10 +564,21 @@ export class LumenWeaveEngine {
       }
     }
 
-    const nextBiome = getBiomeIndexForTime(this.run.runSec);
+    const nextBiome = getBiomeIndexForTime(this.run.runSec, this.startBiomeIndex);
     if (nextBiome !== this.run.biomeIndex) {
       this.run.biomeIndex = nextBiome;
+      this.run.mapId = BIOMES[nextBiome].id;
       this.events.emit({ type: 'biome_shift', biomeName: BIOMES[nextBiome].name });
+    }
+
+    if (this.run.shrineBuff) {
+      this.run.shrineBuff.remainingSec -= dt;
+      if (this.run.shrineBuff.remainingSec <= 0) {
+        this.run.shrineBuff = null;
+      }
+    }
+    if (this.run.slipstreamSec > 0) {
+      this.run.slipstreamSec = Math.max(0, this.run.slipstreamSec - dt);
     }
 
     if (this.run.flowTimerSec > 0) {
@@ -559,7 +595,15 @@ export class LumenWeaveEngine {
 
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
     const dailyOverclock = this.run.dailyChallenge?.mutatorId === 'overclock' ? 1.18 : 1;
-    const maxSpeed = spirit.baseSpeed * dailyOverclock * (1 + this.run.skills.swiftHarmony * 0.1);
+    const hasteMult = this.run.shrineBuff?.kind === 'haste' ? 1.3 : 1;
+    const slipBoost =
+      this.run.slipstreamSec > 0
+        ? this.run.mapId === 'astral_nebula' || this.run.mapId === 'sunken_sanctum'
+          ? 1.7
+          : 1.55
+        : 1;
+    const maxSpeed =
+      spirit.baseSpeed * dailyOverclock * hasteMult * slipBoost * (1 + this.run.skills.swiftHarmony * 0.1);
 
     if (input.active) {
       this.run.player.vx += (input.dx * maxSpeed - this.run.player.vx) * Math.min(1, dt * 11);
@@ -571,6 +615,9 @@ export class LumenWeaveEngine {
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.run.player.heading += diff * Math.min(1, dt * 12);
       }
+    } else if (this.run.slipstreamSec > 0) {
+      this.run.player.vx += (this.run.slipstreamDirX * maxSpeed * 0.8 - this.run.player.vx) * Math.min(1, dt * 6);
+      this.run.player.vy += (this.run.slipstreamDirY * maxSpeed * 0.8 - this.run.player.vy) * Math.min(1, dt * 6);
     } else {
       this.run.player.vx *= Math.pow(0.06, dt);
       this.run.player.vy *= Math.pow(0.06, dt);
@@ -578,6 +625,21 @@ export class LumenWeaveEngine {
 
     this.run.player.x += this.run.player.vx * dt;
     this.run.player.y += this.run.player.vy * dt;
+
+    // Smooth sliding collision against solid biome pillars (never traps player)
+    for (const obj of this.run.mapObjects) {
+      if (obj.kind !== 'pillar') continue;
+      const dx = this.run.player.x - obj.x;
+      const dy = this.run.player.y - obj.y;
+      const d = Math.hypot(dx, dy);
+      const minDist = this.run.player.r + obj.r;
+      if (d < minDist && d > 0.001) {
+        const nx = dx / d;
+        const ny = dy / d;
+        this.run.player.x = obj.x + nx * minDist;
+        this.run.player.y = obj.y + ny * minDist;
+      }
+    }
 
     // Sample Aurora Silk Ribbon & check Loop-Snap!
     const loopBonusSkill =
@@ -619,6 +681,8 @@ export class LumenWeaveEngine {
     else this.updateAureliaKit(dt);
 
     this.updateZones(dt);
+    this.updateMapObjects(dt);
+    this.updateMapEvents(dt);
     this.updateProjectiles(dt);
     this.updateEnemies(dt);
     this.updateGems(dt);
@@ -635,6 +699,7 @@ export class LumenWeaveEngine {
     spiritId: SpiritId,
     phase: RunState['phase'],
     dailyChallenge: DailyChallenge | null = null,
+    mapId: MapId = this.save.selectedMap,
   ): RunState {
     const spirit = SPIRIT_REGISTRY[spiritId];
     const maxHp = spirit.baseHp + this.save.upgrades.vitality * 25;
@@ -650,7 +715,14 @@ export class LumenWeaveEngine {
       dailyChallenge,
       dailyCompletedThisRun: false,
       runSec: 0,
-      biomeIndex: 0,
+      mapId,
+      biomeIndex: getMapIndex(mapId),
+      mapObjects: [],
+      activeEvent: null,
+      shrineBuff: null,
+      slipstreamSec: 0,
+      slipstreamDirX: 0,
+      slipstreamDirY: 0,
       kills: 0,
       bestSnap: 0,
       flowCombo: 1,
@@ -706,7 +778,8 @@ export class LumenWeaveEngine {
   }
 
   private damageMultiplier(): number {
-    return 1 + this.save.upgrades.astralMight * 0.2;
+    const furyMult = this.run.shrineBuff?.kind === 'fury' ? 1.45 : 1;
+    return (1 + this.save.upgrades.astralMight * 0.2) * furyMult;
   }
 
   // ===================== ACTIVE ULTIMATES =====================
@@ -1458,13 +1531,15 @@ export class LumenWeaveEngine {
       this.run.skills.sylva_sanctuary +
       this.run.skills.aurelia_eclipse;
     const dailySnapMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.4 : 1;
+    const sakuraSnapMult = this.run.mapId === 'sakura_shrine' ? 1.15 : 1;
     const snapDmg =
       (26 +
         this.save.upgrades.silkReach * 9 +
         this.run.skills.silkOverdrive * 8 +
         loopSkillLv * 12) *
       this.damageMultiplier() *
-      dailySnapMult;
+      dailySnapMult *
+      sakuraSnapMult;
 
     let hits = 0;
     for (const en of this.run.enemies) {
@@ -1474,17 +1549,43 @@ export class LumenWeaveEngine {
       }
     }
 
+    // Loop-Snapping interactive landmarks (Shrines & Crystals) & Event Fireflies!
+    let interactiveHits = 0;
+    for (let i = this.run.mapObjects.length - 1; i >= 0; i--) {
+      const obj = this.run.mapObjects[i];
+      if (!pointInPolygon(obj.x, obj.y, poly)) continue;
+      if (obj.kind === 'shrine' && !obj.activated) {
+        this.activateShrine(obj);
+        interactiveHits += 1;
+      } else if (obj.kind === 'crystal') {
+        this.shatterCrystal(obj, i);
+        interactiveHits += 1;
+      }
+    }
+
+    if (this.run.activeEvent?.kind === 'firefly_migration') {
+      const ev = this.run.activeEvent;
+      for (let i = ev.fireflies.length - 1; i >= 0; i--) {
+        const ff = ev.fireflies[i];
+        if (pointInPolygon(ff.x, ff.y, poly)) {
+          this.collectEventFirefly(ff, i);
+          interactiveHits += 1;
+        }
+      }
+    }
+
     for (const g of this.run.gems) {
       if (pointInPolygon(g.x, g.y, poly)) g.magnetized = true;
     }
 
-    if (hits > 0) {
+    const totalSnapped = hits + interactiveHits;
+    if (totalSnapped > 0) {
       this.save.totalSnaps += 1;
       this.run.flowCombo = Math.min(5, this.run.flowCombo + 1);
       this.run.flowTimerSec = 6.5;
-      if (hits > this.run.bestSnap) this.run.bestSnap = hits;
-      if (hits > this.save.bestSnap) this.save.bestSnap = hits;
-      this.addUltimateCharge(Math.min(0.32, 0.08 + hits * 0.028));
+      if (totalSnapped > this.run.bestSnap) this.run.bestSnap = totalSnapped;
+      if (totalSnapped > this.save.bestSnap) this.save.bestSnap = totalSnapped;
+      this.addUltimateCharge(Math.min(0.32, 0.08 + totalSnapped * 0.028));
 
       // Character-Unique Epic Loop-Snap Finishers!
       if (this.run.spiritId === 'kori') {
@@ -1619,7 +1720,7 @@ export class LumenWeaveEngine {
         x: center.x,
         y: center.y,
         poly,
-        hits,
+        hits: totalSnapped,
         combo: this.run.flowCombo,
         color: spirit.primaryColor,
         finisher: spirit.loopFinisherName,
@@ -1725,12 +1826,43 @@ export class LumenWeaveEngine {
             }
           }
         }
-      } else if (
-        this.run.player.invulnSec <= 0 &&
-        Math.hypot(p.x - this.run.player.x, p.y - this.run.player.y) < p.r + this.run.player.r
-      ) {
-        this.hurtPlayer(p.dmg);
-        remove = true;
+        // Friendly projectiles can shatter Resonance Crystals!
+        if (!remove) {
+          for (let ci = this.run.mapObjects.length - 1; ci >= 0; ci--) {
+            const obj = this.run.mapObjects[ci];
+            if (obj.kind !== 'crystal') continue;
+            if (Math.hypot(p.x - obj.x, p.y - obj.y) < obj.r + p.r + 3) {
+              obj.hp -= p.dmg;
+              obj.hitFlash = 1;
+              if (obj.hp <= 0) {
+                this.shatterCrystal(obj, ci);
+              }
+              if (p.pierce > 0) {
+                p.pierce -= 1;
+              } else {
+                remove = true;
+                break;
+              }
+            }
+          }
+        }
+      } else {
+        // Biome Pillars block hostile enemy projectiles for tactical cover!
+        for (const obj of this.run.mapObjects) {
+          if (obj.kind === 'pillar' && Math.hypot(p.x - obj.x, p.y - obj.y) < obj.r + p.r) {
+            this.events.emit({ type: 'burst', x: p.x, y: p.y, color: obj.color, count: 4 });
+            remove = true;
+            break;
+          }
+        }
+        if (
+          !remove &&
+          this.run.player.invulnSec <= 0 &&
+          Math.hypot(p.x - this.run.player.x, p.y - this.run.player.y) < p.r + this.run.player.r
+        ) {
+          this.hurtPlayer(p.dmg);
+          remove = true;
+        }
       }
 
       if (remove) this.run.projectiles.splice(i, 1);
@@ -1904,7 +2036,14 @@ export class LumenWeaveEngine {
       const grace = dist < 44 && en.kind !== 'boss' ? 0.82 : 1;
       const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
       const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
-      const moveMult = soakSlow * timeSlow;
+      let springSlow = 1;
+      for (const obj of this.run.mapObjects) {
+        if (obj.kind === 'spring' && obj.energy > 0 && Math.hypot(en.x - obj.x, en.y - obj.y) < obj.r) {
+          springSlow = 0.62;
+          break;
+        }
+      }
+      const moveMult = soakSlow * timeSlow * springSlow;
 
       // Smooth elastic knockback decay on every enemy
       if (Math.abs(en.kbVx) > 0.5 || Math.abs(en.kbVy) > 0.5) {
@@ -2116,6 +2255,21 @@ export class LumenWeaveEngine {
         en.y += (dy / dist) * en.speed * grace * moveMult * dt;
       }
 
+      // Smooth enemy collision push-out around solid Biome Pillars
+      if (en.kind !== 'boss') {
+        for (const obj of this.run.mapObjects) {
+          if (obj.kind !== 'pillar') continue;
+          const pdx = en.x - obj.x;
+          const pdy = en.y - obj.y;
+          const pd = Math.hypot(pdx, pdy);
+          const minD = en.r + obj.r;
+          if (pd < minD && pd > 0.001) {
+            en.x = obj.x + (pdx / pd) * minD;
+            en.y = obj.y + (pdy / pd) * minD;
+          }
+        }
+      }
+
       if (this.run.player.invulnSec <= 0 && dist < en.r + this.run.player.r) {
         this.hurtPlayer(en.kind === 'boss' ? 20 : 11);
       }
@@ -2123,7 +2277,11 @@ export class LumenWeaveEngine {
   }
 
   private updateGems(dt: number): void {
-    const pullR = 96 * (1 + this.save.upgrades.magnetPull * 0.28 + this.run.skills.swiftHarmony * 0.24);
+    const magnetBuffMult = this.run.shrineBuff?.kind === 'magnet' ? 2.2 : 1;
+    const pullR =
+      96 *
+      magnetBuffMult *
+      (1 + this.save.upgrades.magnetPull * 0.28 + this.run.skills.swiftHarmony * 0.24);
     for (let i = this.run.gems.length - 1; i >= 0; i--) {
       const g = this.run.gems[i];
       const dx = this.run.player.x - g.x;
@@ -2276,11 +2434,13 @@ export class LumenWeaveEngine {
     const spiritDef = SPIRIT_REGISTRY[this.run.spiritId];
     const dailyEssence = this.run.dailyChallenge?.mutatorId === 'swarm_fest' ? 1.5 : 1;
     const ascEssence = 1 + this.run.ascensionLevel * 0.35;
+    const mapEssence = this.run.mapId === 'solar_citadel' ? 1.15 : 1;
     const greed =
       (1 + this.save.upgrades.essenceGreed * 0.25 + (spiritDef.essenceBonus ?? 0)) *
       (1 + (this.run.flowCombo - 1) * 0.15) *
       dailyEssence *
-      ascEssence;
+      ascEssence *
+      mapEssence;
     this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
 
     if (en.kind === 'boss') {
@@ -2380,5 +2540,436 @@ export class LumenWeaveEngine {
 
   public getSkillDefinition(id: SkillId) {
     return SKILL_REGISTRY[id];
+  }
+
+  // ===================== INTERACTIVE MAP OBJECTS & TERRAIN =====================
+  private seedInitialMapObjects(): void {
+    const biome = getMapDefinition(this.run.mapId);
+    // Guarantee an inviting starting layout so players immediately see & feel interactive terrain!
+    this.spawnMapObject('shrine', 210, -140, biome.accentColor);
+    this.spawnMapObject('spring', -185, 130, biome.terrainColor);
+    this.spawnMapObject('current', 150, 175, biome.ambientColor);
+    this.spawnMapObject('crystal', -220, -155, biome.accentColor);
+    this.spawnMapObject('crystal', 260, 75, biome.gridColor);
+    this.spawnMapObject('pillar', -130, -250, biome.gridColor);
+    this.spawnMapObject('pillar', 290, -210, biome.gridColor);
+  }
+
+  private spawnMapObject(kind: MapObjectKind, x: number, y: number, color: number): MapObjectEntity {
+    const dirAng = Math.random() * Math.PI * 2;
+    const isSpring = kind === 'spring';
+    const isShrine = kind === 'shrine';
+    const isCurrent = kind === 'current';
+    const isCrystal = kind === 'crystal';
+    const r = isSpring ? 68 : isCurrent ? 58 : isShrine ? 34 : isCrystal ? 22 : 28;
+    const obj: MapObjectEntity = {
+      id: this.nextId++,
+      kind,
+      x,
+      y,
+      r,
+      dirX: Math.cos(dirAng),
+      dirY: Math.sin(dirAng),
+      hp: isCrystal ? 36 : 999,
+      maxHp: isCrystal ? 36 : 999,
+      energy: isSpring ? 60 : 0,
+      maxEnergy: isSpring ? 60 : 0,
+      activated: false,
+      charge: 0,
+      color,
+      animPhase: Math.random() * Math.PI * 2,
+      hitFlash: 0,
+    };
+    this.run.mapObjects.push(obj);
+    return obj;
+  }
+
+  private updateMapObjects(dt: number): void {
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const biome = getMapDefinition(this.run.mapId);
+
+    // Maintain a lively world of landmarks as the player explores
+    for (let i = this.run.mapObjects.length - 1; i >= 0; i--) {
+      const obj = this.run.mapObjects[i];
+      obj.hitFlash = Math.max(0, obj.hitFlash - dt * 6);
+      const dist = Math.hypot(px - obj.x, py - obj.y);
+
+      if (dist > 1180) {
+        this.run.mapObjects.splice(i, 1);
+        continue;
+      }
+
+      if (obj.kind === 'spring') {
+        if (dist < obj.r && obj.energy > 0) {
+          const healBonus = this.run.mapId === 'whispering_grove' ? 1.2 : 1;
+          const healRate = 9 * healBonus;
+          const drained = Math.min(obj.energy, healRate * dt);
+          obj.energy -= drained;
+          if (this.run.player.hp < this.run.player.maxHp) {
+            this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + drained);
+          }
+        } else if (obj.energy < obj.maxEnergy) {
+          obj.energy = Math.min(obj.maxEnergy, obj.energy + 3.2 * dt);
+        }
+      } else if (obj.kind === 'current') {
+        if (dist < obj.r) {
+          this.run.slipstreamSec = 1.15;
+          this.run.slipstreamDirX = obj.dirX;
+          this.run.slipstreamDirY = obj.dirY;
+        }
+      } else if (obj.kind === 'shrine' && !obj.activated) {
+        // Players can either Loop-Snap a Shrine instantly OR attune inside its rune ring!
+        if (dist < obj.r + 36) {
+          obj.charge = Math.min(1, obj.charge + dt / 2.2);
+          if (obj.charge >= 1) {
+            this.activateShrine(obj);
+          }
+        } else if (obj.charge > 0) {
+          obj.charge = Math.max(0, obj.charge - dt * 0.25);
+        }
+      } else if (obj.kind === 'crystal') {
+        // Active Ultimate dashing near a crystal shatters it automatically!
+        if (this.run.ultimateActiveSec > 0 && dist < obj.r + 48) {
+          this.shatterCrystal(obj, i);
+        }
+      }
+    }
+
+    // Replenish landmarks smoothly ahead of the player so the infinite world stays rich
+    const targetCount = 11;
+    if (this.run.mapObjects.length < targetCount) {
+      const moveHeading =
+        Math.hypot(this.run.player.vx, this.run.player.vy) > 20
+          ? Math.atan2(this.run.player.vy, this.run.player.vx)
+          : Math.random() * Math.PI * 2;
+      const spawnAng = moveHeading + (Math.random() - 0.5) * 2.4;
+      const spawnDist = 390 + Math.random() * 290;
+      const sx = px + Math.cos(spawnAng) * spawnDist;
+      const sy = py + Math.sin(spawnAng) * spawnDist;
+
+      // Avoid crowding existing objects
+      const tooClose = this.run.mapObjects.some((o) => Math.hypot(o.x - sx, o.y - sy) < 155);
+      if (!tooClose) {
+        const activeShrines = this.run.mapObjects.filter((o) => o.kind === 'shrine' && !o.activated).length;
+        const springs = this.run.mapObjects.filter((o) => o.kind === 'spring').length;
+        const pillars = this.run.mapObjects.filter((o) => o.kind === 'pillar').length;
+        const roll = Math.random();
+        let kind: MapObjectKind;
+        let color = biome.accentColor;
+
+        if (activeShrines < (this.run.mapId === 'whispering_grove' ? 2 : 1) && roll < 0.32) {
+          kind = 'shrine';
+          color = biome.accentColor;
+        } else if (springs < 2 && roll < 0.48) {
+          kind = 'spring';
+          color = biome.terrainColor;
+        } else if (pillars < 3 && roll < 0.66) {
+          kind = 'pillar';
+          color = biome.gridColor;
+        } else if (roll < 0.84) {
+          kind = 'crystal';
+          color = biome.accentColor;
+        } else {
+          kind = 'current';
+          color = biome.ambientColor;
+        }
+        this.spawnMapObject(kind, sx, sy, color);
+      }
+    }
+  }
+
+  private activateShrine(obj: MapObjectEntity): void {
+    if (obj.activated) return;
+    obj.activated = true;
+    obj.charge = 1;
+
+    const buffs: { kind: ShrineBuffKind; label: string; color: string }[] = [
+      { kind: 'fury', label: 'FURY +45% DMG', color: '#fb7185' },
+      { kind: 'haste', label: 'HASTE +30% SPD', color: '#38bdf8' },
+      { kind: 'magnet', label: 'MAGNET SURGE', color: '#fde047' },
+    ];
+    const picked = buffs[Math.floor(Math.random() * buffs.length)];
+    this.run.shrineBuff = {
+      kind: picked.kind,
+      label: picked.label,
+      remainingSec: 10,
+      color: picked.color,
+    };
+
+    // Purification blast + heal + treasure shower!
+    const blastDmg = 42 * this.damageMultiplier();
+    for (const en of this.enemyHash.queryRadius(obj.x, obj.y, 230)) {
+      this.damageEnemy(en, blastDmg);
+    }
+    this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 16);
+    this.addUltimateCharge(0.14);
+
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * 2 * k) / 6;
+      this.run.gems.push({
+        id: this.nextId++,
+        x: obj.x + Math.cos(a) * 32,
+        y: obj.y + Math.sin(a) * 32,
+        kind: k % 2 === 0 ? 'essence' : 'xp',
+        value: k % 2 === 0 ? 5 : 10,
+        magnetized: true,
+      });
+    }
+
+    this.events.emit({
+      type: 'shrine_activated',
+      x: obj.x,
+      y: obj.y,
+      buffLabel: picked.label,
+      color: obj.color,
+    });
+  }
+
+  private shatterCrystal(obj: MapObjectEntity, index: number): void {
+    this.run.mapObjects.splice(index, 1);
+    const crystalBonus = this.run.mapId === 'sunken_sanctum' ? 1.15 : 1;
+    const blastDmg = 26 * this.damageMultiplier();
+    for (const en of this.enemyHash.queryRadius(obj.x, obj.y, 130)) {
+      this.damageEnemy(en, blastDmg);
+    }
+
+    for (let k = 0; k < 5; k++) {
+      const a = (Math.PI * 2 * k) / 5 + Math.random() * 0.4;
+      this.run.gems.push({
+        id: this.nextId++,
+        x: obj.x + Math.cos(a) * 20,
+        y: obj.y + Math.sin(a) * 20,
+        kind: k < 2 ? 'essence' : 'xp',
+        value: k < 2 ? Math.round(4 * crystalBonus) : 8,
+        magnetized: false,
+      });
+    }
+
+    this.events.emit({
+      type: 'crystal_shattered',
+      x: obj.x,
+      y: obj.y,
+      color: obj.color,
+    });
+  }
+
+  // ===================== DYNAMIC TIMED MINI-EVENTS =====================
+  public triggerMapEvent(overrideKind?: MapEventKind): ActiveMapEvent {
+    const biome = getMapDefinition(this.run.mapId);
+    const cycle: MapEventKind[] = [biome.preferredEvent, 'firefly_migration', 'meteor_shower', 'ritual_circle'];
+    const kind = overrideKind ?? cycle[this.eventCounter % cycle.length];
+    this.eventCounter += 1;
+
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+
+    let ev: ActiveMapEvent;
+    if (kind === 'firefly_migration') {
+      ev = {
+        kind,
+        title: this.run.mapId === 'astral_nebula' ? 'Stardust Drift' : 'Golden Firefly Migration',
+        subtitle: 'Catch or Loop-Snap wisps for Essence & Ult!',
+        remainingSec: 14,
+        maxSec: 14,
+        x: px,
+        y: py,
+        r: 0,
+        progress: 0,
+        targetProgress: 10,
+        color: 0xfde047,
+        fireflies: [],
+        meteors: [],
+        spawnCd: 0.1,
+      };
+    } else if (kind === 'meteor_shower') {
+      ev = {
+        kind,
+        title: this.run.mapId === 'solar_citadel' ? 'Solar Flare Barrage' : 'Celestial Meteor Shower',
+        subtitle: 'Bait swarms into impact zones & claim Star Shards!',
+        remainingSec: 13,
+        maxSec: 13,
+        x: px,
+        y: py,
+        r: 0,
+        progress: 0,
+        targetProgress: 1,
+        color: 0xf97316,
+        fireflies: [],
+        meteors: [],
+        spawnCd: 0.35,
+      };
+    } else {
+      const ang = Math.random() * Math.PI * 2;
+      const rx = px + Math.cos(ang) * 185;
+      const ry = py + Math.sin(ang) * 185;
+      ev = {
+        kind: 'ritual_circle',
+        title: 'Sacred Ritual Circle',
+        subtitle: 'Weave inside the glowing mandala to purify the arena!',
+        remainingSec: 18,
+        maxSec: 18,
+        x: rx,
+        y: ry,
+        r: 105,
+        progress: 0,
+        targetProgress: 4.5,
+        color: biome.accentColor,
+        fireflies: [],
+        meteors: [],
+        spawnCd: 0.9,
+      };
+    }
+
+    this.run.activeEvent = ev;
+    this.events.emit({ type: 'map_event_start', title: ev.title, color: ev.color });
+    return ev;
+  }
+
+  private collectEventFirefly(ff: ActiveMapEvent['fireflies'][number], index: number): void {
+    const ev = this.run.activeEvent;
+    if (!ev) return;
+    ev.fireflies.splice(index, 1);
+    ev.progress = Math.min(ev.targetProgress, ev.progress + 1);
+    const bonusEss = this.run.mapId === 'sakura_shrine' ? 4 : 3;
+    this.run.runEssence += bonusEss;
+    this.run.xp += 6;
+    this.addUltimateCharge(0.03);
+    this.events.emit({ type: 'burst', x: ff.x, y: ff.y, color: ff.color, count: 6 });
+    this.events.emit({ type: 'gem_pickup', kind: 'essence' });
+  }
+
+  private updateMapEvents(dt: number): void {
+    const ev = this.run.activeEvent;
+    if (!ev) {
+      this.mapEventCd -= dt;
+      if (this.mapEventCd <= 0) {
+        this.mapEventCd = 34 + Math.random() * 6;
+        this.triggerMapEvent();
+      }
+      return;
+    }
+
+    ev.remainingSec -= dt;
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+
+    if (ev.kind === 'firefly_migration') {
+      ev.spawnCd -= dt;
+      if (ev.spawnCd <= 0 && ev.fireflies.length < 16) {
+        ev.spawnCd = 0.55;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const fx = px + side * 320;
+        const fy = py + (Math.random() - 0.5) * 320;
+        ev.fireflies.push({
+          id: this.nextId++,
+          x: fx,
+          y: fy,
+          vx: -side * (85 + Math.random() * 45),
+          vy: (Math.random() - 0.5) * 45,
+          phase: Math.random() * Math.PI * 2,
+          color: Math.random() < 0.5 ? 0xfde047 : 0x67e8f9,
+        });
+      }
+
+      for (let i = ev.fireflies.length - 1; i >= 0; i--) {
+        const ff = ev.fireflies[i];
+        ff.phase += dt * 6;
+        ff.x += ff.vx * dt;
+        ff.y += (ff.vy + Math.sin(ff.phase) * 38) * dt;
+        const dist = Math.hypot(px - ff.x, py - ff.y);
+        if (dist < this.run.player.r + 22) {
+          this.collectEventFirefly(ff, i);
+          continue;
+        }
+        if (dist > 620) ev.fireflies.splice(i, 1);
+      }
+    } else if (ev.kind === 'meteor_shower') {
+      ev.spawnCd -= dt;
+      if (ev.spawnCd <= 0 && ev.meteors.length < 6) {
+        ev.spawnCd = 0.85;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 70 + Math.random() * 190;
+        ev.meteors.push({
+          id: this.nextId++,
+          x: px + Math.cos(ang) * rad,
+          y: py + Math.sin(ang) * rad,
+          r: 58,
+          delay: 1.15,
+          maxDelay: 1.15,
+          color: this.run.mapId === 'astral_nebula' ? 0xe879f9 : 0xf97316,
+        });
+      }
+
+      for (let i = ev.meteors.length - 1; i >= 0; i--) {
+        const m = ev.meteors[i];
+        m.delay -= dt;
+        if (m.delay <= 0) {
+          ev.meteors.splice(i, 1);
+          const dmg = 78 * this.damageMultiplier();
+          this.events.emit({ type: 'shockwave', x: m.x, y: m.y, maxR: m.r * 1.45, color: m.color });
+          this.events.emit({ type: 'burst', x: m.x, y: m.y, color: 0xfde68a, count: 16 });
+          for (const en of this.enemyHash.queryRadius(m.x, m.y, m.r + 12)) {
+            this.damageEnemy(en, dmg);
+          }
+          if (this.run.player.invulnSec <= 0 && Math.hypot(px - m.x, py - m.y) < m.r * 0.72) {
+            this.hurtPlayer(12);
+          }
+          // Leave behind gleaming Star Shards!
+          const shardVal = this.run.mapId === 'astral_nebula' ? 5 : 4;
+          this.run.gems.push({
+            id: this.nextId++,
+            x: m.x,
+            y: m.y,
+            kind: 'essence',
+            value: shardVal,
+            magnetized: false,
+          });
+        }
+      }
+    } else if (ev.kind === 'ritual_circle') {
+      const inside = Math.hypot(px - ev.x, py - ev.y) < ev.r;
+      if (inside) {
+        ev.progress += dt;
+        ev.spawnCd -= dt;
+        if (ev.spawnCd <= 0 && this.run.enemies.length < 85) {
+          ev.spawnCd = 1.4;
+          this.spawnFlock('moth', 3);
+        }
+        if (ev.progress >= ev.targetProgress) {
+          // Grand Purification Nova!
+          const novaDmg = 95 * this.damageMultiplier();
+          for (const en of this.enemyHash.queryRadius(ev.x, ev.y, 320)) {
+            this.damageEnemy(en, novaDmg);
+          }
+          this.addUltimateCharge(0.35);
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 20);
+          for (let k = 0; k < 10; k++) {
+            const a = (Math.PI * 2 * k) / 10;
+            this.run.gems.push({
+              id: this.nextId++,
+              x: ev.x + Math.cos(a) * 44,
+              y: ev.y + Math.sin(a) * 44,
+              kind: k % 2 === 0 ? 'essence' : 'xp',
+              value: k % 2 === 0 ? 6 : 12,
+              magnetized: true,
+            });
+          }
+          this.events.emit({
+            type: 'map_event_complete',
+            title: 'RITUAL PURIFIED!',
+            x: ev.x,
+            y: ev.y,
+            color: ev.color,
+          });
+          this.run.activeEvent = null;
+          return;
+        }
+      }
+    }
+
+    if (ev.remainingSec <= 0) {
+      this.run.activeEvent = null;
+    }
   }
 }

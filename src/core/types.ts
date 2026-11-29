@@ -1,5 +1,18 @@
 export type SpiritId = 'kori' | 'mizu' | 'volt' | 'noctis' | 'sylva' | 'aurelia';
 
+export type MapId =
+  | 'whispering_grove'
+  | 'astral_nebula'
+  | 'sunken_sanctum'
+  | 'sakura_shrine'
+  | 'solar_citadel';
+
+export type MapObjectKind = 'shrine' | 'spring' | 'current' | 'crystal' | 'pillar';
+
+export type ShrineBuffKind = 'fury' | 'haste' | 'magnet';
+
+export type MapEventKind = 'firefly_migration' | 'meteor_shower' | 'ritual_circle';
+
 export type RibbonSkinId = 'default' | 'sakura' | 'gold' | 'void' | 'prismatic';
 
 export type DailyMutatorId = 'hyper_ribbon' | 'swarm_fest' | 'boss_rush' | 'overclock';
@@ -134,13 +147,88 @@ export interface SanctuaryUpgradeDefinition {
 }
 
 export interface BiomeDefinition {
-  id: string;
+  id: MapId;
   name: string;
+  themeLabel: string;
+  tagline: string;
+  traitLabel: string;
+  hexAccent: string;
   startSec: number;
   bgCenter: number;
   bgEdge: number;
   gridColor: number;
   ambientColor: number;
+  terrainColor: number;
+  accentColor: number;
+  preferredEvent: MapEventKind;
+}
+
+export interface MapObjectEntity {
+  id: number;
+  kind: MapObjectKind;
+  x: number;
+  y: number;
+  r: number;
+  /** Direction vector for slipstream currents */
+  dirX: number;
+  dirY: number;
+  /** HP for destructible crystals */
+  hp: number;
+  maxHp: number;
+  /** Remaining healing pool energy for springs */
+  energy: number;
+  maxEnergy: number;
+  /** Whether shrine has been activated */
+  activated: boolean;
+  /** 0..1 attunement progress for shrines */
+  charge: number;
+  color: number;
+  animPhase: number;
+  hitFlash: number;
+}
+
+export interface ShrineBuff {
+  kind: ShrineBuffKind;
+  label: string;
+  remainingSec: number;
+  color: string;
+}
+
+export interface EventFirefly {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  phase: number;
+  color: number;
+}
+
+export interface EventMeteor {
+  id: number;
+  x: number;
+  y: number;
+  r: number;
+  delay: number;
+  maxDelay: number;
+  color: number;
+}
+
+export interface ActiveMapEvent {
+  kind: MapEventKind;
+  title: string;
+  subtitle: string;
+  remainingSec: number;
+  maxSec: number;
+  x: number;
+  y: number;
+  r: number;
+  progress: number;
+  targetProgress: number;
+  color: number;
+  fireflies: EventFirefly[];
+  meteors: EventMeteor[];
+  spawnCd: number;
 }
 
 export interface PlayerEntity {
@@ -355,6 +443,7 @@ export interface SaveData {
   totalBosses: number;
   selectedSpirit: SpiritId;
   unlockedSpirits: SpiritId[];
+  selectedMap: MapId;
   selectedRibbon: RibbonSkinId;
   unlockedRibbons: RibbonSkinId[];
   upgrades: Record<SanctuaryUpgradeId, number>;
@@ -382,7 +471,14 @@ export interface RunState {
   dailyChallenge: DailyChallenge | null;
   dailyCompletedThisRun: boolean;
   runSec: number;
+  mapId: MapId;
   biomeIndex: number;
+  mapObjects: MapObjectEntity[];
+  activeEvent: ActiveMapEvent | null;
+  shrineBuff: ShrineBuff | null;
+  slipstreamSec: number;
+  slipstreamDirX: number;
+  slipstreamDirY: number;
   kills: number;
   bestSnap: number;
   flowCombo: number;
@@ -432,6 +528,10 @@ export type GameEvent =
   | { type: 'level_up'; level: number }
   | { type: 'biome_shift'; biomeName: string }
   | { type: 'boss_spawn'; name: string }
+  | { type: 'shrine_activated'; x: number; y: number; buffLabel: string; color: number }
+  | { type: 'crystal_shattered'; x: number; y: number; color: number }
+  | { type: 'map_event_start'; title: string; color: number }
+  | { type: 'map_event_complete'; title: string; x: number; y: number; color: number }
   | { type: 'run_over'; essenceEarned: number };
 
 export interface GameEventBus {

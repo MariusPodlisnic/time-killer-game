@@ -1,4 +1,12 @@
-import type { SanctuaryUpgradeId, SaveData, UserSettings } from './types';
+import type { MapId, SanctuaryUpgradeId, SaveData, UserSettings } from './types';
+
+const VALID_MAPS: MapId[] = [
+  'whispering_grove',
+  'astral_nebula',
+  'sunken_sanctum',
+  'sakura_shrine',
+  'solar_citadel',
+];
 
 const SAVE_KEY = 'lumen_weave_save_v2';
 const MAX_OFFLINE_HOURS = 8;
@@ -34,6 +42,7 @@ export function createDefaultSave(nowMs = Date.now()): SaveData {
     totalBosses: 0,
     selectedSpirit: 'kori',
     unlockedSpirits: ['kori'],
+    selectedMap: 'whispering_grove',
     selectedRibbon: 'default',
     unlockedRibbons: ['default'],
     upgrades: { ...DEFAULT_UPGRADES },
@@ -73,6 +82,10 @@ export function loadSave(nowMs = Date.now()): SaveData {
         Array.isArray(parsed.unlockedSpirits) && parsed.unlockedSpirits.length > 0
           ? parsed.unlockedSpirits
           : ['kori'],
+      selectedMap:
+        parsed.selectedMap && VALID_MAPS.includes(parsed.selectedMap)
+          ? parsed.selectedMap
+          : 'whispering_grove',
       unlockedRibbons:
         Array.isArray(parsed.unlockedRibbons) && parsed.unlockedRibbons.length > 0
           ? parsed.unlockedRibbons

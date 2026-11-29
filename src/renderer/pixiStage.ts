@@ -1,9 +1,10 @@
 import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import type { GameEvent, GameEventBus, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
-import { BIOMES } from '../data/biomes';
+import { BIOMES, getMapDefinition } from '../data/biomes';
 import { RIBBON_SKINS } from '../data/ribbons';
 import { SPIRIT_REGISTRY } from '../data/spirits';
 import { drawEnemy } from './enemyRenderer';
+import { drawMapObjects, drawMapTerrain } from './mapFeatureRenderer';
 
 interface ShockwaveFx {
   x: number;
@@ -337,6 +338,24 @@ export class PixiStageRenderer {
       this.spawnPopup(this.camX, this.camY - 90, `✦ ${ev.biomeName.toUpperCase()} ✦`, '#bae6fd', 16);
     } else if (ev.type === 'boss_spawn') {
       this.spawnPopup(this.camX, this.camY - 95, `ECLIPSE: ${ev.name.toUpperCase()}`, '#fb7185', 16);
+    } else if (ev.type === 'shrine_activated') {
+      this.shake = 10;
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 230, color: ev.color, life: 1 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 26);
+      this.spawnPopup(ev.x, ev.y - 30, `✦ ${ev.buffLabel} ✦`, '#fde047', 16);
+    } else if (ev.type === 'crystal_shattered') {
+      this.shake = Math.max(this.shake, 5.5);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 130, color: ev.color, life: 0.9 });
+      this.spawnBurst(ev.x, ev.y, ev.color, 18);
+      this.spawnPopup(ev.x, ev.y - 20, 'SHATTERED! ✦', '#fef08a', 13);
+    } else if (ev.type === 'map_event_start') {
+      this.spawnPopup(this.camX, this.camY - 108, `✧ ${ev.title.toUpperCase()} ✧`, '#fde68a', 15);
+    } else if (ev.type === 'map_event_complete') {
+      this.shake = 13;
+      this.hitStopSec = 0.05;
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 18, maxR: 300, color: 0xfde047, life: 1.1 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 36);
+      this.spawnPopup(ev.x, ev.y - 34, `★ ${ev.title.toUpperCase()} ★`, '#fde047', 18);
     }
   }
 
@@ -381,7 +400,7 @@ export class PixiStageRenderer {
     const h = this.app.screen.height;
     this.time += dt;
 
-    const biome = BIOMES[state.biomeIndex] ?? BIOMES[0];
+    const biome = getMapDefinition(state.mapId);
     this.currentBgColor = lerpColor(this.currentBgColor, biome.bgEdge, Math.min(1, dt * 1.6));
     this.currentGridColor = lerpColor(this.currentGridColor, biome.gridColor, Math.min(1, dt * 1.6));
     this.app.renderer.background.color = this.currentBgColor;
@@ -396,21 +415,30 @@ export class PixiStageRenderer {
       this.bgGraphics.circle(s.x % w, s.y % h, s.r).fill({ color: biome.ambientColor, alpha: a });
     }
 
-    // Floating Ambient Biome Life (Petals in Sakura, Spores in Deep, Embers in Eclipse!)
+    // Floating Ambient Biome Life (Fireflies in Grove, Stardust in Galactic, Bubbles in Abyss, Petals in Sakura, Embers in Solar)
     for (const m of this.ambientMotes) {
       m.phase += dt * 2.2;
-      const dirY = state.biomeIndex >= 2 ? -m.vy * 0.8 : m.vy;
-      m.x = (m.x + (m.vx + Math.sin(m.phase) * 10) * dt + w) % w;
+      const rising = state.mapId === 'sunken_sanctum' || state.mapId === 'solar_citadel' || state.mapId === 'whispering_grove';
+      const dirY = rising ? -m.vy * 0.72 : m.vy;
+      m.x = (m.x + (m.vx + Math.sin(m.phase) * 12) * dt + w) % w;
       m.y = (m.y + dirY * dt + h) % h;
-      if (state.biomeIndex === 1) {
-        // Tumbling Sakura Blossom Petals!
+      if (state.mapId === 'sakura_shrine') {
         this.bgGraphics
-          .ellipse(m.x, m.y, m.size * 1.3, m.size * 0.65)
-          .fill({ color: 0xf9a8d4, alpha: 0.45 });
+          .ellipse(m.x, m.y, m.size * 1.35, m.size * 0.65)
+          .fill({ color: 0xf9a8d4, alpha: 0.48 });
+      } else if (state.mapId === 'sunken_sanctum') {
+        this.bgGraphics
+          .circle(m.x, m.y, m.size * 0.7)
+          .stroke({ color: 0x67e8f9, width: 1, alpha: 0.36 });
+      } else if (state.mapId === 'whispering_grove') {
+        const pulse = 0.25 + 0.45 * Math.abs(Math.sin(m.phase * 1.4));
+        this.bgGraphics
+          .circle(m.x, m.y, m.size * 0.62)
+          .fill({ color: 0xfde047, alpha: pulse });
       } else {
         this.bgGraphics
           .circle(m.x, m.y, m.size * 0.55)
-          .fill({ color: biome.ambientColor, alpha: 0.32 });
+          .fill({ color: biome.ambientColor, alpha: 0.34 });
       }
     }
 
@@ -469,8 +497,12 @@ export class PixiStageRenderer {
       });
     }
 
-    // 1. Zones (Whirlpool Vortices, Thunder Cages, Loop-Snap Flash Polygons)
+    // 1. Ground Terrain, Interactive Springs/Currents, Mini-Events & Ability Zones
     this.zoneGraphics.clear();
+    this.fxGraphics.clear();
+    drawMapTerrain(this.zoneGraphics, this.fxGraphics, state, this.time, (x, y, r, col, a) =>
+      this.addGlow(x, y, r, col, a),
+    );
     for (const z of state.zones) {
       const alpha = Math.min(1, z.life / z.maxLife);
       if (z.kind === 'vortex') {
@@ -552,9 +584,11 @@ export class PixiStageRenderer {
       }
     }
 
-    // 3. Entities & Additive FX Layer (cleared together so ability glows persist!)
+    // 3. Interactive Map Objects & Entities Layer (fxGraphics already cleared in section 1!)
     this.entityGraphics.clear();
-    this.fxGraphics.clear();
+    drawMapObjects(this.entityGraphics, this.fxGraphics, state, this.time, (x, y, r, col, a) =>
+      this.addGlow(x, y, r, col, a),
+    );
 
     // XP & Essence Gems
     for (const g of state.gems) {
@@ -874,6 +908,14 @@ export class PixiStageRenderer {
     };
 
     for (const ch of state.chests) drawEdgeBeacon(ch.x, ch.y, 0xfde047);
+    if (state.activeEvent?.kind === 'ritual_circle') {
+      drawEdgeBeacon(state.activeEvent.x, state.activeEvent.y, 0x38bdf8);
+    }
+    for (const obj of state.mapObjects) {
+      if (obj.kind === 'shrine' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
+        drawEdgeBeacon(obj.x, obj.y, 0x34d399);
+      }
+    }
     for (const en of state.enemies) {
       if (en.kind === 'boss') drawEdgeBeacon(en.x, en.y, 0xf43f5e);
     }

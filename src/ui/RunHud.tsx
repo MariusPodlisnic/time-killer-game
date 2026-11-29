@@ -1,4 +1,5 @@
 import type { RunState } from '../core/types';
+import { getMapDefinition } from '../data/biomes';
 import { getSkillsForSpirit } from '../data/skills';
 import { SPIRIT_REGISTRY } from '../data/spirits';
 
@@ -23,7 +24,14 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
   const ultPct = Math.min(100, Math.round(run.ultimateCharge * 100));
   const ultReady = run.ultimateCharge >= 1 && run.ultimateActiveSec <= 0;
   const spirit = SPIRIT_REGISTRY[run.spiritId];
+  const mapDef = getMapDefinition(run.mapId);
   const activeSkills = getSkillsForSpirit(run.spiritId).filter((s) => run.skills[s.id] > 0);
+  const ev = run.activeEvent;
+  const evPct = ev
+    ? ev.kind === 'meteor_shower'
+      ? Math.max(0, Math.min(100, (ev.remainingSec / Math.max(0.1, ev.maxSec)) * 100))
+      : Math.max(0, Math.min(100, (ev.progress / Math.max(0.1, ev.targetProgress)) * 100))
+    : 0;
 
   return (
     <>
@@ -96,6 +104,49 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
             style={{ width: `${hpPct}%` }}
           />
         </div>
+
+        {/* Realm Label + Active Shrine Blessing Pill */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span
+            className="text-[9.5px] font-black tracking-widest uppercase opacity-85"
+            style={{ color: mapDef.hexAccent }}
+          >
+            {mapDef.name} • {mapDef.themeLabel}
+          </span>
+          {run.shrineBuff && (
+            <span
+              className="rounded-full border px-2 py-0.5 text-[9.5px] font-black tracking-wide"
+              style={{
+                borderColor: `${run.shrineBuff.color}88`,
+                backgroundColor: `${run.shrineBuff.color}24`,
+                color: run.shrineBuff.color,
+              }}
+            >
+              ✦ {run.shrineBuff.label} ({Math.ceil(run.shrineBuff.remainingSec)}s)
+            </span>
+          )}
+        </div>
+
+        {/* Live Dynamic Mini-Event Banner */}
+        {ev && (
+          <div className="mt-0.5 rounded-xl border border-amber-300/45 bg-slate-950/82 px-3 py-1.5 backdrop-blur-md">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black tracking-wider text-amber-200 uppercase">
+                ✧ {ev.title}
+              </span>
+              <span className="font-mono text-[10px] font-bold text-amber-100">
+                {Math.ceil(ev.remainingSec)}s
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-300">{ev.subtitle}</div>
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-300 to-cyan-300 transition-all duration-100"
+                style={{ width: `${evPct}%` }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Gentle First-Run Onboarding Hint (disappears automatically after first Loop-Snap!) */}

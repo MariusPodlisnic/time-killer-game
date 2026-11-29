@@ -1,4 +1,5 @@
-import type { DailyChallenge, SaveData } from '../core/types';
+import type { DailyChallenge, MapId, SaveData } from '../core/types';
+import { BIOMES, getMapDefinition } from '../data/biomes';
 import { LOGIN_STREAK_REWARDS } from '../data/daily';
 import { countClaimableMilestones } from '../data/milestones';
 import { SPIRIT_LIST, SPIRIT_REGISTRY } from '../data/spirits';
@@ -12,6 +13,7 @@ interface MainMenuProps {
   nextLoginDay: number;
   onPlay: () => void;
   onPlayDaily: () => void;
+  onSelectMap: (mapId: MapId) => void;
   onOpenSpirits: () => void;
   onOpenShop: () => void;
   onOpenCodex: () => void;
@@ -37,6 +39,7 @@ export function MainMenu({
   nextLoginDay,
   onPlay,
   onPlayDaily,
+  onSelectMap,
   onOpenSpirits,
   onOpenShop,
   onOpenCodex,
@@ -47,6 +50,7 @@ export function MainMenu({
   onChangeAscension,
 }: MainMenuProps) {
   const spirit = SPIRIT_REGISTRY[save.selectedSpirit];
+  const activeMap = getMapDefinition(save.selectedMap);
   const claimableGoals = countClaimableMilestones(save);
   const loginReward = LOGIN_STREAK_REWARDS[nextLoginDay - 1];
 
@@ -156,6 +160,43 @@ export function MainMenu({
             {dailyDone ? '✓ DONE' : `+${dailyChallenge.bonusEssence} ✦`}
           </span>
         </button>
+
+        {/* Selectable Realm / Biome Strip */}
+        <div className="rounded-2xl border border-white/12 bg-slate-950/70 p-2 backdrop-blur-md">
+          <div className="mb-1.5 flex items-center justify-between px-1">
+            <span className="text-[9.5px] font-black tracking-widest text-slate-400 uppercase">
+              Realm • <span style={{ color: activeMap.hexAccent }}>{activeMap.themeLabel}</span>
+            </span>
+            <span className="text-[9.5px] font-bold text-slate-300">{activeMap.traitLabel}</span>
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {BIOMES.map((b) => {
+              const selected = b.id === save.selectedMap;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => onSelectMap(b.id)}
+                  style={{
+                    borderColor: selected ? b.hexAccent : 'rgba(255,255,255,0.1)',
+                    backgroundColor: selected ? `${b.hexAccent}26` : 'rgba(15,23,42,0.55)',
+                  }}
+                  className="flex flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center transition active:scale-95"
+                >
+                  <span
+                    className="text-[9px] leading-tight font-black tracking-wide uppercase"
+                    style={{ color: selected ? b.hexAccent : '#cbd5e1' }}
+                  >
+                    {b.themeLabel}
+                  </span>
+                  <span className="mt-0.5 line-clamp-1 text-[8.5px] font-semibold text-slate-400">
+                    {b.name.split(' ')[0]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="flex items-center gap-2">
           {save.maxAscensionUnlocked > 0 && (

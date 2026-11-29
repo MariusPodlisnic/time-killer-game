@@ -215,4 +215,49 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(run.enemies[0].aiState).toBe('telegraph');
     expect(run.projectiles.some((p) => !p.friendly)).toBe(true);
   });
+
+  it('supports selectable realms, interactive shrines/springs/slipstreams, and timed mini-events', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    engine.selectMap('astral_nebula');
+    const run = engine.startRun('kori');
+    expect(run.mapId).toBe('astral_nebula');
+    expect(run.mapObjects.some((o) => o.kind === 'shrine')).toBe(true);
+    expect(run.mapObjects.some((o) => o.kind === 'spring')).toBe(true);
+    expect(run.mapObjects.some((o) => o.kind === 'current')).toBe(true);
+
+    // Move player into Spirit Spring while wounded -> heals smoothly
+    const spring = run.mapObjects.find((o) => o.kind === 'spring')!;
+    run.player.x = spring.x;
+    run.player.y = spring.y;
+    run.player.hp = 50;
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(run.player.hp).toBeGreaterThan(50);
+
+    // Move player onto Ancient Rune Shrine -> attunes & grants Shrine Blessing
+    const shrine = run.mapObjects.find((o) => o.kind === 'shrine')!;
+    run.player.x = shrine.x;
+    run.player.y = shrine.y;
+    for (let i = 0; i < 60; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(shrine.activated).toBe(true);
+    expect(run.shrineBuff).not.toBeNull();
+
+    // Trigger Ritual Circle mini-event and complete it inside the mandala
+    if (run.phase === 'draft' && run.draftChoices.length > 0) {
+      engine.pickDraftChoice(run.draftChoices[0].skillId);
+    }
+    const ev = engine.triggerMapEvent('ritual_circle');
+    expect(run.activeEvent?.kind).toBe('ritual_circle');
+    run.player.x = ev.x;
+    run.player.y = ev.y;
+    run.enemies = [];
+    for (let i = 0; i < 100; i++) {
+      if (run.phase === 'draft' && run.draftChoices.length > 0) {
+        engine.pickDraftChoice(run.draftChoices[0].skillId);
+      }
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(run.activeEvent).toBeNull();
+  });
 });

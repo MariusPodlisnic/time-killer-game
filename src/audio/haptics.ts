@@ -29,8 +29,10 @@ export function attachHaptics(events: GameEventBus, isEnabled: () => boolean): (
       trigger(ev.hits >= 6 ? ImpactStyle.Heavy : ImpactStyle.Medium, ev.hits >= 6 ? 28 : 16);
     } else if (ev.type === 'ultimate_cast') {
       trigger(ImpactStyle.Heavy, 38);
-    } else if (ev.type === 'chest_opened') {
+    } else if (ev.type === 'chest_opened' || ev.type === 'shrine_activated' || ev.type === 'map_event_complete') {
       trigger(ImpactStyle.Medium, 24);
+    } else if (ev.type === 'crystal_shattered') {
+      trigger(ImpactStyle.Light, 14);
     } else if (ev.type === 'enemy_cleansed' && ev.isBoss) {
       trigger(ImpactStyle.Heavy, 45);
     } else if (ev.type === 'player_hit') {

@@ -200,6 +200,15 @@ export class SynthEngine {
         this.note(0, 0.1, 0.28);
       } else if (ev.type === 'boss_spawn') {
         this.chord([0, 1, 3], 0.11);
+      } else if (ev.type === 'shrine_activated') {
+        this.chord([1, 3, 5, 8], 0.12);
+      } else if (ev.type === 'crystal_shattered') {
+        this.glass(6, 0.08);
+        this.glass(9, 0.07);
+      } else if (ev.type === 'map_event_start') {
+        this.ripple(0.09);
+      } else if (ev.type === 'map_event_complete') {
+        this.chord([0, 2, 4, 6, 9], 0.13);
       }
     });
   }
