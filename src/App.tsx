@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { attachHaptics } from './audio/haptics';
 import { SynthEngine } from './audio/synthEngine';
-import type { RunState, SanctuaryUpgradeId, SaveData, SkillId, SpiritId } from './core/types';
+import type {
+  RibbonSkinId,
+  RunState,
+  SanctuaryUpgradeId,
+  SaveData,
+  SkillId,
+  SpiritId,
+} from './core/types';
 import { LumenWeaveEngine } from './engine/gameEngine';
 import { showRewardedAd } from './platform/ads';
 import { PixiStageRenderer } from './renderer/pixiStage';
+import { CodexModal } from './ui/CodexModal';
 import { LevelUpDraft } from './ui/LevelUpDraft';
 import { MainMenu } from './ui/MainMenu';
 import { RelicChestModal } from './ui/RelicChestModal';
@@ -13,7 +21,7 @@ import { RunSummary } from './ui/RunSummary';
 import { SanctuaryShop } from './ui/SanctuaryShop';
 import { SpiritSelect } from './ui/SpiritSelect';
 
-type MenuModal = 'none' | 'spirits' | 'shop';
+type MenuModal = 'none' | 'spirits' | 'shop' | 'codex';
 
 export function App() {
   const engineRef = useRef<LumenWeaveEngine | null>(null);
@@ -145,13 +153,37 @@ export function App() {
     stickRef.current.dy = 0;
   };
 
-  const handleStartRun = (overrideSpiritId?: SpiritId) => {
+  const handleStartRun = (overrideSpiritId?: SpiritId, isDaily = false) => {
     synth.unlock();
     setModal('none');
     setDoubledClaimed(false);
-    engine.startRun(overrideSpiritId);
+    engine.startRun(overrideSpiritId, isDaily);
     synth.chord([0, 2, 4], 0.09);
     syncUi();
+  };
+
+  const handleClaimLogin = () => {
+    synth.unlock();
+    if (engine.claimDailyLogin()) {
+      synth.chord([0, 2, 4, 6, 8], 0.11);
+      syncUi();
+    }
+  };
+
+  const handleClaimMilestone = (id: string) => {
+    synth.unlock();
+    if (engine.claimMilestone(id) > 0) {
+      synth.chord([1, 3, 5, 7], 0.1);
+      syncUi();
+    }
+  };
+
+  const handleSelectOrUnlockRibbon = (id: RibbonSkinId) => {
+    synth.unlock();
+    if (engine.selectOrUnlockRibbon(id)) {
+      synth.chord([0, 2, 4, 6], 0.09);
+      syncUi();
+    }
   };
 
   const handleTriggerUltimate = () => {
@@ -241,10 +273,17 @@ export function App() {
           <MainMenu
             save={saveSnap}
             offlineEssence={offlineEssence}
+            dailyChallenge={engine.getTodayChallenge()}
+            dailyDone={saveSnap.completedDailyDate === engine.getTodayChallenge().dateKey}
+            canClaimLogin={engine.canClaimDailyLogin()}
+            nextLoginDay={engine.getNextLoginDay()}
             onPlay={() => handleStartRun()}
+            onPlayDaily={() => handleStartRun(undefined, true)}
             onOpenSpirits={() => setModal('spirits')}
             onOpenShop={() => setModal('shop')}
+            onOpenCodex={() => setModal('codex')}
             onClaimShrine={handleClaimShrine}
+            onClaimLogin={handleClaimLogin}
           />
         )}
 
@@ -326,6 +365,15 @@ export function App() {
           <SanctuaryShop
             save={saveSnap}
             onBuy={handleBuySanctuaryUpgrade}
+            onClose={() => setModal('none')}
+          />
+        )}
+
+        {modal === 'codex' && (
+          <CodexModal
+            save={saveSnap}
+            onClaimMilestone={handleClaimMilestone}
+            onSelectOrUnlockRibbon={handleSelectOrUnlockRibbon}
             onClose={() => setModal('none')}
           />
         )}

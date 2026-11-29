@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
-import type { EnemyEntity, GameEvent, GameEventBus, RunState, SpiritId, Vec2 } from '../core/types';
+import type { EnemyEntity, GameEvent, GameEventBus, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
 import { BIOMES } from '../data/biomes';
+import { RIBBON_SKINS } from '../data/ribbons';
 import { SPIRIT_REGISTRY } from '../data/spirits';
 
 interface ShockwaveFx {
@@ -67,6 +68,43 @@ function createSoftGlowTexture(): Texture {
     ctx.fillRect(0, 0, size, size);
   }
   return Texture.from(c);
+}
+
+function hslToHex(h: number, s: number, l: number): number {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const rr = Math.round((r + m) * 255);
+  const gg = Math.round((g + m) * 255);
+  const bb = Math.round((b + m) * 255);
+  return (rr << 16) | (gg << 8) | bb;
+}
+
+function sampleRibbonColor(
+  skinId: RibbonSkinId,
+  spiritId: SpiritId,
+  frac: number,
+  time: number,
+): number {
+  const skin = RIBBON_SKINS[skinId];
+  if (skin.animatedRainbow) {
+    const hue = (frac * 260 + time * 110) % 360;
+    return hslToHex(hue, 0.9, 0.65);
+  }
+  if (skinId === 'default') {
+    const sp = SPIRIT_REGISTRY[spiritId];
+    return lerpColor(sp.secondaryColor, sp.primaryColor, frac);
+  }
+  return lerpColor(skin.secondaryColor, skin.primaryColor, frac);
 }
 
 function lerpColor(a: number, b: number, t: number): number {
@@ -355,7 +393,7 @@ export class PixiStageRenderer {
     this.beginGlowFrame();
 
     if (state.phase === 'menu') {
-      this.renderSanctuaryShowcase(w, h, state.spiritId);
+      this.renderSanctuaryShowcase(w, h, state.spiritId, state.ribbonSkinId);
       this.endGlowFrame();
       this.stickGraphics.clear();
       return;
@@ -461,14 +499,14 @@ export class PixiStageRenderer {
       }
     }
 
-    // 2. Multi-Layer Glowing Aurora Silk Ribbon (additive blend!)
+    // 2. Multi-Layer Glowing Aurora Silk Ribbon (supports unlockable Ribbon Skins!)
     this.ribbonGraphics.clear();
     if (state.ribbon.length > 1) {
       for (let i = 1; i < state.ribbon.length; i++) {
         const frac = i / state.ribbon.length;
         const a = state.ribbon[i - 1];
         const b = state.ribbon[i];
-        const col = lerpColor(spirit.secondaryColor, spirit.primaryColor, frac);
+        const col = sampleRibbonColor(state.ribbonSkinId, state.spiritId, frac, this.time);
 
         this.ribbonGraphics
           .moveTo(a.x, a.y)
@@ -937,8 +975,12 @@ export class PixiStageRenderer {
     this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 18, bw * pct, 5.5).fill({ color: rimCol, alpha: 1 });
   }
 
-  private renderSanctuaryShowcase(w: number, h: number, spiritId: SpiritId): void {
-    const spirit = SPIRIT_REGISTRY[spiritId];
+  private renderSanctuaryShowcase(
+    w: number,
+    h: number,
+    spiritId: SpiritId,
+    ribbonSkinId: RibbonSkinId,
+  ): void {
     this.worldLayer.position.set(0, 0);
     this.gridGraphics.clear();
     this.zoneGraphics.clear();
@@ -947,19 +989,19 @@ export class PixiStageRenderer {
     this.entityGraphics.clear();
 
     const cx = w * 0.5;
-    const cy = h * 0.27;
+    const cy = h * 0.25;
     const pts: Vec2[] = [];
     for (let i = 0; i < 42; i++) {
       const t = this.time * 0.9 - (41 - i) * 0.045;
       pts.push({
         x: cx + Math.sin(t) * (w * 0.27),
-        y: cy + Math.sin(t * 2) * 34,
+        y: cy + Math.sin(t * 2) * 32,
       });
     }
 
     for (let i = 1; i < pts.length; i++) {
       const frac = i / pts.length;
-      const col = lerpColor(spirit.secondaryColor, spirit.primaryColor, frac);
+      const col = sampleRibbonColor(ribbonSkinId, spiritId, frac, this.time);
       this.ribbonGraphics
         .moveTo(pts[i - 1].x, pts[i - 1].y)
         .lineTo(pts[i].x, pts[i].y)

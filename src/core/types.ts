@@ -1,5 +1,38 @@
 export type SpiritId = 'kori' | 'mizu' | 'volt' | 'noctis' | 'sylva' | 'aurelia';
 
+export type RibbonSkinId = 'default' | 'sakura' | 'gold' | 'void' | 'prismatic';
+
+export type DailyMutatorId = 'hyper_ribbon' | 'swarm_fest' | 'boss_rush' | 'overclock';
+
+export interface DailyChallenge {
+  dateKey: string;
+  mutatorId: DailyMutatorId;
+  title: string;
+  description: string;
+  bonusEssence: number;
+}
+
+export interface RibbonSkinDefinition {
+  id: RibbonSkinId;
+  name: string;
+  description: string;
+  cost: number;
+  primaryColor: number;
+  secondaryColor: number;
+  hexPrimary: string;
+  hexSecondary: string;
+  animatedRainbow?: boolean;
+}
+
+export interface MilestoneDefinition {
+  id: string;
+  title: string;
+  description: string;
+  rewardEssence: number;
+  target: number;
+  progress: (save: SaveData) => number;
+}
+
 export type SkillId =
   // Kori (Aurora Fox) exclusive kit
   | 'kori_foxfire'
@@ -296,10 +329,21 @@ export interface SaveData {
   essence: number;
   bestSec: number;
   bestSnap: number;
+  totalKills: number;
+  totalSnaps: number;
+  totalBosses: number;
   selectedSpirit: SpiritId;
   unlockedSpirits: SpiritId[];
+  selectedRibbon: RibbonSkinId;
+  unlockedRibbons: RibbonSkinId[];
   upgrades: Record<SanctuaryUpgradeId, number>;
   lastShrineClaimMs: number;
+  loginStreak: number;
+  lastLoginClaimDate: string | null;
+  completedDailyDate: string | null;
+  claimedMilestones: string[];
+  discoveredEvolutions: SkillId[];
+  cleansedBosses: BossVariant[];
   removeAds: boolean;
 }
 
@@ -308,6 +352,9 @@ export type GamePhase = 'menu' | 'playing' | 'draft' | 'chest' | 'gameover';
 export interface RunState {
   phase: GamePhase;
   spiritId: SpiritId;
+  ribbonSkinId: RibbonSkinId;
+  dailyChallenge: DailyChallenge | null;
+  dailyCompletedThisRun: boolean;
   runSec: number;
   biomeIndex: number;
   kills: number;

@@ -14,14 +14,25 @@ const DEFAULT_UPGRADES: Record<SanctuaryUpgradeId, number> = {
 
 export function createDefaultSave(nowMs = Date.now()): SaveData {
   return {
-    version: 2,
-    essence: 60, // Welcoming starter Essence so players can feel the Sanctuary early
+    version: 3,
+    essence: 60,
     bestSec: 0,
     bestSnap: 0,
+    totalKills: 0,
+    totalSnaps: 0,
+    totalBosses: 0,
     selectedSpirit: 'kori',
     unlockedSpirits: ['kori'],
+    selectedRibbon: 'default',
+    unlockedRibbons: ['default'],
     upgrades: { ...DEFAULT_UPGRADES },
-    lastShrineClaimMs: nowMs - 45 * 60 * 1000, // Start with a tiny welcoming Shrine harvest!
+    lastShrineClaimMs: nowMs - 45 * 60 * 1000,
+    loginStreak: 0,
+    lastLoginClaimDate: null,
+    completedDailyDate: null,
+    claimedMilestones: [],
+    discoveredEvolutions: [],
+    cleansedBosses: [],
     removeAds: false,
   };
 }
@@ -31,9 +42,11 @@ export function loadSave(nowMs = Date.now()): SaveData {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return createDefaultSave(nowMs);
     const parsed = JSON.parse(raw) as Partial<SaveData>;
+    const defaults = createDefaultSave(nowMs);
     return {
-      ...createDefaultSave(nowMs),
+      ...defaults,
       ...parsed,
+      version: 3,
       upgrades: {
         ...DEFAULT_UPGRADES,
         ...(parsed.upgrades ?? {}),
@@ -42,6 +55,15 @@ export function loadSave(nowMs = Date.now()): SaveData {
         Array.isArray(parsed.unlockedSpirits) && parsed.unlockedSpirits.length > 0
           ? parsed.unlockedSpirits
           : ['kori'],
+      unlockedRibbons:
+        Array.isArray(parsed.unlockedRibbons) && parsed.unlockedRibbons.length > 0
+          ? parsed.unlockedRibbons
+          : ['default'],
+      claimedMilestones: Array.isArray(parsed.claimedMilestones) ? parsed.claimedMilestones : [],
+      discoveredEvolutions: Array.isArray(parsed.discoveredEvolutions)
+        ? parsed.discoveredEvolutions
+        : [],
+      cleansedBosses: Array.isArray(parsed.cleansedBosses) ? parsed.cleansedBosses : [],
     };
   } catch {
     return createDefaultSave(nowMs);

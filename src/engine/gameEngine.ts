@@ -3,10 +3,12 @@ import { computeOfflineShrineEssence, loadSave, persistSave } from '../core/save
 import type {
   BossVariant,
   ChestReward,
+  DailyChallenge,
   DraftChoice,
   EnemyEntity,
   EnemyKind,
   GameEventBus,
+  RibbonSkinId,
   RunState,
   SanctuaryUpgradeId,
   SaveData,
@@ -14,6 +16,9 @@ import type {
   SpiritId,
 } from '../core/types';
 import { BIOMES, getBiomeIndexForTime } from '../data/biomes';
+import { getDailyChallenge, getDateKey, LOGIN_STREAK_REWARDS } from '../data/daily';
+import { MILESTONES } from '../data/milestones';
+import { RIBBON_SKINS } from '../data/ribbons';
 import { getSanctuaryUpgradeCost, SANCTUARY_UPGRADES } from '../data/sanctuaryUpgrades';
 import { getSkillsForSpirit, SKILL_REGISTRY } from '../data/skills';
 import { SPIRIT_REGISTRY } from '../data/spirits';
@@ -149,14 +154,75 @@ export class LumenWeaveEngine {
     return true;
   }
 
+  public selectOrUnlockRibbon(id: RibbonSkinId): boolean {
+    const def = RIBBON_SKINS[id];
+    if (this.save.unlockedRibbons.includes(id)) {
+      this.save.selectedRibbon = id;
+      this.run.ribbonSkinId = id;
+      persistSave(this.save);
+      return true;
+    }
+    if (this.save.essence < def.cost) return false;
+    this.save.essence -= def.cost;
+    this.save.unlockedRibbons = [...this.save.unlockedRibbons, id];
+    this.save.selectedRibbon = id;
+    this.run.ribbonSkinId = id;
+    persistSave(this.save);
+    return true;
+  }
+
+  public canClaimDailyLogin(dateKey = getDateKey()): boolean {
+    return this.save.lastLoginClaimDate !== dateKey;
+  }
+
+  public getNextLoginDay(): number {
+    return (this.save.loginStreak % 7) + 1;
+  }
+
+  public claimDailyLogin(dateKey = getDateKey()): { day: number; essence: number; ribbonUnlocked?: RibbonSkinId } | null {
+    if (!this.canClaimDailyLogin(dateKey)) return null;
+    const day = this.getNextLoginDay();
+    const reward = LOGIN_STREAK_REWARDS[day - 1];
+    this.save.loginStreak = day;
+    this.save.lastLoginClaimDate = dateKey;
+
+    let ribbonUnlocked: RibbonSkinId | undefined;
+    if (reward.unlockRibbon && !this.save.unlockedRibbons.includes(reward.unlockRibbon)) {
+      this.save.unlockedRibbons = [...this.save.unlockedRibbons, reward.unlockRibbon];
+      this.save.selectedRibbon = reward.unlockRibbon;
+      this.run.ribbonSkinId = reward.unlockRibbon;
+      ribbonUnlocked = reward.unlockRibbon;
+    } else {
+      this.save.essence += reward.essence;
+    }
+
+    persistSave(this.save);
+    return { day, essence: ribbonUnlocked ? 0 : reward.essence, ribbonUnlocked };
+  }
+
+  public claimMilestone(milestoneId: string): number {
+    if (this.save.claimedMilestones.includes(milestoneId)) return 0;
+    const def = MILESTONES.find((m) => m.id === milestoneId);
+    if (!def || def.progress(this.save) < def.target) return 0;
+    this.save.claimedMilestones = [...this.save.claimedMilestones, milestoneId];
+    this.save.essence += def.rewardEssence;
+    persistSave(this.save);
+    return def.rewardEssence;
+  }
+
+  public getTodayChallenge(dateKey = getDateKey()): DailyChallenge {
+    return getDailyChallenge(dateKey);
+  }
+
   /**
-   * Starts a run with the selected Spirit (or an optional preview Spirit via "Try Free"!).
+   * Starts a normal or Daily Challenge run with the selected (or previewed) Spirit.
    */
-  public startRun(overrideSpiritId?: SpiritId): RunState {
+  public startRun(overrideSpiritId?: SpiritId, isDaily = false): RunState {
     const spiritId = overrideSpiritId ?? this.save.selectedSpirit;
-    this.run = this.createFreshRunState(spiritId, 'playing');
+    const daily = isDaily ? getDailyChallenge() : null;
+    this.run = this.createFreshRunState(spiritId, 'playing', daily);
     this.spawnCd = 0.25;
-    this.bossCd = 40;
+    this.bossCd = daily?.mutatorId === 'boss_rush' ? 24 : 40;
     this.bossCount = 0;
     this.cdPrimary = 0.4;
     this.cdSecondary = 1.4;
@@ -330,6 +396,10 @@ export class LumenWeaveEngine {
       if (!this.run.evolvedSkills.includes(skillId)) {
         this.run.evolvedSkills.push(skillId);
       }
+      if (!this.save.discoveredEvolutions.includes(skillId)) {
+        this.save.discoveredEvolutions = [...this.save.discoveredEvolutions, skillId];
+        persistSave(this.save);
+      }
     } else {
       this.run.skills[skillId] = choice.nextLevel;
     }
@@ -370,6 +440,24 @@ export class LumenWeaveEngine {
     this.run.player.invulnSec = Math.max(0, this.run.player.invulnSec - dt);
     if (this.run.timeSlowSec > 0) this.run.timeSlowSec = Math.max(0, this.run.timeSlowSec - dt);
 
+    // Daily Challenge 60s completion bonus!
+    if (
+      this.run.dailyChallenge &&
+      !this.run.dailyCompletedThisRun &&
+      this.run.runSec >= 60
+    ) {
+      this.run.dailyCompletedThisRun = true;
+      if (this.save.completedDailyDate !== this.run.dailyChallenge.dateKey) {
+        this.save.completedDailyDate = this.run.dailyChallenge.dateKey;
+        this.run.runEssence += this.run.dailyChallenge.bonusEssence;
+        persistSave(this.save);
+        this.events.emit({
+          type: 'biome_shift',
+          biomeName: `DAILY COMPLETE +${this.run.dailyChallenge.bonusEssence} ✦`,
+        });
+      }
+    }
+
     const nextBiome = getBiomeIndexForTime(this.run.runSec);
     if (nextBiome !== this.run.biomeIndex) {
       this.run.biomeIndex = nextBiome;
@@ -389,7 +477,8 @@ export class LumenWeaveEngine {
     }
 
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
-    const maxSpeed = spirit.baseSpeed * (1 + this.run.skills.swiftHarmony * 0.1);
+    const dailyOverclock = this.run.dailyChallenge?.mutatorId === 'overclock' ? 1.18 : 1;
+    const maxSpeed = spirit.baseSpeed * dailyOverclock * (1 + this.run.skills.swiftHarmony * 0.1);
 
     if (input.active) {
       this.run.player.vx += (input.dx * maxSpeed - this.run.player.vx) * Math.min(1, dt * 11);
@@ -417,9 +506,11 @@ export class LumenWeaveEngine {
       this.run.skills.noctis_barrage +
       this.run.skills.sylva_sanctuary +
       this.run.skills.aurelia_eclipse;
+    const dailyRibbonMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.65 : 1;
     const maxRibbonPts = Math.round(
       44 *
         spirit.ribbonBonus *
+        dailyRibbonMult *
         (1 +
           this.save.upgrades.silkReach * 0.22 +
           this.run.skills.silkOverdrive * 0.18 +
@@ -459,7 +550,11 @@ export class LumenWeaveEngine {
     return this.run;
   }
 
-  private createFreshRunState(spiritId: SpiritId, phase: RunState['phase']): RunState {
+  private createFreshRunState(
+    spiritId: SpiritId,
+    phase: RunState['phase'],
+    dailyChallenge: DailyChallenge | null = null,
+  ): RunState {
     const spirit = SPIRIT_REGISTRY[spiritId];
     const maxHp = spirit.baseHp + this.save.upgrades.vitality * 25;
     const skills = createZeroSkills();
@@ -468,6 +563,9 @@ export class LumenWeaveEngine {
     return {
       phase,
       spiritId,
+      ribbonSkinId: this.save.selectedRibbon,
+      dailyChallenge,
+      dailyCompletedThisRun: false,
       runSec: 0,
       biomeIndex: 0,
       kills: 0,
@@ -518,7 +616,8 @@ export class LumenWeaveEngine {
 
   private addUltimateCharge(amount: number): void {
     if (this.run.ultimateActiveSec > 0) return;
-    const rate = 1 + this.run.skills.silkOverdrive * 0.25;
+    const dailyMult = this.run.dailyChallenge?.mutatorId === 'overclock' ? 2 : 1;
+    const rate = (1 + this.run.skills.silkOverdrive * 0.25) * dailyMult;
     this.run.ultimateCharge = Math.min(1, this.run.ultimateCharge + amount * rate);
   }
 
@@ -1274,12 +1373,14 @@ export class LumenWeaveEngine {
       this.run.skills.noctis_barrage +
       this.run.skills.sylva_sanctuary +
       this.run.skills.aurelia_eclipse;
+    const dailySnapMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.4 : 1;
     const snapDmg =
       (26 +
         this.save.upgrades.silkReach * 9 +
         this.run.skills.silkOverdrive * 8 +
         loopSkillLv * 12) *
-      this.damageMultiplier();
+      this.damageMultiplier() *
+      dailySnapMult;
 
     let hits = 0;
     for (const en of this.run.enemies) {
@@ -1294,9 +1395,11 @@ export class LumenWeaveEngine {
     }
 
     if (hits > 0) {
+      this.save.totalSnaps += 1;
       this.run.flowCombo = Math.min(5, this.run.flowCombo + 1);
       this.run.flowTimerSec = 6.5;
       if (hits > this.run.bestSnap) this.run.bestSnap = hits;
+      if (hits > this.save.bestSnap) this.save.bestSnap = hits;
       this.addUltimateCharge(Math.min(0.32, 0.08 + hits * 0.028));
 
       // Character-Unique Epic Loop-Snap Finishers!
@@ -1628,17 +1731,19 @@ export class LumenWeaveEngine {
 
   private updateWaveSpawning(dt: number): void {
     this.spawnCd -= dt;
-    if (this.spawnCd <= 0 && this.run.enemies.length < 78) {
-      this.spawnCd = Math.max(0.42, 1.5 - this.run.runSec * 0.006);
+    const swarmFest = this.run.dailyChallenge?.mutatorId === 'swarm_fest';
+    const cap = swarmFest ? 96 : 78;
+    if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
+      this.spawnCd = Math.max(0.38, (swarmFest ? 1.15 : 1.5) - this.run.runSec * 0.006);
       const r = Math.random();
-      if (this.run.runSec > 32 && r < 0.2) this.spawnFlock('beetle', 2);
-      else if (this.run.runSec > 15 && r < 0.45) this.spawnFlock('crow', 3);
-      else this.spawnFlock('moth', this.run.runSec > 40 ? 5 : 4);
+      if (this.run.runSec > 32 && r < 0.2) this.spawnFlock('beetle', swarmFest ? 3 : 2);
+      else if (this.run.runSec > 15 && r < 0.45) this.spawnFlock('crow', swarmFest ? 5 : 3);
+      else this.spawnFlock('moth', swarmFest ? 7 : this.run.runSec > 40 ? 5 : 4);
     }
 
     this.bossCd -= dt;
     if (this.bossCd <= 0) {
-      this.bossCd = 55;
+      this.bossCd = this.run.dailyChallenge?.mutatorId === 'boss_rush' ? 26 : 55;
       this.spawnFlock('boss', 1);
     }
   }
@@ -1858,6 +1963,10 @@ export class LumenWeaveEngine {
     );
     if (evoReady) {
       this.run.evolvedSkills.push(evoReady.id);
+      if (!this.save.discoveredEvolutions.includes(evoReady.id)) {
+        this.save.discoveredEvolutions = [...this.save.discoveredEvolutions, evoReady.id];
+        persistSave(this.save);
+      }
       upgradedSkillId = evoReady.id;
       newLevel = evoReady.maxLevel + 1;
       isEvolution = true;
@@ -1899,16 +2008,25 @@ export class LumenWeaveEngine {
     if (en.hp > 0) return;
 
     this.run.kills += 1;
+    this.save.totalKills += 1;
     this.addUltimateCharge(en.kind === 'boss' ? 0.35 : 0.018);
 
     const spiritDef = SPIRIT_REGISTRY[this.run.spiritId];
+    const dailyEssence = this.run.dailyChallenge?.mutatorId === 'swarm_fest' ? 1.5 : 1;
     const greed =
       (1 + this.save.upgrades.essenceGreed * 0.25 + (spiritDef.essenceBonus ?? 0)) *
-      (1 + (this.run.flowCombo - 1) * 0.15);
+      (1 + (this.run.flowCombo - 1) * 0.15) *
+      dailyEssence;
     this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
 
     if (en.kind === 'boss') {
-      const ess = Math.round(45 * greed);
+      this.save.totalBosses += 1;
+      const bossVariant = en.bossVariant ?? 'serpent';
+      if (!this.save.cleansedBosses.includes(bossVariant)) {
+        this.save.cleansedBosses = [...this.save.cleansedBosses, bossVariant];
+      }
+      const bossRushMult = this.run.dailyChallenge?.mutatorId === 'boss_rush' ? 1.6 : 1;
+      const ess = Math.round(45 * greed * bossRushMult);
       this.run.runEssence += ess;
       const bossLabel =
         en.bossVariant === 'boar'

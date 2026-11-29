@@ -78,4 +78,25 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(aureliaRun.phase).toBe('draft');
     expect(aureliaRun.draftChoices.length).toBe(4);
   });
+
+  it('handles 7-day login streak, ribbon skin unlocks, daily mutators, and milestone claims', () => {
+    const save = createDefaultSave();
+    save.essence = 500;
+    save.totalSnaps = 2;
+    const engine = new LumenWeaveEngine(save);
+
+    const login = engine.claimDailyLogin('2026-11-29');
+    expect(login?.day).toBe(1);
+    expect(engine.canClaimDailyLogin('2026-11-29')).toBe(false);
+
+    expect(engine.selectOrUnlockRibbon('prismatic')).toBe(true);
+    expect(engine.getSave().selectedRibbon).toBe('prismatic');
+
+    const reward = engine.claimMilestone('first_snap');
+    expect(reward).toBe(40);
+    expect(engine.claimMilestone('first_snap')).toBe(0);
+
+    const dailyRun = engine.startRun('kori', true);
+    expect(dailyRun.dailyChallenge).not.toBeNull();
+  });
 });

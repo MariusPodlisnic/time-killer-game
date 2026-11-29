@@ -1,13 +1,22 @@
-import type { SaveData } from '../core/types';
+import type { DailyChallenge, SaveData } from '../core/types';
+import { LOGIN_STREAK_REWARDS } from '../data/daily';
+import { countClaimableMilestones } from '../data/milestones';
 import { SPIRIT_LIST, SPIRIT_REGISTRY } from '../data/spirits';
 
 interface MainMenuProps {
   save: SaveData;
   offlineEssence: number;
+  dailyChallenge: DailyChallenge;
+  dailyDone: boolean;
+  canClaimLogin: boolean;
+  nextLoginDay: number;
   onPlay: () => void;
+  onPlayDaily: () => void;
   onOpenSpirits: () => void;
   onOpenShop: () => void;
+  onOpenCodex: () => void;
   onClaimShrine: (doubled: boolean) => void;
+  onClaimLogin: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -19,35 +28,54 @@ function formatTime(sec: number): string {
 export function MainMenu({
   save,
   offlineEssence,
+  dailyChallenge,
+  dailyDone,
+  canClaimLogin,
+  nextLoginDay,
   onPlay,
+  onPlayDaily,
   onOpenSpirits,
   onOpenShop,
+  onOpenCodex,
   onClaimShrine,
+  onClaimLogin,
 }: MainMenuProps) {
   const spirit = SPIRIT_REGISTRY[save.selectedSpirit];
+  const claimableGoals = countClaimableMilestones(save);
+  const loginReward = LOGIN_STREAK_REWARDS[nextLoginDay - 1];
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#070614]/25 via-[#070614]/45 to-[#070614]/92 px-5 pb-6 pt-5">
+    <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col justify-between bg-gradient-to-b from-[#070614]/20 via-[#070614]/45 to-[#070614]/94 px-4 pb-5 pt-4">
       {/* Top Bar */}
-      <div className="flex items-center justify-between">
-        <div className="rounded-full border border-amber-300/35 bg-slate-950/70 px-3.5 py-1.5 text-xs font-extrabold tracking-wide text-amber-200 backdrop-blur-md">
-          ✦ {Math.floor(save.essence).toLocaleString()} Essence
+      <div className="flex items-center justify-between gap-2">
+        <div className="rounded-full border border-amber-300/35 bg-slate-950/75 px-3 py-1.5 text-xs font-extrabold tracking-wide text-amber-200 backdrop-blur-md">
+          ✦ {Math.floor(save.essence).toLocaleString()}
         </div>
-        <div className="rounded-full border border-indigo-300/25 bg-slate-950/70 px-3 py-1.5 text-xs font-bold text-indigo-200 backdrop-blur-md">
-          Best {formatTime(save.bestSec)}
+        <div className="flex items-center gap-1.5">
+          {canClaimLogin && (
+            <button
+              type="button"
+              onClick={onClaimLogin}
+              className="animate-pulse rounded-full border border-emerald-300/60 bg-emerald-400/20 px-3 py-1.5 text-[11px] font-black text-emerald-100 backdrop-blur-md active:scale-95"
+            >
+              Day {nextLoginDay}: {loginReward.label}
+            </button>
+          )}
+          <div className="rounded-full border border-indigo-300/25 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-indigo-200 backdrop-blur-md">
+            Best {formatTime(save.bestSec)}
+          </div>
         </div>
       </div>
 
-      {/* Center Spacer showing the live PixiJS Spirit Animal swimming above! */}
+      {/* Center Spacer showing live PixiJS Spirit Animal & Equipped Ribbon above! */}
       <div className="flex flex-col items-center text-center">
-        <div className="mt-28 text-[10px] font-bold tracking-[0.26em] text-cyan-300/90 uppercase">
+        <div className="mt-24 text-[10px] font-bold tracking-[0.26em] text-cyan-300/90 uppercase">
           Spirit Ribbon Roguelite
         </div>
         <h1 className="mt-1 bg-gradient-to-br from-white via-sky-200 to-fuchsia-300 bg-clip-text text-4xl font-black tracking-wider text-transparent">
           LUMEN WEAVE
         </h1>
-        <p className="mt-1.5 text-xs font-medium text-indigo-200/80">
-          Active Spirit:{' '}
+        <p className="mt-1 text-xs font-medium text-indigo-200/85">
           <span className="font-bold" style={{ color: spirit.hexPrimary }}>
             {spirit.name} — {spirit.title}
           </span>
@@ -55,27 +83,27 @@ export function MainMenu({
       </div>
 
       {/* Bottom Interactive Cards & Actions */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         {offlineEssence > 0 && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-300/30 bg-amber-500/10 px-3.5 py-2.5 backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-300/30 bg-amber-500/10 px-3.5 py-2 backdrop-blur-md">
             <div>
-              <div className="text-[10px] font-bold tracking-wider text-amber-200/80 uppercase">
+              <div className="text-[9.5px] font-bold tracking-wider text-amber-200/80 uppercase">
                 Offline Sanctuary Shrine
               </div>
-              <div className="text-sm font-black text-amber-200">+{offlineEssence} ✦ Ready</div>
+              <div className="text-xs font-black text-amber-200">+{offlineEssence} ✦ Ready</div>
             </div>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => onClaimShrine(false)}
-                className="rounded-xl border border-amber-300/35 bg-slate-900/70 px-2.5 py-1.5 text-[11px] font-bold text-amber-100 active:scale-95"
+                className="rounded-xl border border-amber-300/35 bg-slate-900/70 px-2.5 py-1.5 text-[10.5px] font-bold text-amber-100 active:scale-95"
               >
                 Claim
               </button>
               <button
                 type="button"
                 onClick={() => onClaimShrine(true)}
-                className="rounded-xl border border-amber-300/60 bg-amber-400/25 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-100 active:scale-95"
+                className="rounded-xl border border-amber-300/60 bg-amber-400/25 px-2.5 py-1.5 text-[10.5px] font-extrabold text-amber-100 active:scale-95"
               >
                 ▶ 2×
               </button>
@@ -83,28 +111,65 @@ export function MainMenu({
           </div>
         )}
 
+        {/* Daily Weave Challenge Card */}
+        <button
+          type="button"
+          onClick={onPlayDaily}
+          className="flex items-center justify-between rounded-2xl border border-fuchsia-300/35 bg-fuchsia-500/12 px-3.5 py-2.5 text-left backdrop-blur-md transition active:scale-[0.98]"
+        >
+          <div className="pr-2">
+            <div className="text-[10px] font-black tracking-wider text-fuchsia-200 uppercase">
+              Daily Weave • {dailyChallenge.title}
+            </div>
+            <div className="text-[11px] leading-snug text-slate-300">
+              {dailyChallenge.description}
+            </div>
+          </div>
+          <span
+            className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[10px] font-black ${
+              dailyDone
+                ? 'bg-emerald-500/20 text-emerald-200'
+                : 'border border-fuchsia-300/50 bg-fuchsia-500/25 text-white'
+            }`}
+          >
+            {dailyDone ? '✓ DONE' : `+${dailyChallenge.bonusEssence} ✦`}
+          </span>
+        </button>
+
         <button
           type="button"
           onClick={onPlay}
-          className="w-full rounded-2xl border border-sky-300/60 bg-gradient-to-r from-sky-500/50 to-fuchsia-500/55 py-4 text-base font-black tracking-widest text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md transition active:scale-[0.97]"
+          className="w-full rounded-2xl border border-sky-300/60 bg-gradient-to-r from-sky-500/50 to-fuchsia-500/55 py-3.5 text-base font-black tracking-widest text-white shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md transition active:scale-[0.97]"
         >
           BEGIN WEAVE →
         </button>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={onOpenSpirits}
-            className="rounded-2xl border border-cyan-300/35 bg-cyan-500/15 py-3 text-xs font-extrabold tracking-wide text-cyan-100 backdrop-blur-md transition active:scale-95"
+            className="rounded-2xl border border-cyan-300/35 bg-cyan-500/15 py-2.5 text-[11px] font-extrabold tracking-wide text-cyan-100 backdrop-blur-md transition active:scale-95"
           >
-            SPIRITS ({save.unlockedSpirits.length}/{SPIRIT_LIST.length})
+            SPIRITS {save.unlockedSpirits.length}/{SPIRIT_LIST.length}
           </button>
           <button
             type="button"
             onClick={onOpenShop}
-            className="rounded-2xl border border-amber-300/35 bg-amber-500/15 py-3 text-xs font-extrabold tracking-wide text-amber-100 backdrop-blur-md transition active:scale-95"
+            className="rounded-2xl border border-amber-300/35 bg-amber-500/15 py-2.5 text-[11px] font-extrabold tracking-wide text-amber-100 backdrop-blur-md transition active:scale-95"
           >
             ✦ SANCTUARY
+          </button>
+          <button
+            type="button"
+            onClick={onOpenCodex}
+            className="relative rounded-2xl border border-indigo-300/35 bg-indigo-500/15 py-2.5 text-[11px] font-extrabold tracking-wide text-indigo-100 backdrop-blur-md transition active:scale-95"
+          >
+            CODEX
+            {claimableGoals > 0 && (
+              <span className="absolute -top-1.5 -right-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 text-[10px] font-black text-slate-950 shadow">
+                {claimableGoals}
+              </span>
+            )}
           </button>
         </div>
       </div>
