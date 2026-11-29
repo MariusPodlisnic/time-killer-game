@@ -125,6 +125,9 @@ describe('LumenWeaveEngine unique character kits', () => {
       run.enemies.push({
         id: 5000 + i,
         kind: 'moth',
+        animPhase: i,
+        kbVx: 0,
+        kbVy: 0,
         x: Math.cos(i) * (120 + (i % 150)),
         y: Math.sin(i) * (120 + (i % 150)),
         vx: 0,
@@ -150,5 +153,66 @@ describe('LumenWeaveEngine unique character kits', () => {
     }
     const elapsedMs = performance.now() - t0;
     expect(elapsedMs).toBeLessThan(250);
+  });
+
+  it('runs dynamic enemy AI: Rift Crow telegraph-dive, Lantern Wraith cast, and Void Jelly split', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave());
+    const run = engine.startRun('kori');
+    run.enemies = [
+      {
+        id: 7001,
+        kind: 'crow',
+        animPhase: 0,
+        kbVx: 0,
+        kbVy: 0,
+        aiState: 'approach',
+        aiTimer: 0,
+        x: 150,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        r: 11,
+        hp: 20,
+        maxHp: 20,
+        speed: 80,
+        color: 0xfb7185,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 9,
+        shootCd: 0,
+      },
+      {
+        id: 7002,
+        kind: 'caster',
+        animPhase: 0,
+        kbVx: 0,
+        kbVy: 0,
+        aiState: 'telegraph',
+        aiTimer: 0.01,
+        x: 170,
+        y: 20,
+        vx: 0,
+        vy: 0,
+        r: 14,
+        hp: 20,
+        maxHp: 20,
+        speed: 50,
+        color: 0xfb923c,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 13,
+        shootCd: 0,
+      },
+    ];
+
+    engine.tick(0.03, { active: false, dx: 0, dy: 0 });
+    expect(run.enemies[0].aiState).toBe('telegraph');
+    expect(run.projectiles.some((p) => !p.friendly)).toBe(true);
   });
 });

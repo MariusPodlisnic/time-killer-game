@@ -80,7 +80,7 @@ export type SanctuaryUpgradeId =
   | 'critResonance'
   | 'bossBounty';
 
-export type EnemyKind = 'moth' | 'crow' | 'beetle' | 'boss';
+export type EnemyKind = 'moth' | 'crow' | 'beetle' | 'splitter' | 'caster' | 'mite' | 'boss';
 
 export type BossVariant = 'serpent' | 'boar' | 'mantis';
 
@@ -164,6 +164,16 @@ export interface EnemyEntity {
   chargeTimer?: number;
   chargeDirX?: number;
   chargeDirY?: number;
+  /** Dynamic AI state for normal enemies (e.g. crow dive, wraith cast) */
+  aiState?: 'approach' | 'telegraph' | 'action' | 'recover';
+  aiTimer?: number;
+  aimDirX?: number;
+  aimDirY?: number;
+  /** Individual animation phase so flocks flap/bob organically out of sync */
+  animPhase: number;
+  /** Smooth elastic knockback impulse */
+  kbVx: number;
+  kbVy: number;
   x: number;
   y: number;
   vx: number;

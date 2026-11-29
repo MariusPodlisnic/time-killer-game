@@ -1759,6 +1759,11 @@ export class LumenWeaveEngine {
     const base = {
       id: this.nextId++,
       kind,
+      animPhase: Math.random() * Math.PI * 2,
+      kbVx: 0,
+      kbVy: 0,
+      aiState: 'approach' as const,
+      aiTimer: 1.5 + Math.random() * 1.4,
       x,
       y,
       vx: 0,
@@ -1806,32 +1811,67 @@ export class LumenWeaveEngine {
       });
       this.events.emit({ type: 'boss_spawn', name: names[variant] });
     } else if (kind === 'beetle') {
-      const hp = Math.round(22 * totalScale);
-      this.run.enemies.push({ ...base, r: 16, hp, maxHp: hp, speed: 43 * ascSpdMult, color: 0xa855f7, xpValue: 14 });
+      const hp = Math.round(24 * totalScale);
+      this.run.enemies.push({ ...base, r: 17, hp, maxHp: hp, speed: 44 * ascSpdMult, color: 0xa855f7, xpValue: 15 });
+    } else if (kind === 'splitter') {
+      const hp = Math.round(16 * totalScale);
+      this.run.enemies.push({ ...base, r: 15, hp, maxHp: hp, speed: 48 * ascSpdMult, color: 0x2dd4bf, xpValue: 11 });
+    } else if (kind === 'caster') {
+      const hp = Math.round(14 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 14,
+        hp,
+        maxHp: hp,
+        speed: 52 * ascSpdMult,
+        color: 0xfb923c,
+        xpValue: 13,
+        aiTimer: 1.6 + Math.random(),
+      });
+    } else if (kind === 'mite') {
+      const hp = Math.round(3.5 * totalScale);
+      this.run.enemies.push({ ...base, r: 7.5, hp, maxHp: hp, speed: 94 * ascSpdMult, color: 0x5eead4, xpValue: 3 });
     } else if (kind === 'crow') {
-      const hp = Math.round(7 * totalScale);
-      this.run.enemies.push({ ...base, r: 10, hp, maxHp: hp, speed: 92 * ascSpdMult, color: 0xfb7185, xpValue: 8 });
+      const hp = Math.round(8 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 11.5,
+        hp,
+        maxHp: hp,
+        speed: 82 * ascSpdMult,
+        color: 0xfb7185,
+        xpValue: 9,
+        aiTimer: 1.2 + Math.random() * 0.8,
+      });
     } else {
       const hp = Math.round(5.5 * totalScale);
-      this.run.enemies.push({ ...base, r: 11, hp, maxHp: hp, speed: 58 * ascSpdMult, color: 0x818cf8, xpValue: 6 });
+      this.run.enemies.push({ ...base, r: 12, hp, maxHp: hp, speed: 58 * ascSpdMult, color: 0x818cf8, xpValue: 6 });
     }
   }
 
   private updateWaveSpawning(dt: number): void {
     this.spawnCd -= dt;
     const swarmFest = this.run.dailyChallenge?.mutatorId === 'swarm_fest';
-    const cap = swarmFest ? 96 : 78;
+    const cap = swarmFest ? 96 : 80;
     if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
-      this.spawnCd = Math.max(0.38, (swarmFest ? 1.15 : 1.5) - this.run.runSec * 0.006);
+      this.spawnCd = Math.max(0.38, (swarmFest ? 1.12 : 1.48) - this.run.runSec * 0.006);
       const r = Math.random();
-      if (this.run.runSec > 32 && r < 0.2) this.spawnFlock('beetle', swarmFest ? 3 : 2);
-      else if (this.run.runSec > 15 && r < 0.45) this.spawnFlock('crow', swarmFest ? 5 : 3);
-      else this.spawnFlock('moth', swarmFest ? 7 : this.run.runSec > 40 ? 5 : 4);
+      if (this.run.runSec > 28 && r < 0.14) {
+        this.spawnFlock('caster', swarmFest ? 3 : 2);
+      } else if (this.run.runSec > 18 && r < 0.3) {
+        this.spawnFlock('splitter', swarmFest ? 3 : 2);
+      } else if (this.run.runSec > 24 && r < 0.44) {
+        this.spawnFlock('beetle', swarmFest ? 3 : 2);
+      } else if (this.run.runSec > 10 && r < 0.64) {
+        this.spawnFlock('crow', swarmFest ? 4 : 3);
+      } else {
+        this.spawnFlock('moth', swarmFest ? 7 : this.run.runSec > 40 ? 5 : 4);
+      }
     }
 
     this.bossCd -= dt;
     if (this.bossCd <= 0) {
-      this.bossCd = this.run.dailyChallenge?.mutatorId === 'boss_rush' ? 26 : 55;
+      this.bossCd = this.run.dailyChallenge?.mutatorId === 'boss_rush' ? 26 : 52;
       this.spawnFlock('boss', 1);
     }
   }
@@ -1866,7 +1906,109 @@ export class LumenWeaveEngine {
       const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
       const moveMult = soakSlow * timeSlow;
 
-      if (en.kind === 'boss' && en.bossVariant === 'boar') {
+      // Smooth elastic knockback decay on every enemy
+      if (Math.abs(en.kbVx) > 0.5 || Math.abs(en.kbVy) > 0.5) {
+        en.x += en.kbVx * dt;
+        en.y += en.kbVy * dt;
+        const decay = Math.pow(0.004, dt);
+        en.kbVx *= decay;
+        en.kbVy *= decay;
+      }
+
+      if (en.kind === 'crow') {
+        // Rift Crow: approach -> lock on with red telegraph -> high-speed dive -> recover!
+        en.aiTimer = (en.aiTimer ?? 1.2) - dt;
+        if (en.aiState === 'approach') {
+          en.x += (dx / dist) * en.speed * moveMult * dt;
+          en.y += (dy / dist) * en.speed * moveMult * dt;
+          if (dist < 210 && en.aiTimer <= 0) {
+            en.aiState = 'telegraph';
+            en.aiTimer = 0.62;
+            en.aimDirX = dx / dist;
+            en.aimDirY = dy / dist;
+          }
+        } else if (en.aiState === 'telegraph') {
+          en.rot = Math.atan2(en.aimDirY ?? 0, en.aimDirX ?? 1);
+          if (en.aiTimer <= 0) {
+            en.aiState = 'action';
+            en.aiTimer = 0.46;
+          }
+        } else if (en.aiState === 'action') {
+          en.rot = Math.atan2(en.aimDirY ?? 0, en.aimDirX ?? 1);
+          en.x += (en.aimDirX ?? 0) * 310 * timeSlow * dt;
+          en.y += (en.aimDirY ?? 0) * 310 * timeSlow * dt;
+          if (en.aiTimer <= 0) {
+            en.aiState = 'recover';
+            en.aiTimer = 0.75;
+          }
+        } else {
+          en.x += (en.aimDirX ?? 0) * 45 * timeSlow * dt;
+          en.y += (en.aimDirY ?? 0) * 45 * timeSlow * dt;
+          if (en.aiTimer <= 0) {
+            en.aiState = 'approach';
+            en.aiTimer = 1.6;
+          }
+        }
+      } else if (en.kind === 'caster') {
+        // Lantern Wraith: kites smoothly at ~170px, charges lantern, fires slow cursed orbs!
+        en.aiTimer = (en.aiTimer ?? 1.8) - dt;
+        const desiredDist = 175;
+        if (en.aiState === 'telegraph') {
+          // Hover while lantern flares bright
+          en.x += -Math.sin(ang) * 28 * moveMult * dt;
+          en.y += Math.cos(ang) * 28 * moveMult * dt;
+          if (en.aiTimer <= 0) {
+            en.aiState = 'approach';
+            en.aiTimer = 2.6;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: en.x + Math.cos(ang) * 14,
+              y: en.y + Math.sin(ang) * 14,
+              vx: Math.cos(ang) * 112,
+              vy: Math.sin(ang) * 112,
+              r: 5.5,
+              dmg: 11,
+              color: 0xfb923c,
+              life: 3.4,
+              homing: false,
+              friendly: false,
+              pierce: 0,
+              style: 'bossOrb',
+              heading: ang,
+            });
+          }
+        } else {
+          const radial = dist > desiredDist + 20 ? 1 : dist < desiredDist - 25 ? -0.65 : 0;
+          const strafeDir = en.id % 2 === 0 ? 1 : -1;
+          en.x += (Math.cos(ang) * radial - Math.sin(ang) * 0.65 * strafeDir) * en.speed * moveMult * dt;
+          en.y += (Math.sin(ang) * radial + Math.cos(ang) * 0.65 * strafeDir) * en.speed * moveMult * dt;
+          if (dist < 260 && en.aiTimer <= 0) {
+            en.aiState = 'telegraph';
+            en.aiTimer = 0.72;
+          }
+        }
+      } else if (en.kind === 'splitter') {
+        // Void Jelly: rhythmic jellyfish pulse-thrust propulsion!
+        const pulseThrust = 0.45 + 0.95 * Math.max(0, Math.sin(this.run.runSec * 6 + en.animPhase));
+        en.x += (dx / dist) * en.speed * pulseThrust * moveMult * dt;
+        en.y += (dy / dist) * en.speed * pulseThrust * moveMult * dt;
+      } else if (en.kind === 'beetle') {
+        // Obsidian Scarab: opens shell & scuttles 45% faster below half HP!
+        const enragedBoost = en.hp < en.maxHp * 0.52 ? 1.45 : 1;
+        en.x += (dx / dist) * en.speed * enragedBoost * moveMult * dt;
+        en.y += (dy / dist) * en.speed * enragedBoost * moveMult * dt;
+      } else if (en.kind === 'moth') {
+        // Wisp-Moth: graceful sinusoidal fluttering weave!
+        const weaveAng = ang + Math.sin(this.run.runSec * 4.2 + en.animPhase) * 0.42;
+        en.rot = weaveAng;
+        en.x += Math.cos(weaveAng) * en.speed * grace * moveMult * dt;
+        en.y += Math.sin(weaveAng) * en.speed * grace * moveMult * dt;
+      } else if (en.kind === 'mite') {
+        const skitter = ang + Math.sin(this.run.runSec * 9 + en.animPhase) * 0.35;
+        en.rot = skitter;
+        en.x += Math.cos(skitter) * en.speed * grace * moveMult * dt;
+        en.y += Math.sin(skitter) * en.speed * grace * moveMult * dt;
+      } else if (en.kind === 'boss' && en.bossVariant === 'boar') {
         // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge!
         en.chargeTimer = (en.chargeTimer ?? 2.2) - dt;
         if (en.chargePhase === 'idle') {
@@ -2098,6 +2240,15 @@ export class LumenWeaveEngine {
     const finalDmg = amount * soakBonus * (isCrit ? 2 : 1);
     en.hp -= finalDmg;
     en.hitFlash = 1;
+    // Elastic knockback impulse away from Spirit (armored Beetles & Bosses resist knockback!)
+    if (en.kind !== 'boss') {
+      const kbDx = en.x - this.run.player.x;
+      const kbDy = en.y - this.run.player.y;
+      const kbD = Math.hypot(kbDx, kbDy) || 1;
+      const kbStrength = en.kind === 'beetle' ? 42 : 115;
+      en.kbVx = (kbDx / kbD) * kbStrength;
+      en.kbVy = (kbDy / kbD) * kbStrength;
+    }
     if (isCrit && finalDmg >= 8) {
       this.events.emit({ type: 'crit_hit', x: en.x, y: en.y, dmg: Math.round(finalDmg) });
     }
@@ -2106,6 +2257,21 @@ export class LumenWeaveEngine {
     this.run.kills += 1;
     this.save.totalKills += 1;
     this.addUltimateCharge(en.kind === 'boss' ? 0.35 : 0.018);
+
+    // Void Jelly splits into 3 skittering Void Mites on death!
+    if (en.kind === 'splitter' && this.run.enemies.length < 95) {
+      const scale = 1 + this.run.runSec / 50;
+      for (let m = 0; m < 3; m++) {
+        const a = (Math.PI * 2 * m) / 3 + Math.random() * 0.6;
+        this.pushEnemy('mite', en.x + Math.cos(a) * 18, en.y + Math.sin(a) * 18, scale);
+        const spawned = this.run.enemies[this.run.enemies.length - 1];
+        if (spawned) {
+          spawned.kbVx = Math.cos(a) * 140;
+          spawned.kbVy = Math.sin(a) * 140;
+        }
+      }
+      this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 52, color: 0x2dd4bf });
+    }
 
     const spiritDef = SPIRIT_REGISTRY[this.run.spiritId];
     const dailyEssence = this.run.dailyChallenge?.mutatorId === 'swarm_fest' ? 1.5 : 1;

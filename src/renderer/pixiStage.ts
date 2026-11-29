@@ -1,8 +1,9 @@
 import { Application, Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
-import type { EnemyEntity, GameEvent, GameEventBus, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
+import type { GameEvent, GameEventBus, RibbonSkinId, RunState, SpiritId, Vec2 } from '../core/types';
 import { BIOMES } from '../data/biomes';
 import { RIBBON_SKINS } from '../data/ribbons';
 import { SPIRIT_REGISTRY } from '../data/spirits';
+import { drawEnemy } from './enemyRenderer';
 
 interface ShockwaveFx {
   x: number;
@@ -306,11 +307,18 @@ export class PixiStageRenderer {
       this.spawnBurst(ev.x, ev.y, 0xfde68a, 32);
       this.spawnPopup(ev.x, ev.y - 36, `★ ${ev.name.toUpperCase()} ★`, '#fde68a', 18);
     } else if (ev.type === 'enemy_cleansed') {
-      this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 32 : 8);
+      this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 32 : 10);
+      this.shockwaves.push({
+        x: ev.x,
+        y: ev.y,
+        r: ev.isBoss ? 16 : 6,
+        maxR: ev.isBoss ? 190 : 34,
+        color: ev.isBoss ? 0xfde68a : ev.color,
+        life: ev.isBoss ? 1 : 0.65,
+      });
       if (ev.isBoss) {
         this.shake = 14;
         this.hitStopSec = 0.055;
-        this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 190, color: 0xfde68a, life: 1 });
         this.spawnPopup(ev.x, ev.y - 24, 'BOSS CLEANSED!', '#fde68a', 18);
       }
     } else if (ev.type === 'shockwave') {
@@ -637,57 +645,11 @@ export class PixiStageRenderer {
       }
     }
 
-    // Enemies (Corrupted Ink Spirits & 3 Articulated Boss Archetypes!)
+    // Enemies (6 Handcrafted Articulated Archetypes & 3 Bosses via enemyRenderer.ts)
+    const addGlowBound = (gx: number, gy: number, gr: number, gcol: number, ga?: number) =>
+      this.addGlow(gx, gy, gr, gcol, ga);
     for (const en of state.enemies) {
-      const fillCol = en.hitFlash > 0.2 ? 0xffffff : 0x161228;
-      const rimCol = en.hitFlash > 0.2 ? 0xffffff : en.soakedSec > 0 ? 0x5eead4 : en.color;
-      const cos = Math.cos(en.rot);
-      const sin = Math.sin(en.rot);
-      const tx = (lx: number, ly: number) => en.x + lx * cos - ly * sin;
-      const ty = (lx: number, ly: number) => en.y + lx * sin + ly * cos;
-
-      if (en.burnSec > 0) {
-        this.entityGraphics.circle(en.x, en.y, en.r + 5).stroke({ color: 0xfbbf24, width: 1.4, alpha: 0.65 });
-      }
-
-      if (en.kind === 'boss') {
-        this.drawArticulatedBoss(en, fillCol, rimCol);
-        continue;
-      }
-
-      if (en.kind === 'moth') {
-        const r = en.r;
-        this.entityGraphics
-          .poly([
-            tx(r, 0), ty(r, 0),
-            tx(-r * 0.85, -r * 0.95), ty(-r * 0.85, -r * 0.95),
-            tx(-r * 0.35, 0), ty(-r * 0.35, 0),
-            tx(-r * 0.85, r * 0.95), ty(-r * 0.85, r * 0.95),
-          ])
-          .fill({ color: fillCol, alpha: 0.86 })
-          .stroke({ color: rimCol, width: 1.8, alpha: 0.95 });
-      } else if (en.kind === 'crow') {
-        const r = en.r;
-        this.entityGraphics
-          .poly([
-            tx(r * 1.4, 0), ty(r * 1.4, 0),
-            tx(-r * 0.8, -r * 0.72), ty(-r * 0.8, -r * 0.72),
-            tx(-r * 0.4, 0), ty(-r * 0.4, 0),
-            tx(-r * 0.8, r * 0.72), ty(-r * 0.8, r * 0.72),
-          ])
-          .fill({ color: fillCol, alpha: 0.9 })
-          .stroke({ color: rimCol, width: 2, alpha: 1 });
-      } else {
-        const pts: number[] = [];
-        for (let k = 0; k < 6; k++) {
-          const a = en.rot + (Math.PI * 2 * k) / 6;
-          pts.push(en.x + Math.cos(a) * en.r, en.y + Math.sin(a) * en.r);
-        }
-        this.entityGraphics
-          .poly(pts)
-          .fill({ color: fillCol, alpha: 0.92 })
-          .stroke({ color: rimCol, width: 2, alpha: 1 });
-      }
+      drawEnemy(this.entityGraphics, this.fxGraphics, en, this.time, addGlowBound);
     }
 
     // Mizu's Independent Swimming Golden Sky Dragons!
@@ -926,83 +888,6 @@ export class PixiStageRenderer {
     }
 
     this.endGlowFrame();
-  }
-
-  private drawArticulatedBoss(en: EnemyEntity, fillCol: number, rimCol: number): void {
-    this.addGlow(en.x, en.y, 68, rimCol, 0.45);
-    const cos = Math.cos(en.rot);
-    const sin = Math.sin(en.rot);
-    const pt = (lx: number, ly: number): [number, number] => [
-      en.x + lx * cos - ly * sin,
-      en.y + lx * sin + ly * cos,
-    ];
-
-    if (en.bossVariant === 'serpent' && en.bossTail) {
-      // 12-Segment Slithering Masked Serpent Body!
-      for (let t = en.bossTail.length - 1; t >= 1; t--) {
-        const seg = en.bossTail[t];
-        const frac = 1 - t / en.bossTail.length;
-        const rad = 7 + frac * 15;
-        this.entityGraphics
-          .circle(seg.x, seg.y, rad)
-          .fill({ color: 0x160f24, alpha: 0.94 })
-          .stroke({ color: rimCol, width: 2.2, alpha: 0.85 });
-      }
-      // Pale Spirit Mask Head + Crimson Glowing Eyes
-      this.entityGraphics
-        .poly([...pt(28, 0), ...pt(4, -22), ...pt(-18, -14), ...pt(-18, 14), ...pt(4, 22)])
-        .fill({ color: en.hitFlash > 0.2 ? 0xffffff : 0xf1f5f9, alpha: 0.96 })
-        .stroke({ color: rimCol, width: 3 });
-      const [e1x, e1y] = pt(8, -7);
-      const [e2x, e2y] = pt(8, 7);
-      this.entityGraphics.circle(e1x, e1y, 3.6).fill({ color: 0xf43f5e });
-      this.entityGraphics.circle(e2x, e2y, 3.6).fill({ color: 0xf43f5e });
-    } else if (en.bossVariant === 'boar') {
-      // Glowing Red Charge Telegraph Lane before lunging!
-      if (en.chargePhase === 'telegraph') {
-        const dx = en.chargeDirX ?? 1;
-        const dy = en.chargeDirY ?? 0;
-        const flash = 0.35 + 0.35 * Math.abs(Math.sin(this.time * 22));
-        this.fxGraphics
-          .moveTo(en.x, en.y)
-          .lineTo(en.x + dx * 260, en.y + dy * 260)
-          .stroke({ color: 0xf97316, width: 42, alpha: flash * 0.38 });
-        this.fxGraphics
-          .moveTo(en.x, en.y)
-          .lineTo(en.x + dx * 260, en.y + dy * 260)
-          .stroke({ color: 0xfde047, width: 3, alpha: flash });
-      }
-      // Heavy Horned Eclipse Boar Silhouette + Blazing Tusks
-      this.entityGraphics
-        .poly([...pt(30, -14), ...pt(42, -24), ...pt(18, -22)])
-        .fill({ color: 0xfde047, alpha: 0.95 });
-      this.entityGraphics
-        .poly([...pt(30, 14), ...pt(42, 24), ...pt(18, 22)])
-        .fill({ color: 0xfde047, alpha: 0.95 });
-      this.entityGraphics
-        .poly([...pt(32, 0), ...pt(12, -26), ...pt(-24, -20), ...pt(-30, 0), ...pt(-24, 20), ...pt(12, 26)])
-        .fill({ color: fillCol, alpha: 0.95 })
-        .stroke({ color: rimCol, width: 3.5 });
-    } else {
-      // Void Mantis with Sweeping Twin Scythe Blades!
-      const swing = Math.sin(this.time * 7) * 5;
-      this.entityGraphics
-        .poly([...pt(10, -12), ...pt(34, -28 + swing), ...pt(22, -6)])
-        .fill({ color: 0xe879f9, alpha: 0.88 });
-      this.entityGraphics
-        .poly([...pt(10, 12), ...pt(34, 28 - swing), ...pt(22, 6)])
-        .fill({ color: 0xe879f9, alpha: 0.88 });
-      this.entityGraphics
-        .poly([...pt(26, 0), ...pt(0, -18), ...pt(-26, 0), ...pt(0, 18)])
-        .fill({ color: fillCol, alpha: 0.95 })
-        .stroke({ color: rimCol, width: 3 });
-    }
-
-    // Crisp Boss HP Bar above head
-    const bw = 68;
-    const pct = Math.max(0, en.hp / en.maxHp);
-    this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 18, bw, 5.5).fill({ color: 0x0f172a, alpha: 0.88 });
-    this.entityGraphics.rect(en.x - bw / 2, en.y - en.r - 18, bw * pct, 5.5).fill({ color: rimCol, alpha: 1 });
   }
 
   private renderSanctuaryShowcase(
