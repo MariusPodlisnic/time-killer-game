@@ -175,6 +175,180 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         : `Longer Thunder Cages, stronger ribbon arcs & extra Sky-Bolts (Lv.${lv + 1}).`,
   },
 
+  // ======================== NOCTIS (ASTRAL OWL) ========================
+  noctis_feathers: {
+    id: 'noctis_feathers',
+    spiritId: 'noctis',
+    name: 'Moon Feathers',
+    tag: 'HOMING',
+    color: '#c4b5fd',
+    maxLevel: 5,
+    evolutionName: 'Astral Quiver',
+    evolutionDesc: 'Awakened: Fires rapid salvos of 5 piercing silver feathers hunting elites & bosses!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Fires sleek homing silver feather-daggers straight at the toughest nearby shadows.'
+        : `+1 homing Moon Feather per volley with piercing strikes (Lv.${lv + 1}).`,
+  },
+  noctis_totem: {
+    id: 'noctis_totem',
+    spiritId: 'noctis',
+    name: 'Starlight Totem',
+    tag: 'TURRET',
+    color: '#fde047',
+    maxLevel: 5,
+    evolutionName: 'Observatory Spire',
+    evolutionDesc: 'Awakened: Summons radiant Moon Spires firing twin lunar laser beams across the screen!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Drops glowing crystal Moon Totems that snipe passing Ink Spirits with silver beams.'
+        : `More Starlight Totems with faster fire rate & beam power (Lv.${lv + 1}).`,
+  },
+  noctis_gale: {
+    id: 'noctis_gale',
+    spiritId: 'noctis',
+    name: 'Silver Gale',
+    tag: 'FAN',
+    color: '#e0e7ff',
+    maxLevel: 5,
+    evolutionName: 'Tempest Wings',
+    evolutionDesc: 'Awakened: Sweeping 7-feather astral fans blast flocks backward with moonlit force!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Releases a sweeping conical fan of razor-sharp feathers ahead of Noctis.'
+        : `Wider Silver Gale fans with heavier piercing power (Lv.${lv + 1}).`,
+  },
+  noctis_barrage: {
+    id: 'noctis_barrage',
+    spiritId: 'noctis',
+    name: 'Crescent Barrage',
+    tag: 'LOOP',
+    color: '#a78bfa',
+    maxLevel: 5,
+    evolutionName: 'Celestial Halo',
+    evolutionDesc: 'Awakened: Loop-Snaps unleash 14 piercing astral feathers & briefly slow nearby flocks!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Closing a loop fires piercing Moon Feathers outward from every loop vertex.'
+        : `More vertex feathers, longer Moonbeam ribbon & stronger Loop-Snap (Lv.${lv + 1}).`,
+  },
+
+  // ======================== SYLVA (BLOSSOM STAG) ========================
+  sylva_petals: {
+    id: 'sylva_petals',
+    spiritId: 'sylva',
+    name: 'Blossom Ring',
+    tag: 'ORBIT',
+    color: '#f9a8d4',
+    maxLevel: 5,
+    evolutionName: 'Sakura Cyclone',
+    evolutionDesc: 'Awakened: Dual swirling cyclone rings of 10 glowing sakura blades shred swarms!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Graceful glowing cherry-blossom petals orbit Sylva, slicing shadows on contact.'
+        : `+2 orbiting sakura blades with wider reach & faster cyclone spin (Lv.${lv + 1}).`,
+  },
+  sylva_spores: {
+    id: 'sylva_spores',
+    spiritId: 'sylva',
+    name: 'Spore Grove',
+    tag: 'ZONE',
+    color: '#34d399',
+    maxLevel: 5,
+    evolutionName: 'Ancient Canopy',
+    evolutionDesc: 'Awakened: Blooms massive emerald groves along your path that slow, cleanse & heal!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Leaves glowing emerald spore groves behind Sylva that cleanse passing shadows.'
+        : `Bigger, longer-lasting Spore Groves with higher cleansing damage (Lv.${lv + 1}).`,
+  },
+  sylva_thorns: {
+    id: 'sylva_thorns',
+    spiritId: 'sylva',
+    name: 'Starlight Antlers',
+    tag: 'FLANK',
+    color: '#86efac',
+    maxLevel: 5,
+    evolutionName: 'Radiant Crown',
+    evolutionDesc: 'Awakened: Fires colossal twin emerald-gold crescent antler arcs sweeping both flanks!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Launches twin glowing emerald crescent waves outward to Sylva’s left and right flanks.'
+        : `Wider, stronger flanking antler waves with extra pierce (Lv.${lv + 1}).`,
+  },
+  sylva_sanctuary: {
+    id: 'sylva_sanctuary',
+    spiritId: 'sylva',
+    name: 'Sanctuary Bloom',
+    tag: 'LOOP',
+    color: '#fde68a',
+    maxLevel: 5,
+    evolutionName: 'Eden’s Embrace',
+    evolutionDesc: 'Awakened: Closed loops bloom lush 5s Eden Gardens dealing heavy damage & strong regen!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Empowers Sylva’s Healing Garden Loop-Snap with stronger regen & wider emerald bloom.'
+        : `Longer, deadlier Sanctuary Gardens with faster HP restoration (Lv.${lv + 1}).`,
+  },
+
+  // ======================== AURELIA (ECLIPSE PHOENIX) ========================
+  aurelia_pillars: {
+    id: 'aurelia_pillars',
+    spiritId: 'aurelia',
+    name: 'Sunflare Pillars',
+    tag: 'SMITE',
+    color: '#fbbf24',
+    maxLevel: 5,
+    evolutionName: 'Solar Judgment',
+    evolutionDesc: 'Awakened: Calls down rapid triple Pillars of Golden Light scorching dense flocks!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Calls down blazing vertical Pillars of Golden Light directly onto enemy clusters.'
+        : `More frequent, wider Sunflare Pillars with searing Solar Burn (Lv.${lv + 1}).`,
+  },
+  aurelia_corona: {
+    id: 'aurelia_corona',
+    spiritId: 'aurelia',
+    name: 'Corona Halo',
+    tag: 'AURA',
+    color: '#fb923c',
+    maxLevel: 5,
+    evolutionName: 'Dyson Crown',
+    evolutionDesc: 'Awakened: Molten-gold solar pulses continuously ignite & vaporize everything nearby!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Radiates rhythmic molten-gold solar rings around Aurelia igniting all nearby shadows.'
+        : `Wider Corona Halo pulses with intense Solar Burn damage (Lv.${lv + 1}).`,
+  },
+  aurelia_embers: {
+    id: 'aurelia_embers',
+    spiritId: 'aurelia',
+    name: 'Phoenix Plumes',
+    tag: 'VOLLEY',
+    color: '#fb7185',
+    maxLevel: 5,
+    evolutionName: 'Blazing Ascension',
+    evolutionDesc: 'Awakened: Fires blazing 6-plume phoenix arcs exploding in fiery golden bursts!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Launches glowing fiery phoenix plumes ahead that ignite shadows in golden flames.'
+        : `+1 Phoenix Plume per volley with heavier impact & burn (Lv.${lv + 1}).`,
+  },
+  aurelia_eclipse: {
+    id: 'aurelia_eclipse',
+    spiritId: 'aurelia',
+    name: 'Solar Eclipse',
+    tag: 'LOOP',
+    color: '#fef08a',
+    maxLevel: 5,
+    evolutionName: 'Supernova Dawn',
+    evolutionDesc: 'Awakened: Closed loops erupt in massive double supernovas & call down 4 Solar Pillars!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Enhances Aurelia’s Solar Eclipse Loop-Snap with bonus Light Pillars & burning nova.'
+        : `Longer Corona Silk, extra Pillars & massive supernova blast (Lv.${lv + 1}).`,
+  },
+
   // ======================== UNIVERSAL PASSIVES ========================
   swiftHarmony: {
     id: 'swiftHarmony',

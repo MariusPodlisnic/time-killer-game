@@ -1,5 +1,5 @@
 import type { SaveData } from '../core/types';
-import { SPIRIT_REGISTRY } from '../data/spirits';
+import { SPIRIT_LIST, SPIRIT_REGISTRY } from '../data/spirits';
 
 interface MainMenuProps {
   save: SaveData;
@@ -97,7 +97,7 @@ export function MainMenu({
             onClick={onOpenSpirits}
             className="rounded-2xl border border-cyan-300/35 bg-cyan-500/15 py-3 text-xs font-extrabold tracking-wide text-cyan-100 backdrop-blur-md transition active:scale-95"
           >
-            SPIRITS ({save.unlockedSpirits.length}/3)
+            SPIRITS ({save.unlockedSpirits.length}/{SPIRIT_LIST.length})
           </button>
           <button
             type="button"

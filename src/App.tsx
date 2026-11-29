@@ -33,6 +33,7 @@ export function App() {
     engine.getOfflineShrineEssence(),
   );
   const [modal, setModal] = useState<MenuModal>('none');
+  const [previewSpirit, setPreviewSpirit] = useState<SpiritId>(() => engine.getSave().selectedSpirit);
   const [muted, setMuted] = useState(false);
   const [doubledClaimed, setDoubledClaimed] = useState(false);
 
@@ -301,9 +302,23 @@ export function App() {
         {modal === 'spirits' && (
           <SpiritSelect
             save={saveSnap}
-            onSelectOrUnlock={handleSelectOrUnlockSpirit}
+            previewSpirit={previewSpirit}
+            onPreviewSpirit={(id) => {
+              setPreviewSpirit(id);
+              engine.getRun().spiritId = id;
+              synth.glass(4, 0.06);
+            }}
+            onSelectOrUnlock={(id) => {
+              handleSelectOrUnlockSpirit(id);
+              setPreviewSpirit(id);
+            }}
             onTryPreview={(id) => handleStartRun(id)}
-            onClose={() => setModal('none')}
+            onClose={() => {
+              const eq = engine.getSave().selectedSpirit;
+              setPreviewSpirit(eq);
+              engine.getRun().spiritId = eq;
+              setModal('none');
+            }}
           />
         )}
 

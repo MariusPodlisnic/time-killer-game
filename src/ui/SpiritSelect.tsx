@@ -4,19 +4,30 @@ import { SPIRIT_LIST } from '../data/spirits';
 
 interface SpiritSelectProps {
   save: SaveData;
+  previewSpirit: SpiritId;
+  onPreviewSpirit: (id: SpiritId) => void;
   onSelectOrUnlock: (id: SpiritId) => void;
   onTryPreview: (id: SpiritId) => void;
   onClose: () => void;
 }
 
-export function SpiritSelect({ save, onSelectOrUnlock, onTryPreview, onClose }: SpiritSelectProps) {
+export function SpiritSelect({
+  save,
+  previewSpirit,
+  onPreviewSpirit,
+  onSelectOrUnlock,
+  onTryPreview,
+  onClose,
+}: SpiritSelectProps) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#060614]/84 p-3.5 backdrop-blur-md">
-      <div className="flex max-h-[94%] w-full max-w-sm flex-col gap-3 overflow-y-auto rounded-3xl border border-sky-200/20 bg-slate-950/95 p-4 shadow-2xl">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex flex-col justify-end bg-gradient-to-b from-transparent via-[#060614]/65 to-[#060614]/95 p-3">
+      <div className="flex max-h-[68%] w-full flex-col gap-3 overflow-y-auto rounded-3xl border border-sky-200/20 bg-slate-950/92 p-4 shadow-2xl backdrop-blur-md">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-black tracking-wide text-white">SPIRIT ANIMALS</h2>
-            <p className="text-[11px] text-indigo-300">Each Spirit has 4 unique abilities & Ultimate</p>
+            <h2 className="text-base font-black tracking-wide text-white">
+              SPIRIT ANIMALS ({save.unlockedSpirits.length}/{SPIRIT_LIST.length})
+            </h2>
+            <p className="text-[11px] text-indigo-300">Tap any card to preview live above!</p>
           </div>
           <div className="rounded-full border border-amber-300/35 bg-amber-500/15 px-3 py-1 text-xs font-extrabold text-amber-200">
             ✦ {Math.floor(save.essence)}
@@ -27,16 +38,22 @@ export function SpiritSelect({ save, onSelectOrUnlock, onTryPreview, onClose }: 
           {SPIRIT_LIST.map((sp) => {
             const unlocked = save.unlockedSpirits.includes(sp.id);
             const selected = save.selectedSpirit === sp.id;
+            const previewing = previewSpirit === sp.id;
             const canAfford = save.essence >= sp.unlockCost;
             const exclusiveSkills = getSkillsForSpirit(sp.id).filter((s) => s.spiritId === sp.id);
 
             return (
               <div
                 key={sp.id}
+                onClick={() => onPreviewSpirit(sp.id)}
                 style={{
-                  borderColor: selected ? sp.hexPrimary : 'rgba(165, 180, 252, 0.2)',
+                  borderColor: previewing
+                    ? sp.hexPrimary
+                    : selected
+                      ? `${sp.hexPrimary}88`
+                      : 'rgba(165, 180, 252, 0.2)',
                 }}
-                className="flex flex-col gap-2 rounded-2xl border bg-white/[0.04] p-3.5"
+                className="flex cursor-pointer flex-col gap-2 rounded-2xl border bg-white/[0.04] p-3 transition"
               >
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -45,9 +62,10 @@ export function SpiritSelect({ save, onSelectOrUnlock, onTryPreview, onClose }: 
                     </div>
                     <div className="text-[10px] font-semibold text-slate-400">
                       HP {sp.baseHp} • Speed {sp.baseSpeed}
+                      {sp.draftCards === 4 ? ' • 4 Draft Cards' : ''}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                     {!unlocked && (
                       <button
                         type="button"

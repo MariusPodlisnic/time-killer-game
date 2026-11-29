@@ -40,6 +40,18 @@ function createZeroSkills(): Record<SkillId, number> {
     volt_pylons: 0,
     volt_plasma: 0,
     volt_cage: 0,
+    noctis_feathers: 0,
+    noctis_totem: 0,
+    noctis_gale: 0,
+    noctis_barrage: 0,
+    sylva_petals: 0,
+    sylva_spores: 0,
+    sylva_thorns: 0,
+    sylva_sanctuary: 0,
+    aurelia_pillars: 0,
+    aurelia_corona: 0,
+    aurelia_embers: 0,
+    aurelia_eclipse: 0,
     swiftHarmony: 0,
     silkOverdrive: 0,
   };
@@ -261,6 +273,50 @@ export class LumenWeaveEngine {
       // OVERLOAD TEMPEST: 2.2s electric storm calling down massive vertical Sky-Bolts!
       this.run.ultimateActiveSec = 2.2;
       this.cdUltTick = 0;
+    } else if (this.run.spiritId === 'noctis') {
+      // LUNAR ECLIPSE: 3.5s 70% Time-Slow + rain 24 piercing Moon Feathers!
+      this.run.ultimateActiveSec = 3.5;
+      this.run.timeSlowSec = 3.5;
+      this.cdUltTick = 0;
+      this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 260, color: 0xc4b5fd });
+    } else if (this.run.spiritId === 'sylva') {
+      // WORLD TREE BLOOM: +50% HP + 3 glowing Sanctuary Gardens + emerald nova!
+      this.run.ultimateActiveSec = 2.4;
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + this.run.player.maxHp * 0.5);
+      this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 250, color: 0x34d399 });
+      for (let k = 0; k < 3; k++) {
+        const a = (Math.PI * 2 * k) / 3;
+        const gx = this.run.player.x + Math.cos(a) * 90;
+        const gy = this.run.player.y + Math.sin(a) * 90;
+        this.run.zones.push({
+          id: this.nextId++,
+          kind: 'garden',
+          x: gx,
+          y: gy,
+          r: 105,
+          poly: [],
+          life: 4.5,
+          maxLife: 4.5,
+          tickCd: 0.25,
+          dmg: 14 * mult,
+          color: 0x34d399,
+        });
+      }
+      for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 240)) {
+        this.damageEnemy(en, 24 * mult);
+      }
+    } else if (this.run.spiritId === 'aurelia') {
+      // SOLAR REBIRTH: 3s Invulnerability, +30% HP & 14 blazing Sunflare Pillars!
+      this.run.ultimateActiveSec = 2.6;
+      this.run.player.invulnSec = 3.0;
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + this.run.player.maxHp * 0.3);
+      this.cdUltTick = 0;
+      this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 280, color: 0xfbbf24 });
+      for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 240)) {
+        en.burnSec = 4;
+        en.burnDps = 10 * mult;
+        this.damageEnemy(en, 28 * mult);
+      }
     }
     return true;
   }
@@ -312,6 +368,7 @@ export class LumenWeaveEngine {
 
     this.run.runSec += dt;
     this.run.player.invulnSec = Math.max(0, this.run.player.invulnSec - dt);
+    if (this.run.timeSlowSec > 0) this.run.timeSlowSec = Math.max(0, this.run.timeSlowSec - dt);
 
     const nextBiome = getBiomeIndexForTime(this.run.runSec);
     if (nextBiome !== this.run.biomeIndex) {
@@ -354,7 +411,12 @@ export class LumenWeaveEngine {
 
     // Sample Aurora Silk Ribbon & check Loop-Snap!
     const loopBonusSkill =
-      this.run.skills.kori_flare + this.run.skills.mizu_whirlpool + this.run.skills.volt_cage;
+      this.run.skills.kori_flare +
+      this.run.skills.mizu_whirlpool +
+      this.run.skills.volt_cage +
+      this.run.skills.noctis_barrage +
+      this.run.skills.sylva_sanctuary +
+      this.run.skills.aurelia_eclipse;
     const maxRibbonPts = Math.round(
       44 *
         spirit.ribbonBonus *
@@ -379,7 +441,10 @@ export class LumenWeaveEngine {
 
     if (this.run.spiritId === 'kori') this.updateKoriKit(dt);
     else if (this.run.spiritId === 'mizu') this.updateMizuKit(dt);
-    else this.updateVoltKit(dt);
+    else if (this.run.spiritId === 'volt') this.updateVoltKit(dt);
+    else if (this.run.spiritId === 'noctis') this.updateNoctisKit(dt);
+    else if (this.run.spiritId === 'sylva') this.updateSylvaKit(dt);
+    else this.updateAureliaKit(dt);
 
     this.updateZones(dt);
     this.updateProjectiles(dt);
@@ -417,6 +482,7 @@ export class LumenWeaveEngine {
       rerollsLeft: 1,
       ultimateCharge: 0.35, // Starts partially charged so players reach their first epic Ult quickly!
       ultimateActiveSec: 0,
+      timeSlowSec: 0,
       player: {
         x: 0,
         y: 0,
@@ -438,6 +504,7 @@ export class LumenWeaveEngine {
       lotuses: [],
       dragons: [],
       pylons: [],
+      totems: [],
       zones: [],
       arcs: [],
       skyBolts: [],
@@ -492,6 +559,37 @@ export class LumenWeaveEngine {
         this.cdUltTick = 0.13;
         const target = this.run.enemies[Math.floor(Math.random() * this.run.enemies.length)];
         this.strikeSkyBolt(target.x, target.y, 26 * mult, 0x22d3ee);
+      }
+    } else if (this.run.spiritId === 'noctis') {
+      // Lunar Eclipse: rain piercing homing silver Moon Feathers!
+      this.cdUltTick -= dt;
+      if (this.cdUltTick <= 0) {
+        this.cdUltTick = 0.14;
+        const ang = Math.random() * Math.PI * 2;
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: this.run.player.x,
+          y: this.run.player.y,
+          vx: Math.cos(ang) * 340,
+          vy: Math.sin(ang) * 340,
+          r: 7,
+          dmg: 18 * mult,
+          color: 0xc4b5fd,
+          life: 2.2,
+          homing: true,
+          friendly: true,
+          pierce: 2,
+          style: 'feather',
+          heading: ang,
+        });
+      }
+    } else if (this.run.spiritId === 'aurelia') {
+      // Solar Rebirth: call down 14 blazing Sunflare Light Pillars!
+      this.cdUltTick -= dt;
+      if (this.cdUltTick <= 0 && this.run.enemies.length > 0) {
+        this.cdUltTick = 0.18;
+        const target = this.run.enemies[Math.floor(Math.random() * this.run.enemies.length)];
+        this.strikeSkyBolt(target.x, target.y, 32 * mult, 0xfbbf24);
       }
     }
   }
@@ -895,6 +993,273 @@ export class LumenWeaveEngine {
     }
   }
 
+  // ===================== 4. NOCTIS (ASTRAL OWL) KIT =====================
+  private updateNoctisKit(dt: number): void {
+    const mult = this.damageMultiplier();
+
+    // Skill 1: Moon Feathers (homing silver daggers prioritizing toughest targets!)
+    const fLv = this.run.skills.noctis_feathers;
+    if (fLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_feathers');
+      this.cdPrimary -= dt;
+      if (this.cdPrimary <= 0 && this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 320);
+        if (near.length > 0) {
+          near.sort((a, b) => b.maxHp - a.maxHp);
+          this.cdPrimary = evolved ? 0.45 : Math.max(0.62, 1.2 - fLv * 0.11);
+          const count = evolved ? 5 : Math.min(4, fLv + 1);
+          for (let i = 0; i < count; i++) {
+            const t = near[i % near.length];
+            const ang = Math.atan2(t.y - this.run.player.y, t.x - this.run.player.x) + (i - (count - 1) / 2) * 0.16;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: this.run.player.x,
+              y: this.run.player.y,
+              vx: Math.cos(ang) * 330,
+              vy: Math.sin(ang) * 330,
+              r: 6.5,
+              dmg: (evolved ? 20 : 10 + fLv * 3.5) * mult,
+              color: 0xc4b5fd,
+              life: 1.9,
+              homing: true,
+              friendly: true,
+              pierce: evolved ? 3 : 1,
+              style: 'feather',
+              heading: ang,
+            });
+          }
+        }
+      }
+    }
+
+    // Skill 2: Starlight Totems (crystal Moon Turrets sniping shadows!)
+    const tLv = this.run.skills.noctis_totem;
+    if (tLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_totem');
+      this.cdSecondary -= dt;
+      const maxTotems = evolved ? 5 : Math.min(4, 1 + Math.ceil(tLv / 2));
+      if (this.cdSecondary <= 0) {
+        this.cdSecondary = evolved ? 2.2 : Math.max(2.8, 4.6 - tLv * 0.35);
+        this.run.totems.push({
+          id: this.nextId++,
+          x: this.run.player.x,
+          y: this.run.player.y,
+          life: evolved ? 12 : 9,
+          maxLife: evolved ? 12 : 9,
+          cd: 0.25,
+          dmg: (evolved ? 24 : 11 + tLv * 4) * mult,
+          color: 0xfde047,
+        });
+        if (this.run.totems.length > maxTotems) this.run.totems.shift();
+      }
+    }
+
+    for (let i = this.run.totems.length - 1; i >= 0; i--) {
+      const tot = this.run.totems[i];
+      tot.life -= dt;
+      tot.cd -= dt;
+      if (tot.cd <= 0) {
+        const evolved = this.run.evolvedSkills.includes('noctis_totem');
+        const hits = this.enemyHash.queryRadius(tot.x, tot.y, 240);
+        if (hits.length > 0) {
+          tot.cd = evolved ? 0.38 : 0.68;
+          const shots = evolved ? 2 : 1;
+          for (let s = 0; s < Math.min(shots, hits.length); s++) {
+            const target = hits[s];
+            this.run.arcs.push({ x1: tot.x, y1: tot.y, x2: target.x, y2: target.y, color: 0xfde047, life: 0.9, width: 2.8 });
+            this.damageEnemy(target, tot.dmg);
+          }
+        }
+      }
+      if (tot.life <= 0) this.run.totems.splice(i, 1);
+    }
+
+    // Skill 3: Silver Gale (conical fan of razor feathers!)
+    const gLv = this.run.skills.noctis_gale;
+    if (gLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_gale');
+      this.cdTertiary -= dt;
+      if (this.cdTertiary <= 0) {
+        this.cdTertiary = evolved ? 0.75 : Math.max(1.05, 1.9 - gLv * 0.16);
+        const fanCount = evolved ? 7 : 2 + gLv;
+        const spread = 0.9;
+        for (let k = 0; k < fanCount; k++) {
+          const frac = fanCount > 1 ? k / (fanCount - 1) - 0.5 : 0;
+          const ang = this.run.player.heading + frac * spread;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x,
+            y: this.run.player.y,
+            vx: Math.cos(ang) * 310,
+            vy: Math.sin(ang) * 310,
+            r: 7,
+            dmg: (evolved ? 20 : 9 + gLv * 3.5) * mult,
+            color: 0xe0e7ff,
+            life: 0.85,
+            homing: false,
+            friendly: true,
+            pierce: evolved ? 5 : 2,
+            style: 'feather',
+            heading: ang,
+          });
+        }
+      }
+    }
+  }
+
+  // ===================== 5. SYLVA (BLOSSOM STAG) KIT =====================
+  private updateSylvaKit(dt: number): void {
+    const mult = this.damageMultiplier();
+
+    // Skill 1: Blossom Ring (swirling sakura petal cyclone orbiting Sylva!)
+    const pLv = this.run.skills.sylva_petals;
+    if (pLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_petals');
+      const count = evolved ? 10 : pLv * 2 + 1;
+      const orbitR = evolved ? 72 : 56 + pLv * 4;
+      this.run.orbitAngle += (evolved ? 4.8 : 2.9 + pLv * 0.32) * dt;
+      const dmg = (evolved ? 15 : 4.5 + pLv * 2) * mult * dt * 11;
+
+      for (let i = 0; i < count; i++) {
+        const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
+        const px = this.run.player.x + Math.cos(a) * orbitR;
+        const py = this.run.player.y + Math.sin(a) * orbitR;
+        for (const en of this.enemyHash.queryRadius(px, py, 26)) {
+          if (Math.hypot(px - en.x, py - en.y) < en.r + 13) {
+            this.damageEnemy(en, dmg);
+          }
+        }
+      }
+    }
+
+    // Skill 2: Spore Grove (blooming emerald zones along Sylva's path!)
+    const sLv = this.run.skills.sylva_spores;
+    if (sLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_spores');
+      this.cdSecondary -= dt;
+      if (this.cdSecondary <= 0 && this.run.zones.length < 6) {
+        this.cdSecondary = evolved ? 1.5 : Math.max(2.1, 3.8 - sLv * 0.35);
+        const dur = evolved ? 5.0 : 3.4 + sLv * 0.3;
+        this.run.zones.push({
+          id: this.nextId++,
+          kind: 'garden',
+          x: this.run.player.x,
+          y: this.run.player.y,
+          r: evolved ? 112 : 68 + sLv * 9,
+          poly: [],
+          life: dur,
+          maxLife: dur,
+          tickCd: 0.25,
+          dmg: (evolved ? 16 : 6 + sLv * 2.8) * mult,
+          color: 0x34d399,
+        });
+      }
+    }
+
+    // Skill 3: Starlight Antlers (twin flanking emerald crescent arcs!)
+    const tLv = this.run.skills.sylva_thorns;
+    if (tLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_thorns');
+      this.cdTertiary -= dt;
+      if (this.cdTertiary <= 0) {
+        this.cdTertiary = evolved ? 0.72 : Math.max(1.0, 1.85 - tLv * 0.16);
+        for (const side of [-Math.PI / 2, Math.PI / 2]) {
+          const ang = this.run.player.heading + side;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x + Math.cos(ang) * 14,
+            y: this.run.player.y + Math.sin(ang) * 14,
+            vx: Math.cos(ang) * 300,
+            vy: Math.sin(ang) * 300,
+            r: evolved ? 24 : 16 + tLv * 2,
+            dmg: (evolved ? 26 : 12 + tLv * 4) * mult,
+            color: 0x86efac,
+            life: 0.85,
+            homing: false,
+            friendly: true,
+            pierce: evolved ? 9 : 4 + tLv,
+            style: 'slash',
+            heading: ang,
+          });
+        }
+      }
+    }
+  }
+
+  // ===================== 6. AURELIA (ECLIPSE PHOENIX) KIT =====================
+  private updateAureliaKit(dt: number): void {
+    const mult = this.damageMultiplier();
+
+    // Skill 1: Sunflare Pillars (vertical golden light beams smiting enemy packs!)
+    const pLv = this.run.skills.aurelia_pillars;
+    if (pLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_pillars');
+      this.cdPrimary -= dt;
+      if (this.cdPrimary <= 0 && this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 280);
+        if (near.length > 0) {
+          this.cdPrimary = evolved ? 0.55 : Math.max(0.8, 1.65 - pLv * 0.16);
+          const count = evolved ? 3 : pLv >= 3 ? 2 : 1;
+          for (let k = 0; k < count; k++) {
+            const target = near[Math.floor(Math.random() * near.length)];
+            this.strikeSkyBolt(target.x, target.y, (evolved ? 32 : 15 + pLv * 5) * mult, 0xfbbf24);
+            target.burnSec = 3.0;
+            target.burnDps = (5 + pLv * 2) * mult;
+          }
+        }
+      }
+    }
+
+    // Skill 2: Corona Halo (rhythmic molten-gold solar pulses!)
+    const cLv = this.run.skills.aurelia_corona;
+    if (cLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_corona');
+      this.cdSecondary -= dt;
+      if (this.cdSecondary <= 0) {
+        this.cdSecondary = evolved ? 0.85 : Math.max(1.2, 2.3 - cLv * 0.2);
+        const rad = evolved ? 175 : 115 + cLv * 14;
+        const dmg = (evolved ? 22 : 9 + cLv * 3.5) * mult;
+        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: rad, color: 0xfb923c });
+        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
+          en.burnSec = 3.2;
+          en.burnDps = (5 + cLv * 2) * mult;
+          this.damageEnemy(en, dmg);
+        }
+      }
+    }
+
+    // Skill 3: Phoenix Plumes (blazing explosive solar ember volleys!)
+    const eLv = this.run.skills.aurelia_embers;
+    if (eLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_embers');
+      this.cdTertiary -= dt;
+      if (this.cdTertiary <= 0) {
+        this.cdTertiary = evolved ? 0.62 : Math.max(0.9, 1.6 - eLv * 0.14);
+        const count = evolved ? 6 : eLv + 1;
+        for (let k = 0; k < count; k++) {
+          const frac = count > 1 ? k / (count - 1) - 0.5 : 0;
+          const ang = this.run.player.heading + frac * 0.75;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x,
+            y: this.run.player.y,
+            vx: Math.cos(ang) * 290,
+            vy: Math.sin(ang) * 290,
+            r: evolved ? 8 : 6,
+            dmg: (evolved ? 22 : 11 + eLv * 3.5) * mult,
+            color: 0xfb7185,
+            life: 1.4,
+            homing: true,
+            friendly: true,
+            pierce: 1,
+            style: 'ember',
+            heading: ang,
+          });
+        }
+      }
+    }
+  }
+
   // ===================== LOOP-SNAP FINISHERS =====================
   private checkLoopSnap(): void {
     const poly = detectRibbonLoop(this.run.ribbon, 10);
@@ -903,7 +1268,12 @@ export class LumenWeaveEngine {
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
     const center = polygonCentroid(poly);
     const loopSkillLv =
-      this.run.skills.kori_flare + this.run.skills.mizu_whirlpool + this.run.skills.volt_cage;
+      this.run.skills.kori_flare +
+      this.run.skills.mizu_whirlpool +
+      this.run.skills.volt_cage +
+      this.run.skills.noctis_barrage +
+      this.run.skills.sylva_sanctuary +
+      this.run.skills.aurelia_eclipse;
     const snapDmg =
       (26 +
         this.save.upgrades.silkReach * 9 +
@@ -998,6 +1368,63 @@ export class LumenWeaveEngine {
         });
         // Immediate celebratory Sky-Bolt right at the loop center!
         this.strikeSkyBolt(center.x, center.y, (18 + cageLv * 6) * this.damageMultiplier(), 0xe879f9);
+      } else if (this.run.spiritId === 'noctis') {
+        const evolved = this.run.evolvedSkills.includes('noctis_barrage');
+        const barLv = this.run.skills.noctis_barrage;
+        const count = evolved ? 14 : 6 + barLv * 2;
+        for (let k = 0; k < count; k++) {
+          const ang = (Math.PI * 2 * k) / count;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: center.x,
+            y: center.y,
+            vx: Math.cos(ang) * 320,
+            vy: Math.sin(ang) * 320,
+            r: 7,
+            dmg: (13 + barLv * 4) * this.damageMultiplier(),
+            color: 0xc4b5fd,
+            life: 1.5,
+            homing: false,
+            friendly: true,
+            pierce: 3,
+            style: 'feather',
+            heading: ang,
+          });
+        }
+        if (evolved) this.run.timeSlowSec = Math.max(this.run.timeSlowSec, 1.4);
+      } else if (this.run.spiritId === 'sylva') {
+        const evolved = this.run.evolvedSkills.includes('sylva_sanctuary');
+        const sanLv = this.run.skills.sylva_sanctuary;
+        const dur = evolved ? 5.0 : 3.4 + sanLv * 0.35;
+        this.run.zones.push({
+          id: this.nextId++,
+          kind: 'garden',
+          x: center.x,
+          y: center.y,
+          r: Math.max(96, center.radius + 35 + sanLv * 12),
+          poly,
+          life: dur,
+          maxLife: dur,
+          tickCd: 0.25,
+          dmg: (11 + sanLv * 4) * this.damageMultiplier(),
+          color: 0x34d399,
+        });
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 10 + sanLv * 4);
+      } else if (this.run.spiritId === 'aurelia') {
+        const evolved = this.run.evolvedSkills.includes('aurelia_eclipse');
+        const ecLv = this.run.skills.aurelia_eclipse;
+        const pillars = evolved ? 4 : 1 + Math.ceil(ecLv / 2);
+        this.events.emit({ type: 'shockwave', x: center.x, y: center.y, maxR: center.radius + 90, color: 0xfbbf24 });
+        for (let k = 0; k < pillars; k++) {
+          const a = (Math.PI * 2 * k) / pillars;
+          const dist = k === 0 ? 0 : 48;
+          this.strikeSkyBolt(
+            center.x + Math.cos(a) * dist,
+            center.y + Math.sin(a) * dist,
+            (22 + ecLv * 7) * this.damageMultiplier(),
+            0xfbbf24,
+          );
+        }
       }
 
       this.events.emit({
@@ -1043,6 +1470,10 @@ export class LumenWeaveEngine {
               this.run.skyBolts.push({ x: en.x, y: en.y, color: 0xe879f9, life: 0.85 });
             }
           }
+        }
+        // Sylva's Healing Garden restores HP whenever Sylva glides inside it!
+        if (z.kind === 'garden' && Math.hypot(this.run.player.x - z.x, this.run.player.y - z.y) < z.r) {
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 2.5);
         }
       }
 
@@ -1095,9 +1526,9 @@ export class LumenWeaveEngine {
         for (const en of hits) {
           if (en.hp > 0 && Math.hypot(p.x - en.x, p.y - en.y) < en.r + p.r + 3) {
             this.damageEnemy(en, p.dmg);
-            if (p.style === 'foxfire') {
-              en.burnSec = 2.4;
-              en.burnDps = Math.max(en.burnDps, 5 * this.damageMultiplier());
+            if (p.style === 'foxfire' || p.style === 'ember') {
+              en.burnSec = 2.6;
+              en.burnDps = Math.max(en.burnDps, 6 * this.damageMultiplier());
             }
             if (p.pierce > 0) {
               p.pierce -= 1;
@@ -1239,13 +1670,15 @@ export class LumenWeaveEngine {
 
       const grace = dist < 44 && en.kind !== 'boss' ? 0.82 : 1;
       const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
+      const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
+      const moveMult = soakSlow * timeSlow;
 
       if (en.kind === 'boss' && en.bossVariant === 'boar') {
         // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge!
         en.chargeTimer = (en.chargeTimer ?? 2.2) - dt;
         if (en.chargePhase === 'idle') {
-          en.x += (dx / dist) * en.speed * soakSlow * dt;
-          en.y += (dy / dist) * en.speed * soakSlow * dt;
+          en.x += (dx / dist) * en.speed * moveMult * dt;
+          en.y += (dy / dist) * en.speed * moveMult * dt;
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'telegraph';
             en.chargeTimer = 0.9;
@@ -1261,8 +1694,8 @@ export class LumenWeaveEngine {
             this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 85, color: 0xf97316 });
           }
         } else if (en.chargePhase === 'charging') {
-          en.x += (en.chargeDirX ?? 0) * 320 * dt;
-          en.y += (en.chargeDirY ?? 0) * 320 * dt;
+          en.x += (en.chargeDirX ?? 0) * 320 * timeSlow * dt;
+          en.y += (en.chargeDirY ?? 0) * 320 * timeSlow * dt;
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'idle';
             en.chargeTimer = 2.8;
@@ -1274,8 +1707,8 @@ export class LumenWeaveEngine {
         const weave = Math.sin(this.run.runSec * 3.4) * 0.55;
         const moveAng = ang + weave;
         en.rot = moveAng;
-        en.x += Math.cos(moveAng) * en.speed * soakSlow * dt;
-        en.y += Math.sin(moveAng) * en.speed * soakSlow * dt;
+        en.x += Math.cos(moveAng) * en.speed * moveMult * dt;
+        en.y += Math.sin(moveAng) * en.speed * moveMult * dt;
         if (en.bossTail && en.bossTail.length > 0) {
           en.bossTail[0].x = en.x;
           en.bossTail[0].y = en.y;
@@ -1318,8 +1751,8 @@ export class LumenWeaveEngine {
       } else if (en.kind === 'boss' && en.bossVariant === 'mantis') {
         // Void Mantis: agile strafing + twin crossing scythe crescents!
         const strafe = ang + Math.sin(this.run.runSec * 2.2) * 0.65;
-        en.x += Math.cos(strafe) * en.speed * soakSlow * dt;
-        en.y += Math.sin(strafe) * en.speed * soakSlow * dt;
+        en.x += Math.cos(strafe) * en.speed * moveMult * dt;
+        en.y += Math.sin(strafe) * en.speed * moveMult * dt;
         en.shootCd -= dt;
         if (en.shootCd <= 0) {
           en.shootCd = 1.9;
@@ -1344,8 +1777,8 @@ export class LumenWeaveEngine {
           }
         }
       } else {
-        en.x += (dx / dist) * en.speed * grace * soakSlow * dt;
-        en.y += (dy / dist) * en.speed * grace * soakSlow * dt;
+        en.x += (dx / dist) * en.speed * grace * moveMult * dt;
+        en.y += (dy / dist) * en.speed * grace * moveMult * dt;
       }
 
       if (this.run.player.invulnSec <= 0 && dist < en.r + this.run.player.r) {
@@ -1468,7 +1901,10 @@ export class LumenWeaveEngine {
     this.run.kills += 1;
     this.addUltimateCharge(en.kind === 'boss' ? 0.35 : 0.018);
 
-    const greed = (1 + this.save.upgrades.essenceGreed * 0.25) * (1 + (this.run.flowCombo - 1) * 0.15);
+    const spiritDef = SPIRIT_REGISTRY[this.run.spiritId];
+    const greed =
+      (1 + this.save.upgrades.essenceGreed * 0.25 + (spiritDef.essenceBonus ?? 0)) *
+      (1 + (this.run.flowCombo - 1) * 0.15);
     this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
 
     if (en.kind === 'boss') {
@@ -1555,7 +1991,8 @@ export class LumenWeaveEngine {
 
     const evos = pool.filter((c) => c.isEvolution);
     const normals = pool.filter((c) => !c.isEvolution).sort(() => Math.random() - 0.5);
-    return [...evos, ...normals].slice(0, 3);
+    const cardLimit = SPIRIT_REGISTRY[this.run.spiritId].draftCards ?? 3;
+    return [...evos, ...normals].slice(0, cardLimit);
   }
 
   public getSkillDefinition(id: SkillId) {

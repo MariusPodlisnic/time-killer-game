@@ -423,6 +423,19 @@ export class PixiStageRenderer {
           this.zoneGraphics.stroke({ color: z.color, width: 2.5, alpha: alpha * 0.65 });
         }
         this.zoneGraphics.circle(z.x, z.y, z.r).fill({ color: z.color, alpha: alpha * 0.08 });
+      } else if (z.kind === 'garden') {
+        // Sylva's Blooming Emerald & Sakura Healing Garden!
+        this.addGlow(z.x, z.y, z.r * 1.15, 0x34d399, alpha * 0.25);
+        this.zoneGraphics
+          .circle(z.x, z.y, z.r)
+          .fill({ color: 0x34d399, alpha: alpha * 0.14 })
+          .stroke({ color: 0xf9a8d4, width: 2.2, alpha: alpha * 0.72 });
+        for (let p = 0; p < 6; p++) {
+          const a = this.time * 0.6 + (Math.PI * 2 * p) / 6;
+          const bx = z.x + Math.cos(a) * z.r * 0.65;
+          const by = z.y + Math.sin(a) * z.r * 0.65;
+          this.zoneGraphics.circle(bx, by, 4.5).fill({ color: 0xf9a8d4, alpha: alpha * 0.8 });
+        }
       } else if (z.poly.length >= 3) {
         const flat = z.poly.flatMap((p) => [p.x, p.y]);
         this.zoneGraphics
@@ -518,6 +531,16 @@ export class PixiStageRenderer {
         .circle(c.x, c.y, c.blastR * (1 - pct * 0.6))
         .stroke({ color: c.color, width: 1.6, alpha: 0.55 });
       this.drawSpiritAnimal(this.entityGraphics, 'kori', c.x, c.y, c.heading, false, 0.55);
+    }
+
+    // Noctis's Crystal Starlight Totems!
+    for (const tot of state.totems) {
+      this.addGlow(tot.x, tot.y, 34, tot.color, 0.42);
+      const r = 11 + Math.sin(this.time * 6 + tot.id) * 1.8;
+      this.entityGraphics
+        .poly([tot.x, tot.y - r * 1.3, tot.x + r * 0.85, tot.y, tot.x, tot.y + r * 1.3, tot.x - r * 0.85, tot.y])
+        .fill({ color: 0xfffbeb, alpha: 0.94 })
+        .stroke({ color: 0xfde047, width: 2 });
     }
 
     // Volt's Tesla Pylons & Live Electric Fences!
@@ -635,15 +658,39 @@ export class PixiStageRenderer {
         const a = state.orbitAngle + (Math.PI * 2 * i) / count;
         const ox = state.player.x + Math.cos(a) * orbitR;
         const oy = state.player.y + Math.sin(a) * orbitR;
-        this.fxGraphics.circle(ox, oy, evolved ? 15 : 11).fill({ color: evolved ? 0xfde047 : 0x38bdf8, alpha: 0.35 });
+        this.addGlow(ox, oy, evolved ? 22 : 16, evolved ? 0xfde047 : 0x38bdf8, 0.55);
         this.entityGraphics.circle(ox, oy, evolved ? 6.5 : 5).fill({ color: 0xffffff, alpha: 0.95 });
       }
     }
 
-    // Projectiles (Crescent Slashes, Foxfire Comets, Ball Lightning, Boss Orbs)
+    // Sylva's Orbiting Sakura Blossom Ring!
+    if (state.spiritId === 'sylva' && state.skills.sylva_petals > 0) {
+      const evolved = state.evolvedSkills.includes('sylva_petals');
+      const count = evolved ? 10 : state.skills.sylva_petals * 2 + 1;
+      const orbitR = evolved ? 72 : 56 + state.skills.sylva_petals * 4;
+      for (let i = 0; i < count; i++) {
+        const a = state.orbitAngle + (Math.PI * 2 * i) / count;
+        const bx = state.player.x + Math.cos(a) * orbitR;
+        const by = state.player.y + Math.sin(a) * orbitR;
+        const ta = a + Math.PI / 2;
+        const c = Math.cos(ta);
+        const s = Math.sin(ta);
+        this.addGlow(bx, by, 16, 0xf9a8d4, 0.35);
+        this.entityGraphics
+          .poly([
+            bx + c * 11, by + s * 11,
+            bx - s * 5, by + c * 5,
+            bx - c * 11, by - s * 11,
+            bx + s * 5, by - c * 5,
+          ])
+          .fill({ color: evolved ? 0xfde68a : 0xf9a8d4, alpha: 0.95 })
+          .stroke({ color: 0x34d399, width: 1.4 });
+      }
+    }
+
+    // Projectiles (Crescent Slashes, Moon Feathers, Phoenix Embers, Foxfire, Ball Lightning)
     for (const p of state.projectiles) {
       if (p.style === 'slash') {
-        // Luminous Moon-Crescent Blade!
         const c = Math.cos(p.heading);
         const s = Math.sin(p.heading);
         const sp = (lx: number, ly: number): [number, number] => [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
@@ -653,15 +700,23 @@ export class PixiStageRenderer {
         this.entityGraphics
           .poly([...sp(p.r * 0.6, 0), ...sp(-p.r * 0.25, -p.r * 0.85), ...sp(p.r * 0.1, 0), ...sp(-p.r * 0.25, p.r * 0.85)])
           .fill({ color: 0xffffff, alpha: 0.95 });
+      } else if (p.style === 'feather') {
+        // Sleek Silver Moon-Feather Dagger!
+        const c = Math.cos(p.heading);
+        const s = Math.sin(p.heading);
+        const fp = (lx: number, ly: number): [number, number] => [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
+        this.entityGraphics
+          .poly([...fp(14, 0), ...fp(0, -4.5), ...fp(-12, 0), ...fp(0, 4.5)])
+          .fill({ color: 0xffffff, alpha: 0.96 })
+          .stroke({ color: p.color, width: 1.8 });
       } else if (p.style === 'plasma') {
-        // Crackling Ball-Lightning Sphere!
-        this.fxGraphics.circle(p.x, p.y, p.r * 1.9).fill({ color: 0x22d3ee, alpha: 0.24 });
+        this.addGlow(p.x, p.y, p.r * 2.2, 0x22d3ee, 0.45);
         this.entityGraphics
           .circle(p.x, p.y, p.r)
           .fill({ color: 0xe0f2fe, alpha: 0.82 })
           .stroke({ color: 0x38bdf8, width: 2.5 });
       } else {
-        this.fxGraphics.circle(p.x, p.y, p.r * 2.1).fill({ color: p.color, alpha: 0.3 });
+        this.fxGraphics.circle(p.x, p.y, p.r * 2.1).fill({ color: p.color, alpha: 0.32 });
         this.entityGraphics.circle(p.x, p.y, p.r).fill({ color: 0xffffff, alpha: 0.95 });
       }
     }
@@ -986,7 +1041,7 @@ export class PixiStageRenderer {
         .stroke({ color: spirit.primaryColor, width: 1.8, alpha });
       const [spotX, spotY] = pt(3, 0);
       g.circle(spotX, spotY, 3.8).fill({ color: spirit.secondaryColor, alpha: 0.95 * alpha });
-    } else {
+    } else if (spiritId === 'volt') {
       const flap = Math.sin(this.time * 6.5) * 4.5;
       for (const side of [-1, 1]) {
         const [bx, by] = pt(-10, side * 4);
@@ -1005,6 +1060,78 @@ export class PixiStageRenderer {
         .stroke({ color: spirit.primaryColor, width: 2.2, alpha });
       const [coreX, coreY] = pt(2, 0);
       g.circle(coreX, coreY, 4.2).fill({ color: spirit.secondaryColor, alpha: 0.95 * alpha });
+    } else if (spiritId === 'noctis') {
+      // Astral Owl: sweeping silver-violet crescent wings + golden eyes!
+      const flap = Math.sin(this.time * 7.5) * 6;
+      g.poly([...pt(6, -5), ...pt(-6, -24 + flap), ...pt(-15, -14 + flap * 0.5), ...pt(-9, -4)]).fill({
+        color: spirit.primaryColor,
+        alpha: 0.9 * alpha,
+      });
+      g.poly([...pt(6, 5), ...pt(-6, 24 - flap), ...pt(-15, 14 - flap * 0.5), ...pt(-9, 4)]).fill({
+        color: spirit.primaryColor,
+        alpha: 0.9 * alpha,
+      });
+      // Owl body + ear tufts
+      g.poly([...pt(14, 0), ...pt(6, -10), ...pt(-12, -6), ...pt(-16, 0), ...pt(-12, 6), ...pt(6, 10)])
+        .fill({ color: bodyCol, alpha: 0.96 * alpha })
+        .stroke({ color: spirit.primaryColor, width: 1.8, alpha });
+      const [e1x, e1y] = pt(6, -4);
+      const [e2x, e2y] = pt(6, 4);
+      g.circle(e1x, e1y, 2.3).fill({ color: spirit.secondaryColor, alpha });
+      g.circle(e2x, e2y, 2.3).fill({ color: spirit.secondaryColor, alpha });
+    } else if (spiritId === 'sylva') {
+      // Blossom Stag: glowing branching crystalline antlers + sakura crest!
+      for (const side of [-1, 1]) {
+        const [a0x, a0y] = pt(6, side * 6);
+        const [a1x, a1y] = pt(12, side * 16);
+        const [a2x, a2y] = pt(20, side * 22);
+        const [b1x, b1y] = pt(17, side * 12);
+        g.moveTo(a0x, a0y).lineTo(a1x, a1y).lineTo(a2x, a2y).stroke({
+          color: spirit.secondaryColor,
+          width: 2.6,
+          alpha: 0.92 * alpha,
+          cap: 'round',
+        });
+        g.moveTo(a1x, a1y).lineTo(b1x, b1y).stroke({
+          color: 0xfde68a,
+          width: 2.2,
+          alpha: 0.9 * alpha,
+          cap: 'round',
+        });
+      }
+      g.poly([...pt(17, 0), ...pt(5, -9), ...pt(-14, -7), ...pt(-18, 0), ...pt(-14, 7), ...pt(5, 9)])
+        .fill({ color: bodyCol, alpha: 0.96 * alpha })
+        .stroke({ color: spirit.primaryColor, width: 2, alpha });
+      const [cx, cy] = pt(2, 0);
+      g.circle(cx, cy, 4).fill({ color: spirit.primaryColor, alpha: 0.95 * alpha });
+    } else {
+      // Aurelia — Eclipse Phoenix: blazing wide solar wings + orbiting golden halo!
+      const flap = Math.sin(this.time * 8) * 7;
+      g.circle(x, y, 22).stroke({ color: spirit.primaryColor, width: 1.5, alpha: 0.55 * alpha });
+      // Flowing golden tail plumes
+      for (const off of [-1, 0, 1]) {
+        const wag = Math.sin(this.time * 9 + off) * 5;
+        const [bx, by] = pt(-8, off * 3);
+        const [tx, ty] = pt(-34, off * 9 + wag);
+        g.moveTo(bx, by).lineTo(tx, ty).stroke({
+          color: off === 0 ? 0xfef08a : spirit.secondaryColor,
+          width: off === 0 ? 4.5 : 3.2,
+          alpha: 0.9 * alpha,
+          cap: 'round',
+        });
+      }
+      // Blazing phoenix wings
+      g.poly([...pt(8, -4), ...pt(0, -26 + flap), ...pt(-14, -18 + flap * 0.5), ...pt(-10, -4)]).fill({
+        color: spirit.primaryColor,
+        alpha: 0.92 * alpha,
+      });
+      g.poly([...pt(8, 4), ...pt(0, 26 - flap), ...pt(-14, 18 - flap * 0.5), ...pt(-10, 4)]).fill({
+        color: spirit.primaryColor,
+        alpha: 0.92 * alpha,
+      });
+      g.poly([...pt(18, 0), ...pt(4, -8), ...pt(-12, 0), ...pt(4, 8)])
+        .fill({ color: bodyCol, alpha: 0.98 * alpha })
+        .stroke({ color: spirit.secondaryColor, width: 2, alpha });
     }
   }
 }

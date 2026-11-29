@@ -54,21 +54,28 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives Kori, Mizu, and Volt completely distinct skill pools & Ultimates', () => {
-    const koriSkills = getSkillsForSpirit('kori').map((s) => s.id);
-    const mizuSkills = getSkillsForSpirit('mizu').map((s) => s.id);
-    const voltSkills = getSkillsForSpirit('volt').map((s) => s.id);
-
-    expect(koriSkills).toContain('kori_mirage');
-    expect(koriSkills).not.toContain('mizu_dragon');
-    expect(mizuSkills).toContain('mizu_dragon');
-    expect(voltSkills).toContain('volt_pylons');
+  it('gives all 6 Spirit Animals distinct kits, Ultimates, and Aurelia 4 draft cards', () => {
+    const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
+    for (const id of ids) {
+      const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
+      expect(exclusive.length).toBe(4);
+    }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
-    const run = engine.startRun('kori');
-    expect(run.skills.kori_foxfire).toBe(1);
-    run.ultimateCharge = 1;
+    const koriRun = engine.startRun('kori');
+    koriRun.ultimateCharge = 1;
     expect(engine.triggerUltimate()).toBe(true);
-    expect(run.beams.length).toBe(9);
+    expect(koriRun.beams.length).toBe(9);
+
+    const noctisRun = engine.startRun('noctis');
+    noctisRun.ultimateCharge = 1;
+    expect(engine.triggerUltimate()).toBe(true);
+    expect(noctisRun.timeSlowSec).toBeGreaterThan(3);
+
+    const aureliaRun = engine.startRun('aurelia');
+    aureliaRun.gems.push({ id: 999, x: 0, y: 0, kind: 'xp', value: 100, magnetized: true });
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(aureliaRun.phase).toBe('draft');
+    expect(aureliaRun.draftChoices.length).toBe(4);
   });
 });

@@ -1,4 +1,4 @@
-export type SpiritId = 'kori' | 'mizu' | 'volt';
+export type SpiritId = 'kori' | 'mizu' | 'volt' | 'noctis' | 'sylva' | 'aurelia';
 
 export type SkillId =
   // Kori (Aurora Fox) exclusive kit
@@ -16,6 +16,21 @@ export type SkillId =
   | 'volt_pylons'
   | 'volt_plasma'
   | 'volt_cage'
+  // Noctis (Astral Owl) exclusive kit
+  | 'noctis_feathers'
+  | 'noctis_totem'
+  | 'noctis_gale'
+  | 'noctis_barrage'
+  // Sylva (Blossom Stag) exclusive kit
+  | 'sylva_petals'
+  | 'sylva_spores'
+  | 'sylva_thorns'
+  | 'sylva_sanctuary'
+  // Aurelia (Eclipse Phoenix) exclusive kit
+  | 'aurelia_pillars'
+  | 'aurelia_corona'
+  | 'aurelia_embers'
+  | 'aurelia_eclipse'
   // Universal passives
   | 'swiftHarmony'
   | 'silkOverdrive';
@@ -50,6 +65,8 @@ export interface SpiritDefinition {
   baseHp: number;
   baseSpeed: number;
   ribbonBonus: number;
+  draftCards?: number;
+  essenceBonus?: number;
   starterSkill: SkillId;
   ultimateName: string;
   ultimateDesc: string;
@@ -141,7 +158,7 @@ export interface ProjectileEntity {
   homing: boolean;
   friendly: boolean;
   pierce: number;
-  style: 'orb' | 'foxfire' | 'slash' | 'plasma' | 'bossOrb';
+  style: 'orb' | 'foxfire' | 'slash' | 'plasma' | 'feather' | 'ember' | 'bossOrb';
   heading: number;
   zapCd?: number;
 }
@@ -219,9 +236,20 @@ export interface StormPylon {
   color: number;
 }
 
+export interface StarTotem {
+  id: number;
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+  cd: number;
+  dmg: number;
+  color: number;
+}
+
 export interface ActiveZone {
   id: number;
-  kind: 'vortex' | 'thunderCage';
+  kind: 'vortex' | 'thunderCage' | 'garden';
   x: number;
   y: number;
   r: number;
@@ -294,6 +322,7 @@ export interface RunState {
   rerollsLeft: number;
   ultimateCharge: number; // 0..1
   ultimateActiveSec: number;
+  timeSlowSec: number;
   player: PlayerEntity;
   ribbon: Vec2[];
   enemies: EnemyEntity[];
@@ -305,6 +334,7 @@ export interface RunState {
   lotuses: LotusMine[];
   dragons: SpiritDragonEntity[];
   pylons: StormPylon[];
+  totems: StarTotem[];
   zones: ActiveZone[];
   arcs: LightningArc[];
   skyBolts: SkyBoltFx[];
