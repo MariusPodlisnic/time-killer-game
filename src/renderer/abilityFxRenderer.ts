@@ -194,6 +194,49 @@ export function drawAbilityZones(
         }
         fxG.circle(bx, by, 2).fill({ color: 0xfde047, alpha: a * 0.95 });
       }
+    } else if (z.kind === 'gravity') {
+      // Noctis's Nebula Well: swirling cosmic black hole + violet-gold accretion disk!
+      addGlow(z.x, z.y, z.r * 1.35, 0x818cf8, a * 0.45);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x312e81, alpha: a * 0.16 })
+        .stroke({ color: 0xc4b5fd, width: 1.8, alpha: a * 0.55 });
+      for (let arm = 0; arm < 3; arm++) {
+        const baseA = -time * 5.2 + (Math.PI * 2 * arm) / 3;
+        for (let step = 0; step <= 14; step++) {
+          const frac = step / 14;
+          const rad = z.r * (0.18 + frac * 0.8);
+          const ang = baseA + frac * 2.5;
+          const px = z.x + Math.cos(ang) * rad;
+          const py = z.y + Math.sin(ang) * rad;
+          if (step === 0) fxG.moveTo(px, py);
+          else fxG.lineTo(px, py);
+        }
+        fxG.stroke({ color: 0xa78bfa, width: 2.6, alpha: a * 0.72, cap: 'round' });
+      }
+      // Dark obsidian singularity core rimmed in burning gold-violet
+      zoneG
+        .circle(z.x, z.y, 17 + Math.sin(time * 10) * 2)
+        .fill({ color: 0x04030c, alpha: a * 0.96 })
+        .stroke({ color: 0xfde047, width: 2.5, alpha: a * 0.95 });
+    } else if (z.kind === 'fireVortex') {
+      // Aurelia's Roaming Solar Cyclone: roaring molten fire-whirlwind!
+      addGlow(z.x, z.y, z.r * 1.4, 0xf97316, a * 0.52);
+      zoneG.circle(z.x, z.y, z.r).fill({ color: 0xf97316, alpha: a * 0.16 });
+      for (let arm = 0; arm < 4; arm++) {
+        const baseA = time * 8.5 + (Math.PI * 2 * arm) / 4;
+        for (let step = 0; step <= 12; step++) {
+          const frac = step / 12;
+          const rad = z.r * (0.15 + frac * 0.85);
+          const ang = baseA + frac * 2.2;
+          const px = z.x + Math.cos(ang) * rad;
+          const py = z.y + Math.sin(ang) * rad;
+          if (step === 0) fxG.moveTo(px, py);
+          else fxG.lineTo(px, py);
+        }
+        fxG.stroke({ color: arm % 2 === 0 ? 0xfbbf24 : 0xfb7185, width: 3.6, alpha: a * 0.82, cap: 'round' });
+      }
+      drawStarFlare(fxG, z.x, z.y, 18, 0xfde047, a * 0.95, time * 7);
     } else if (z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
@@ -429,6 +472,46 @@ export function drawAbilitySummons(
         .stroke({ color: 0x34d399, width: 1.5 });
     }
   }
+
+  // Volt's Orbiting Abyssal Spark Drones!
+  if (state.spiritId === 'volt' && state.skills.volt_drones > 0) {
+    const evolved = state.evolvedSkills.includes('volt_drones');
+    const count = evolved ? 4 : Math.min(3, Math.ceil(state.skills.volt_drones / 2) + 1);
+    const orbitR = evolved ? 72 : 58;
+    for (let i = 0; i < count; i++) {
+      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
+      const dx = state.player.x + Math.cos(a) * orbitR;
+      const dy = state.player.y + Math.sin(a) * orbitR;
+      addGlow(dx, dy, 22, 0x67e8f9, 0.55);
+      entityG
+        .poly([dx, dy - 7, dx + 7, dy, dx, dy + 7, dx - 7, dy])
+        .fill({ color: 0x0f172a, alpha: 0.95 })
+        .stroke({ color: 0x22d3ee, width: 2 });
+      drawStarFlare(fxG, dx, dy, 8, 0x67e8f9, 0.9, time * 6 + i);
+    }
+  }
+
+  // Noctis's Orbiting Silver Crescent Lunar Moons!
+  if (state.spiritId === 'noctis' && state.skills.noctis_orbit > 0) {
+    const evolved = state.evolvedSkills.includes('noctis_orbit');
+    const count = evolved ? 4 : Math.min(3, Math.ceil(state.skills.noctis_orbit / 2) + 1);
+    const orbitR = evolved ? 88 : 70 + state.skills.noctis_orbit * 3;
+    fxG.circle(state.player.x, state.player.y, orbitR).stroke({ color: 0xc4b5fd, width: 1.2, alpha: 0.28 });
+    for (let i = 0; i < count; i++) {
+      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
+      const mx = state.player.x + Math.cos(a) * orbitR;
+      const my = state.player.y + Math.sin(a) * orbitR;
+      addGlow(mx, my, 24, 0xe0e7ff, 0.52);
+      const ta = a + Math.PI / 2;
+      const mc = Math.cos(ta);
+      const ms = Math.sin(ta);
+      const mp = (lx: number, ly: number): [number, number] => [mx + lx * mc - ly * ms, my + lx * ms + ly * mc];
+      entityG
+        .poly([...mp(10, 0), ...mp(0, -11), ...mp(-5, -8), ...mp(2, 0), ...mp(-5, 8), ...mp(0, 11)])
+        .fill({ color: evolved ? 0xfef08a : 0xffffff, alpha: 0.98 })
+        .stroke({ color: 0xa78bfa, width: 1.6 });
+    }
+  }
 }
 
 /**
@@ -540,6 +623,45 @@ export function drawAbilityProjectiles(
         .fill({ color: 0x160a1e, alpha: 0.96 })
         .stroke({ color: p.color, width: 2.4 });
       entityG.circle(p.x, p.y, p.r * 0.45).fill({ color: 0xfef08a, alpha: 0.95 });
+    } else if (p.style === 'chakram') {
+      // Spinning Boomerang Star-Chakram (Kori / Aurelia)!
+      addGlow(p.x, p.y, p.r * 2.2, p.color, 0.56);
+      fxG.circle(p.x, p.y, p.r).stroke({ color: p.color, width: 4.5, alpha: 0.65 });
+      entityG.circle(p.x, p.y, p.r * 0.88).stroke({ color: 0xffffff, width: 2.2, alpha: 0.95 });
+      for (let b = 0; b < 4; b++) {
+        const ba = p.heading + (Math.PI * 2 * b) / 4;
+        const bx = p.x + Math.cos(ba) * (p.r + 5);
+        const by = p.y + Math.sin(ba) * (p.r + 5);
+        entityG
+          .moveTo(p.x + Math.cos(ba) * (p.r * 0.45), p.y + Math.sin(ba) * (p.r * 0.45))
+          .lineTo(bx, by)
+          .stroke({ color: p.color, width: 2.6, cap: 'round' });
+      }
+      drawStarFlare(fxG, p.x, p.y, p.r * 0.75, 0xffffff, 0.85, p.heading);
+    } else if (p.style === 'pearl') {
+      // Mizu's Ricocheting Celestial Pearl!
+      const [tx, ty] = sp(-22, 0);
+      addGlow(p.x, p.y, p.r * 2.8, 0x2dd4bf, 0.55);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: 0x5eead4, width: p.r * 1.15, alpha: 0.5, cap: 'round' });
+      entityG
+        .circle(p.x, p.y, p.r)
+        .fill({ color: 0xfffbeb, alpha: 0.98 })
+        .stroke({ color: p.color, width: 2 });
+      fxG.circle(p.x - p.r * 0.25, p.y - p.r * 0.25, p.r * 0.35).fill({ color: 0xffffff, alpha: 0.95 });
+    } else if (p.style === 'butterfly') {
+      // Sylva's Fluttering Glowing Blossom Butterfly!
+      const flap = 0.55 + 0.45 * Math.abs(Math.sin(time * 24 + p.id));
+      addGlow(p.x, p.y, 20, p.color, 0.48);
+      for (const side of [-1, 1]) {
+        const [wx, wy] = sp(-1, side * p.r * 1.05 * flap);
+        entityG.ellipse(wx, wy, p.r * 0.95, p.r * 0.65 * flap).fill({ color: p.color, alpha: 0.92 });
+      }
+      entityG.circle(p.x, p.y, 2.2).fill({ color: 0xfde047, alpha: 1 });
+    } else if (p.style === 'needle') {
+      // Mizu's Silver Monsoon Rain Needle!
+      const [tx, ty] = sp(-20, 0);
+      fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: 2.6, alpha: 0.75, cap: 'round' });
+      entityG.moveTo(...sp(8, 0)).lineTo(...sp(-10, 0)).stroke({ color: 0xffffff, width: 1.8, cap: 'round' });
     } else {
       const [tx, ty] = sp(-16, 0);
       fxG.moveTo(p.x, p.y).lineTo(tx, ty).stroke({ color: p.color, width: p.r * 1.4, alpha: 0.4, cap: 'round' });

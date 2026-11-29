@@ -44,26 +44,44 @@ function createZeroSkills(): Record<SkillId, number> {
     kori_mirage: 0,
     kori_pounce: 0,
     kori_flare: 0,
+    kori_starfall: 0,
+    kori_blink: 0,
+    kori_chakram: 0,
     mizu_tidal: 0,
     mizu_lotus: 0,
     mizu_dragon: 0,
     mizu_whirlpool: 0,
+    mizu_geyser: 0,
+    mizu_pearls: 0,
+    mizu_monsoon: 0,
     volt_chain: 0,
     volt_pylons: 0,
     volt_plasma: 0,
     volt_cage: 0,
+    volt_railgun: 0,
+    volt_nova: 0,
+    volt_drones: 0,
     noctis_feathers: 0,
     noctis_totem: 0,
     noctis_gale: 0,
     noctis_barrage: 0,
+    noctis_gravity: 0,
+    noctis_constellation: 0,
+    noctis_orbit: 0,
     sylva_petals: 0,
     sylva_spores: 0,
     sylva_thorns: 0,
     sylva_sanctuary: 0,
+    sylva_vines: 0,
+    sylva_pollen: 0,
+    sylva_roots: 0,
     aurelia_pillars: 0,
     aurelia_corona: 0,
     aurelia_embers: 0,
     aurelia_eclipse: 0,
+    aurelia_wings: 0,
+    aurelia_flare: 0,
+    aurelia_feathers: 0,
     swiftHarmony: 0,
     silkOverdrive: 0,
   };
@@ -103,6 +121,9 @@ export class LumenWeaveEngine {
   private cdPrimary = 0.4;
   private cdSecondary = 1.6;
   private cdTertiary = 1.2;
+  private cdAux1 = 1.4;
+  private cdAux2 = 1.8;
+  private cdAux3 = 1.1;
   private cdRibbonZap = 0;
   private cdPylonTick = 0;
   private cdUltTick = 0;
@@ -255,6 +276,9 @@ export class LumenWeaveEngine {
     this.cdPrimary = 0.4;
     this.cdSecondary = 1.4;
     this.cdTertiary = 1.0;
+    this.cdAux1 = 1.1;
+    this.cdAux2 = 1.5;
+    this.cdAux3 = 0.9;
     this.cdRibbonZap = 0;
     this.cdPylonTick = 0;
     this.cdUltTick = 0;
@@ -987,6 +1011,103 @@ export class LumenWeaveEngine {
         }
       }
     }
+
+    // Skill 5: Aurora Meteor (blazing cyan-gold star comet crashing onto dense enemy packs!)
+    const starLv = this.run.skills.kori_starfall;
+    if (starLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_starfall');
+      this.cdAux1 -= dt;
+      if (this.cdAux1 <= 0 && this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
+        if (near.length > 0) {
+          this.cdAux1 = evolved ? 1.35 : Math.max(1.8, 3.3 - starLv * 0.28);
+          const count = evolved ? 3 : starLv >= 4 ? 2 : 1;
+          const rad = evolved ? 112 : 76 + starLv * 8;
+          const dmg = (evolved ? 40 : 18 + starLv * 6) * mult;
+          for (let k = 0; k < count; k++) {
+            const t = near[(k * 2) % near.length];
+            this.strikeSkyBolt(t.x, t.y, dmg, 0x67e8f9);
+            this.events.emit({ type: 'shockwave', x: t.x, y: t.y, maxR: rad, color: 0x67e8f9 });
+            for (const en of this.enemyHash.queryRadius(t.x, t.y, rad)) {
+              en.burnSec = 3.0;
+              en.burnDps = Math.max(en.burnDps, (5 + starLv * 2) * mult);
+              this.damageEnemy(en, dmg * 0.55);
+            }
+          }
+        }
+      }
+    }
+
+    // Skill 6: Spirit Step (anime-style prismatic fox-lightning blitz chaining through enemies!)
+    const blinkLv = this.run.skills.kori_blink;
+    if (blinkLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_blink');
+      this.cdAux2 -= dt;
+      if (this.cdAux2 <= 0) {
+        const startTargets = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 250);
+        if (startTargets.length > 0) {
+          this.cdAux2 = evolved ? 1.45 : Math.max(1.9, 3.4 - blinkLv * 0.28);
+          const jumps = evolved ? 10 : blinkLv + 3;
+          const dmg = (evolved ? 30 : 13 + blinkLv * 4.5) * mult;
+          let cx = this.run.player.x;
+          let cy = this.run.player.y;
+          const seen = new Set<number>();
+          for (let j = 0; j < jumps; j++) {
+            const cands = this.enemyHash
+              .queryRadius(cx, cy, 195)
+              .filter((e) => e.hp > 0 && !seen.has(e.id));
+            if (cands.length === 0) break;
+            const target = cands[0];
+            seen.add(target.id);
+            this.run.arcs.push({
+              x1: cx,
+              y1: cy,
+              x2: target.x,
+              y2: target.y,
+              color: j % 2 === 0 ? 0xe879f9 : 0x38bdf8,
+              life: 1.05,
+              width: evolved ? 4 : 3.1,
+            });
+            this.damageEnemy(target, dmg);
+            this.events.emit({ type: 'burst', x: target.x, y: target.y, color: 0xf472b6, count: 6 });
+            cx = target.x;
+            cy = target.y;
+          }
+        }
+      }
+    }
+
+    // Skill 7: Starlight Chakram (spinning aurora rings that pierce outward & boomerang back!)
+    const chakLv = this.run.skills.kori_chakram;
+    if (chakLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_chakram');
+      this.cdAux3 -= dt;
+      if (this.cdAux3 <= 0) {
+        this.cdAux3 = evolved ? 1.35 : Math.max(1.75, 2.9 - chakLv * 0.22);
+        const count = evolved ? 4 : chakLv >= 3 ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const ang = this.run.player.heading + (Math.PI * 2 * k) / count;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x,
+            y: this.run.player.y,
+            vx: Math.cos(ang) * 320,
+            vy: Math.sin(ang) * 320,
+            r: evolved ? 17 : 12 + chakLv,
+            dmg: (evolved ? 26 : 12 + chakLv * 3.8) * mult,
+            color: 0xa5f3fc,
+            life: 1.8,
+            maxLife: 1.8,
+            homing: false,
+            boomerang: true,
+            friendly: true,
+            pierce: 99,
+            style: 'chakram',
+            heading: ang,
+          });
+        }
+      }
+    }
   }
 
   // ===================== 2. MIZU (CELESTIAL KOI) KIT =====================
@@ -1112,6 +1233,97 @@ export class LumenWeaveEngine {
             this.damageEnemy(en, biteDmg);
             this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfbbf24, count: 5 });
           }
+        }
+      }
+    }
+
+    // Skill 5: Coral Geyser (erupting bioluminescent hydro columns under dense packs!)
+    const geyLv = this.run.skills.mizu_geyser;
+    if (geyLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_geyser');
+      this.cdAux1 -= dt;
+      if (this.cdAux1 <= 0 && this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 285);
+        if (near.length > 0) {
+          this.cdAux1 = evolved ? 1.2 : Math.max(1.65, 3.0 - geyLv * 0.25);
+          const count = evolved ? 3 : geyLv >= 3 ? 2 : 1;
+          const rad = evolved ? 98 : 66 + geyLv * 7;
+          const dmg = (evolved ? 34 : 15 + geyLv * 5) * mult;
+          for (let k = 0; k < count; k++) {
+            const t = near[(k * 2) % near.length];
+            this.strikeSkyBolt(t.x, t.y, dmg, 0x38bdf8);
+            this.events.emit({ type: 'shockwave', x: t.x, y: t.y, maxR: rad, color: 0x2dd4bf });
+            for (const en of this.enemyHash.queryRadius(t.x, t.y, rad)) {
+              en.soakedSec = 4.2;
+              this.damageEnemy(en, dmg * 0.5);
+            }
+          }
+        }
+      }
+    }
+
+    // Skill 6: Pearl Ricochet (celestial pinball pearls bouncing rapidly across flocks!)
+    const pearlLv = this.run.skills.mizu_pearls;
+    if (pearlLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_pearls');
+      this.cdAux2 -= dt;
+      if (this.cdAux2 <= 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
+        if (near.length > 0) {
+          this.cdAux2 = evolved ? 0.95 : Math.max(1.25, 2.2 - pearlLv * 0.18);
+          const shots = evolved ? 2 : 1;
+          for (let s = 0; s < shots; s++) {
+            const t = near[s % near.length];
+            const ang = Math.atan2(t.y - this.run.player.y, t.x - this.run.player.x);
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: this.run.player.x,
+              y: this.run.player.y,
+              vx: Math.cos(ang) * 355,
+              vy: Math.sin(ang) * 355,
+              r: evolved ? 9 : 6.5,
+              dmg: (evolved ? 26 : 12 + pearlLv * 4) * mult,
+              color: 0xfde68a,
+              life: 3.2,
+              homing: false,
+              friendly: true,
+              pierce: 0,
+              bounces: evolved ? 9 : 3 + pearlLv,
+              style: 'pearl',
+              heading: ang,
+            });
+          }
+        }
+      }
+    }
+
+    // Skill 7: Monsoon Needles (radial silver rain-needle storms soaking everything!)
+    const monLv = this.run.skills.mizu_monsoon;
+    if (monLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_monsoon');
+      this.cdAux3 -= dt;
+      if (this.cdAux3 <= 0) {
+        this.cdAux3 = evolved ? 0.62 : Math.max(0.95, 1.85 - monLv * 0.16);
+        const count = evolved ? 12 : 4 + monLv * 2;
+        const baseA = this.run.runSec * 1.4;
+        for (let k = 0; k < count; k++) {
+          const ang = baseA + (Math.PI * 2 * k) / count;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x,
+            y: this.run.player.y,
+            vx: Math.cos(ang) * 330,
+            vy: Math.sin(ang) * 330,
+            r: 5,
+            dmg: (evolved ? 17 : 8 + monLv * 2.5) * mult,
+            color: 0x99f6e4,
+            life: 0.72,
+            homing: false,
+            friendly: true,
+            pierce: evolved ? 2 : 1,
+            style: 'needle',
+            heading: ang,
+          });
         }
       }
     }
@@ -1247,6 +1459,86 @@ export class LumenWeaveEngine {
         }
       }
     }
+
+    // Skill 5: Ion Railbeam (screen-piercing high-voltage railgun bolt fired ahead!)
+    const railLv = this.run.skills.volt_railgun;
+    if (railLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_railgun');
+      this.cdAux1 -= dt;
+      if (this.cdAux1 <= 0) {
+        this.cdAux1 = evolved ? 1.4 : Math.max(1.85, 3.2 - railLv * 0.25);
+        const ang = this.run.player.heading;
+        const len = evolved ? 460 : 340 + railLv * 22;
+        const dmg = (evolved ? 48 : 20 + railLv * 7) * mult;
+        const offsets = evolved ? [-16, 16] : [0];
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+        for (const off of offsets) {
+          const sx = this.run.player.x + nx * off;
+          const sy = this.run.player.y + ny * off;
+          const ex = sx + Math.cos(ang) * len;
+          const ey = sy + Math.sin(ang) * len;
+          this.run.arcs.push({ x1: sx, y1: sy, x2: ex, y2: ey, color: 0x38bdf8, life: 1.25, width: evolved ? 6.5 : 4.8 });
+          for (const en of this.run.enemies) {
+            if (en.hp > 0 && pointToSegmentDist(en.x, en.y, sx, sy, ex, ey) < en.r + (evolved ? 24 : 18)) {
+              this.damageEnemy(en, dmg);
+              this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0x38bdf8, count: 5 });
+            }
+          }
+        }
+        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 75, color: 0x38bdf8 });
+      }
+    }
+
+    // Skill 6: Magnetic Pulse (yanks nearby flocks inward & blasts them with electric shock!)
+    const novaLv = this.run.skills.volt_nova;
+    if (novaLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_nova');
+      this.cdAux2 -= dt;
+      if (this.cdAux2 <= 0) {
+        this.cdAux2 = evolved ? 2.1 : Math.max(2.6, 4.3 - novaLv * 0.32);
+        const rad = evolved ? 220 : 145 + novaLv * 14;
+        const dmg = (evolved ? 36 : 15 + novaLv * 5) * mult;
+        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: rad, color: 0xc084fc });
+        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
+          if (en.kind !== 'boss') {
+            const dx = this.run.player.x - en.x;
+            const dy = this.run.player.y - en.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 56) {
+              en.x += (dx / d) * Math.min(d - 52, evolved ? 72 : 48);
+              en.y += (dy / d) * Math.min(d - 52, evolved ? 72 : 48);
+            }
+          }
+          this.run.arcs.push({ x1: this.run.player.x, y1: this.run.player.y, x2: en.x, y2: en.y, color: 0xc084fc, life: 0.9 });
+          this.damageEnemy(en, dmg);
+        }
+      }
+    }
+
+    // Skill 7: Spark Drones (orbiting abyssal plasma drones continuously shocking foes!)
+    const droneLv = this.run.skills.volt_drones;
+    if (droneLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_drones');
+      this.run.orbitAngle += (evolved ? 3.8 : 2.5 + droneLv * 0.25) * dt;
+      this.cdAux3 -= dt;
+      if (this.cdAux3 <= 0) {
+        this.cdAux3 = evolved ? 0.36 : Math.max(0.5, 0.95 - droneLv * 0.08);
+        const count = evolved ? 4 : Math.min(3, Math.ceil(droneLv / 2) + 1);
+        const orbitR = evolved ? 72 : 58;
+        const dmg = (evolved ? 20 : 9 + droneLv * 3.2) * mult;
+        for (let i = 0; i < count; i++) {
+          const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
+          const dx = this.run.player.x + Math.cos(a) * orbitR;
+          const dy = this.run.player.y + Math.sin(a) * orbitR;
+          const near = this.enemyHash.queryRadius(dx, dy, evolved ? 155 : 120);
+          if (near.length > 0) {
+            this.run.arcs.push({ x1: dx, y1: dy, x2: near[0].x, y2: near[0].y, color: 0x67e8f9, life: 0.85, width: 2.2 });
+            this.damageEnemy(near[0], dmg);
+          }
+        }
+      }
+    }
   }
 
   // ===================== 4. NOCTIS (ASTRAL OWL) KIT =====================
@@ -1361,6 +1653,85 @@ export class LumenWeaveEngine {
         }
       }
     }
+
+    // Skill 5: Nebula Well (cosmic black hole pulling enemies inward then imploding!)
+    const gravLv = this.run.skills.noctis_gravity;
+    if (gravLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_gravity');
+      this.cdAux1 -= dt;
+      if (this.cdAux1 <= 0 && this.run.zones.length < 6) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
+        if (near.length > 0) {
+          this.cdAux1 = evolved ? 2.4 : Math.max(3.0, 5.0 - gravLv * 0.36);
+          const t = near[0];
+          const dur = evolved ? 3.4 : 2.5 + gravLv * 0.15;
+          this.run.zones.push({
+            id: this.nextId++,
+            kind: 'gravity',
+            x: t.x,
+            y: t.y,
+            r: evolved ? 132 : 84 + gravLv * 9,
+            poly: [],
+            life: dur,
+            maxLife: dur,
+            tickCd: 0.25,
+            dmg: (evolved ? 22 : 9 + gravLv * 3.5) * mult,
+            color: 0x818cf8,
+          });
+        }
+      }
+    }
+
+    // Skill 6: Star Tether (links nearby foes in a blazing golden constellation & shatters them!)
+    const conLv = this.run.skills.noctis_constellation;
+    if (conLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_constellation');
+      this.cdAux2 -= dt;
+      if (this.cdAux2 <= 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
+        if (near.length >= 2) {
+          this.cdAux2 = evolved ? 1.55 : Math.max(2.0, 3.6 - conLv * 0.3);
+          const count = Math.min(near.length, evolved ? 8 : conLv + 3);
+          const linked = near.slice(0, count);
+          const dmg = (evolved ? 38 : 16 + conLv * 5) * mult;
+          for (let i = 0; i < linked.length; i++) {
+            const a = linked[i];
+            const b = linked[(i + 1) % linked.length];
+            this.run.arcs.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: 0xfef08a, life: 1.2, width: 2.8 });
+            this.damageEnemy(a, dmg);
+            this.events.emit({ type: 'burst', x: a.x, y: a.y, color: 0xfde047, count: 6 });
+          }
+        }
+      }
+    }
+
+    // Skill 7: Lunar Moons (orbiting silver crescents slicing foes & erasing enemy orbs!)
+    const orbLv = this.run.skills.noctis_orbit;
+    if (orbLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_orbit');
+      const count = evolved ? 4 : Math.min(3, Math.ceil(orbLv / 2) + 1);
+      const orbitR = evolved ? 88 : 70 + orbLv * 3;
+      this.run.orbitAngle += (evolved ? 4.2 : 2.6 + orbLv * 0.28) * dt;
+      const dmg = (evolved ? 18 : 6 + orbLv * 2.5) * mult * dt * 10;
+      for (let i = 0; i < count; i++) {
+        const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
+        const mx = this.run.player.x + Math.cos(a) * orbitR;
+        const my = this.run.player.y + Math.sin(a) * orbitR;
+        for (const en of this.enemyHash.queryRadius(mx, my, 28)) {
+          if (Math.hypot(mx - en.x, my - en.y) < en.r + 14) {
+            this.damageEnemy(en, dmg);
+          }
+        }
+        // Erase hostile enemy projectiles on contact!
+        for (let pi = this.run.projectiles.length - 1; pi >= 0; pi--) {
+          const pr = this.run.projectiles[pi];
+          if (!pr.friendly && Math.hypot(mx - pr.x, my - pr.y) < pr.r + 16) {
+            this.events.emit({ type: 'burst', x: pr.x, y: pr.y, color: 0xe0e7ff, count: 4 });
+            this.run.projectiles.splice(pi, 1);
+          }
+        }
+      }
+    }
   }
 
   // ===================== 5. SYLVA (BLOSSOM STAG) KIT =====================
@@ -1440,6 +1811,91 @@ export class LumenWeaveEngine {
         }
       }
     }
+
+    // Skill 5: Bramble Lash (glowing thorny emerald spirit vines lashing enemy clusters!)
+    const vineLv = this.run.skills.sylva_vines;
+    if (vineLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_vines');
+      this.cdAux1 -= dt;
+      if (this.cdAux1 <= 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 240);
+        if (near.length > 0) {
+          this.cdAux1 = evolved ? 1.0 : Math.max(1.35, 2.5 - vineLv * 0.22);
+          const whips = evolved ? 4 : vineLv >= 3 ? 2 : 1;
+          const dmg = (evolved ? 34 : 15 + vineLv * 5) * mult;
+          for (let w = 0; w < whips; w++) {
+            const target = near[w % near.length];
+            const ang = Math.atan2(target.y - this.run.player.y, target.x - this.run.player.x);
+            const len = evolved ? 220 : 165 + vineLv * 12;
+            const ex = this.run.player.x + Math.cos(ang) * len;
+            const ey = this.run.player.y + Math.sin(ang) * len;
+            this.run.arcs.push({ x1: this.run.player.x, y1: this.run.player.y, x2: ex, y2: ey, color: 0x10b981, life: 1.0, width: evolved ? 4.8 : 3.6 });
+            for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, len + 18)) {
+              if (pointToSegmentDist(en.x, en.y, this.run.player.x, this.run.player.y, ex, ey) < en.r + 18) {
+                en.soakedSec = 2.6;
+                this.damageEnemy(en, dmg);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Skill 6: Monarch Bloom (homing glowing sakura butterflies + healing pollen burst!)
+    const polLv = this.run.skills.sylva_pollen;
+    if (polLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_pollen');
+      this.cdAux2 -= dt;
+      if (this.cdAux2 <= 0) {
+        this.cdAux2 = evolved ? 1.55 : Math.max(2.1, 3.6 - polLv * 0.28);
+        const count = evolved ? 6 : polLv + 1;
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (evolved ? 6 : 2 + Math.floor(polLv / 2)));
+        for (let k = 0; k < count; k++) {
+          const ang = (Math.PI * 2 * k) / count + this.run.runSec;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x,
+            y: this.run.player.y,
+            vx: Math.cos(ang) * 230,
+            vy: Math.sin(ang) * 230,
+            r: evolved ? 8 : 6.5,
+            dmg: (evolved ? 26 : 12 + polLv * 3.8) * mult,
+            color: 0xf472b6,
+            life: 2.8,
+            homing: true,
+            friendly: true,
+            pierce: 0,
+            style: 'butterfly',
+            heading: ang,
+          });
+        }
+      }
+    }
+
+    // Skill 7: Sylvan Eruption (cascading line of crystalline emerald root-spikes ahead!)
+    const rootLv = this.run.skills.sylva_roots;
+    if (rootLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_roots');
+      this.cdAux3 -= dt;
+      if (this.cdAux3 <= 0) {
+        this.cdAux3 = evolved ? 1.45 : Math.max(1.9, 3.3 - rootLv * 0.26);
+        const rays = evolved ? [-0.36, 0, 0.36] : [0];
+        const spikes = evolved ? 4 : Math.min(4, 2 + Math.ceil(rootLv / 2));
+        const dmg = (evolved ? 30 : 14 + rootLv * 4.5) * mult;
+        for (const off of rays) {
+          const ang = this.run.player.heading + off;
+          for (let s = 1; s <= spikes; s++) {
+            const sx = this.run.player.x + Math.cos(ang) * (s * 58);
+            const sy = this.run.player.y + Math.sin(ang) * (s * 58);
+            this.events.emit({ type: 'shockwave', x: sx, y: sy, maxR: 46 + rootLv * 4, color: 0x6ee7b7 });
+            this.events.emit({ type: 'burst', x: sx, y: sy, color: 0x34d399, count: 6 });
+            for (const en of this.enemyHash.queryRadius(sx, sy, 46 + rootLv * 4)) {
+              this.damageEnemy(en, dmg);
+            }
+          }
+        }
+      }
+    }
   }
 
   // ===================== 6. AURELIA (ECLIPSE PHOENIX) KIT =====================
@@ -1511,6 +1967,94 @@ export class LumenWeaveEngine {
             style: 'ember',
             heading: ang,
           });
+        }
+      }
+    }
+
+    // Skill 5: Solar Cyclone (roaming blazing golden fire-whirlwinds hunting flocks!)
+    const cycLv = this.run.skills.aurelia_wings;
+    if (cycLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_wings');
+      this.cdAux1 -= dt;
+      const activeCyclones = this.run.zones.filter((z) => z.kind === 'fireVortex').length;
+      if (this.cdAux1 <= 0 && activeCyclones < (evolved ? 3 : 2)) {
+        this.cdAux1 = evolved ? 2.2 : Math.max(2.9, 4.8 - cycLv * 0.35);
+        const count = evolved ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const ang = this.run.player.heading + (k === 0 ? 0.35 : -0.35);
+          const dur = evolved ? 4.6 : 3.2 + cycLv * 0.25;
+          this.run.zones.push({
+            id: this.nextId++,
+            kind: 'fireVortex',
+            x: this.run.player.x + Math.cos(ang) * 32,
+            y: this.run.player.y + Math.sin(ang) * 32,
+            vx: Math.cos(ang) * 115,
+            vy: Math.sin(ang) * 115,
+            r: evolved ? 78 : 50 + cycLv * 5,
+            poly: [],
+            life: dur,
+            maxLife: dur,
+            tickCd: 0.2,
+            dmg: (evolved ? 20 : 8 + cycLv * 3.2) * mult,
+            color: 0xf97316,
+          });
+        }
+      }
+    }
+
+    // Skill 6: Supernova Chakram (blazing solar eclipse ring that boomerangs back!)
+    const ringLv = this.run.skills.aurelia_flare;
+    if (ringLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_flare');
+      this.cdAux2 -= dt;
+      if (this.cdAux2 <= 0) {
+        this.cdAux2 = evolved ? 1.45 : Math.max(1.9, 3.2 - ringLv * 0.24);
+        const count = evolved ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          const ang = this.run.player.heading + (k === 0 ? 0 : Math.PI);
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: this.run.player.x,
+            y: this.run.player.y,
+            vx: Math.cos(ang) * 300,
+            vy: Math.sin(ang) * 300,
+            r: evolved ? 20 : 14 + ringLv * 1.4,
+            dmg: (evolved ? 32 : 14 + ringLv * 4.5) * mult,
+            color: 0xfde047,
+            life: 2.0,
+            maxLife: 2.0,
+            homing: false,
+            boomerang: true,
+            friendly: true,
+            pierce: 99,
+            style: 'chakram',
+            heading: ang,
+          });
+        }
+      }
+    }
+
+    // Skill 7: Molten Rain (rapid explosive fiery sky-feathers saturating enemy pockets!)
+    const rainLv = this.run.skills.aurelia_feathers;
+    if (rainLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_feathers');
+      this.cdAux3 -= dt;
+      if (this.cdAux3 <= 0 && this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 300);
+        if (near.length > 0) {
+          this.cdAux3 = evolved ? 0.36 : Math.max(0.55, 1.15 - rainLv * 0.11);
+          const strikes = evolved ? 3 : rainLv >= 3 ? 2 : 1;
+          const dmg = (evolved ? 26 : 12 + rainLv * 4) * mult;
+          for (let s = 0; s < strikes; s++) {
+            const t = near[Math.floor(Math.random() * near.length)];
+            this.events.emit({ type: 'shockwave', x: t.x, y: t.y, maxR: 54, color: 0xfb923c });
+            this.events.emit({ type: 'burst', x: t.x, y: t.y, color: 0xfde047, count: 8 });
+            for (const en of this.enemyHash.queryRadius(t.x, t.y, 54)) {
+              en.burnSec = 3.2;
+              en.burnDps = Math.max(en.burnDps, (6 + rainLv * 2) * mult);
+              this.damageEnemy(en, dmg);
+            }
+          }
         }
       }
     }
@@ -1736,15 +2280,28 @@ export class LumenWeaveEngine {
       z.life -= dt;
       z.tickCd -= dt;
 
-      if (z.kind === 'vortex') {
-        for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 30)) {
-          en.soakedSec = 2.5;
-          const dx = z.x - en.x;
-          const dy = z.y - en.y;
-          const d = Math.hypot(dx, dy) || 1;
-          en.x += (dx / d) * 145 * dt;
-          en.y += (dy / d) * 145 * dt;
+      if (z.kind === 'vortex' || z.kind === 'gravity') {
+        const pullSpd = z.kind === 'gravity' ? 165 : 145;
+        for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 36)) {
+          if (z.kind === 'vortex') en.soakedSec = 2.5;
+          if (en.kind !== 'boss') {
+            const dx = z.x - en.x;
+            const dy = z.y - en.y;
+            const d = Math.hypot(dx, dy) || 1;
+            en.x += (dx / d) * pullSpd * dt;
+            en.y += (dy / d) * pullSpd * dt;
+          }
         }
+      } else if (z.kind === 'fireVortex') {
+        // Roaming Solar Cyclone steers softly toward nearby flocks!
+        const near = this.enemyHash.queryRadius(z.x, z.y, 240);
+        if (near.length > 0) {
+          const ang = Math.atan2(near[0].y - z.y, near[0].x - z.x);
+          z.vx = (z.vx ?? 0) + (Math.cos(ang) * 135 - (z.vx ?? 0)) * Math.min(1, dt * 3);
+          z.vy = (z.vy ?? 0) + (Math.sin(ang) * 135 - (z.vy ?? 0)) * Math.min(1, dt * 3);
+        }
+        z.x += (z.vx ?? 0) * dt;
+        z.y += (z.vy ?? 0) * dt;
       }
 
       if (z.tickCd <= 0) {
@@ -1752,7 +2309,10 @@ export class LumenWeaveEngine {
         const affected = this.enemyHash.queryRadius(z.x, z.y, z.r);
         for (const en of affected) {
           this.damageEnemy(en, z.dmg);
-          if (z.kind === 'thunderCage') {
+          if (z.kind === 'fireVortex') {
+            en.burnSec = 3.0;
+            en.burnDps = Math.max(en.burnDps, z.dmg * 0.65);
+          } else if (z.kind === 'thunderCage') {
             this.run.arcs.push({ x1: z.x, y1: z.y, x2: en.x, y2: en.y, color: z.color, life: 0.9 });
             if (Math.random() < 0.25) {
               this.run.skyBolts.push({ x: en.x, y: en.y, color: 0xe879f9, life: 0.85 });
@@ -1765,7 +2325,17 @@ export class LumenWeaveEngine {
         }
       }
 
-      if (z.life <= 0) this.run.zones.splice(i, 1);
+      if (z.life <= 0) {
+        if (z.kind === 'gravity') {
+          // Nebula Well final cosmic supernova implosion!
+          this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: z.r * 1.45, color: 0xc4b5fd });
+          this.events.emit({ type: 'burst', x: z.x, y: z.y, color: 0xfde047, count: 16 });
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r * 1.25)) {
+            this.damageEnemy(en, z.dmg * 2.4);
+          }
+        }
+        this.run.zones.splice(i, 1);
+      }
     }
   }
 
@@ -1774,7 +2344,22 @@ export class LumenWeaveEngine {
       const p = this.run.projectiles[i];
       p.life -= dt;
 
-      if (p.friendly && p.homing && this.run.enemies.length > 0) {
+      if (p.boomerang && p.maxLife) {
+        // Boomerang Chakram: flies outward first half, whips swiftly back to player second half!
+        const frac = p.life / p.maxLife;
+        if (frac < 0.52) {
+          const toPlayer = Math.atan2(this.run.player.y - p.y, this.run.player.x - p.x);
+          p.vx += (Math.cos(toPlayer) * 420 - p.vx) * Math.min(1, dt * 6.5);
+          p.vy += (Math.sin(toPlayer) * 420 - p.vy) * Math.min(1, dt * 6.5);
+          if (Math.hypot(this.run.player.x - p.x, this.run.player.y - p.y) < 20 && frac < 0.38) {
+            p.life = 0;
+          }
+        } else {
+          p.vx *= Math.pow(0.28, dt);
+          p.vy *= Math.pow(0.28, dt);
+        }
+        p.heading += dt * 14;
+      } else if (p.friendly && p.homing && this.run.enemies.length > 0) {
         const near = this.enemyHash.queryRadius(p.x, p.y, 280);
         const target = near.length > 0 ? near[0] : this.run.enemies[0];
         if (target) {
@@ -1812,13 +2397,38 @@ export class LumenWeaveEngine {
       if (p.friendly) {
         const hits = this.enemyHash.queryRadius(p.x, p.y, p.r + 22);
         for (const en of hits) {
+          if (en.id === p.lastHitId) continue;
           if (en.hp > 0 && Math.hypot(p.x - en.x, p.y - en.y) < en.r + p.r + 3) {
             this.damageEnemy(en, p.dmg);
-            if (p.style === 'foxfire' || p.style === 'ember') {
+            p.lastHitId = en.id;
+            if (p.style === 'foxfire' || p.style === 'ember' || (p.style === 'chakram' && this.run.spiritId === 'aurelia')) {
               en.burnSec = 2.6;
               en.burnDps = Math.max(en.burnDps, 6 * this.damageMultiplier());
+            } else if (p.style === 'pearl' || p.style === 'needle') {
+              en.soakedSec = 3.5;
+            } else if (p.style === 'butterfly') {
+              this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 6 });
             }
-            if (p.pierce > 0) {
+            if (p.bounces && p.bounces > 0) {
+              // Celestial Pearl Pinball Ricochet!
+              p.bounces -= 1;
+              this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 48, color: 0x2dd4bf });
+              this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde68a, count: 6 });
+              const nextTargets = this.enemyHash
+                .queryRadius(p.x, p.y, 240)
+                .filter((cand) => cand.hp > 0 && cand.id !== en.id);
+              if (nextTargets.length > 0) {
+                const nt = nextTargets[0];
+                const na = Math.atan2(nt.y - p.y, nt.x - p.x);
+                const spd = Math.hypot(p.vx, p.vy) || 350;
+                p.vx = Math.cos(na) * spd;
+                p.vy = Math.sin(na) * spd;
+                p.heading = na;
+              } else {
+                remove = true;
+              }
+              break;
+            } else if (p.pierce > 0) {
               p.pierce -= 1;
             } else {
               remove = true;

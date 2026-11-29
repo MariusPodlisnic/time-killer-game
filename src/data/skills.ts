@@ -58,6 +58,48 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         ? 'Closing a ribbon loop launches homing Foxfire flares from the burst & heals +5 HP.'
         : `Longer ribbon, stronger Loop-Snap & +2 extra homing flares per snap (Lv.${lv + 1}).`,
   },
+  kori_starfall: {
+    id: 'kori_starfall',
+    spiritId: 'kori',
+    name: 'Aurora Meteor',
+    tag: 'METEOR',
+    color: '#67e8f9',
+    maxLevel: 5,
+    evolutionName: 'Starlight Cataclysm',
+    evolutionDesc: 'Awakened: Calls down triple staggered aurora star-meteors igniting entire waves!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Drops a blazing aurora star-comet onto nearby clusters, erupting in a burning shockwave.'
+        : `Faster, wider Aurora Meteors with heavier supernova splash damage (Lv.${lv + 1}).`,
+  },
+  kori_blink: {
+    id: 'kori_blink',
+    spiritId: 'kori',
+    name: 'Spirit Step',
+    tag: 'BLITZ',
+    color: '#e879f9',
+    maxLevel: 5,
+    evolutionName: 'Nine-Step Mirage',
+    evolutionDesc: 'Awakened: Chains 10 blinding prismatic fox-blitz slashes across the battlefield!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Unleashes a rapid chain of prismatic fox-lightning dashes slashing through nearby shadows.'
+        : `+1 blitz slash target (${lv + 4} foes) with faster cooldown & heavier crit strikes.`,
+  },
+  kori_chakram: {
+    id: 'kori_chakram',
+    spiritId: 'kori',
+    name: 'Starlight Chakram',
+    tag: 'BOOMERANG',
+    color: '#a5f3fc',
+    maxLevel: 5,
+    evolutionName: 'Twin Eclipse Rings',
+    evolutionDesc: 'Awakened: Throws 4 oversized spinning aurora chakrams that boomerang back slicing flocks twice!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Throws spinning aurora chakrams that pierce outward and whip back to Kori slicing foes twice.'
+        : `Extra returning chakrams with wider spinning blades & higher pierce (Lv.${lv + 1}).`,
+  },
 
   // ======================== MIZU (CELESTIAL KOI) ========================
   mizu_tidal: {
@@ -115,6 +157,48 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
       lv === 0
         ? 'Amplifies Mizu’s Whirlpool Loop-Snap with stronger gravity pull, bigger radius & healing mist.'
         : `Longer-lasting, deadlier Whirlpool Vortices on every Loop-Snap (Lv.${lv + 1}).`,
+  },
+  mizu_geyser: {
+    id: 'mizu_geyser',
+    spiritId: 'mizu',
+    name: 'Coral Geyser',
+    tag: 'ERUPT',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Abyssal Trench',
+    evolutionDesc: 'Awakened: Erupts triple towering bioluminescent water columns launching & soaking swarms!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Summons erupting aqua geysers directly beneath enemy clusters that blast & Soak foes.'
+        : `More frequent, wider Coral Geysers with heavier hydro impact (Lv.${lv + 1}).`,
+  },
+  mizu_pearls: {
+    id: 'mizu_pearls',
+    spiritId: 'mizu',
+    name: 'Pearl Ricochet',
+    tag: 'BOUNCE',
+    color: '#fde68a',
+    maxLevel: 5,
+    evolutionName: 'Tidebreaker Pinball',
+    evolutionDesc: 'Awakened: Giant celestial pearls ricochet up to 9 times bursting in tidal splashes on every hit!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Fires luminous celestial pearls that ricochet rapidly from shadow to shadow with water splashes.'
+        : `+1 ricochet bounce & faster pearl volleys with heavier splash bursts (Lv.${lv + 1}).`,
+  },
+  mizu_monsoon: {
+    id: 'mizu_monsoon',
+    spiritId: 'mizu',
+    name: 'Monsoon Needles',
+    tag: 'STORM',
+    color: '#99f6e4',
+    maxLevel: 5,
+    evolutionName: 'Celestial Deluge',
+    evolutionDesc: 'Awakened: Relentless radial salvos of silver rain-needles shred and permanently Soak waves!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Pelts surrounding shadows with rapid radial silver rain-needles that apply Soak.'
+        : `+2 Monsoon Needles per burst with faster rain cadence (Lv.${lv + 1}).`,
   },
 
   // ======================== VOLT (ABYSSAL MANTA) ========================
@@ -174,6 +258,48 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         ? 'Charges Volt’s ribbon & Thunder Cage loops with falling Sky-Lightning bolts.'
         : `Longer Thunder Cages, stronger ribbon arcs & extra Sky-Bolts (Lv.${lv + 1}).`,
   },
+  volt_railgun: {
+    id: 'volt_railgun',
+    spiritId: 'volt',
+    name: 'Ion Railbeam',
+    tag: 'BEAM',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Hyperion Twin-Rail',
+    evolutionDesc: 'Awakened: Fires colossal twin parallel railgun lightning beams vaporizing entire lanes!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Fires a blinding screen-piercing high-voltage Ion Railbeam ahead of Volt.'
+        : `Wider, deadlier Ion Railbeams with faster capacitor recharge (Lv.${lv + 1}).`,
+  },
+  volt_nova: {
+    id: 'volt_nova',
+    spiritId: 'volt',
+    name: 'Magnetic Pulse',
+    tag: 'MAGNET',
+    color: '#c084fc',
+    maxLevel: 5,
+    evolutionName: 'Singularity Coil',
+    evolutionDesc: 'Awakened: Massive electromagnetic surges yank flocks inward and blast them with chain-bolts!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Emits an electromagnetic surge that pulls shadows inward then erupts in a crackling shock ring.'
+        : `Wider pull radius, stronger shock-nova & faster pulse cadence (Lv.${lv + 1}).`,
+  },
+  volt_drones: {
+    id: 'volt_drones',
+    spiritId: 'volt',
+    name: 'Spark Drones',
+    tag: 'SWARM',
+    color: '#67e8f9',
+    maxLevel: 5,
+    evolutionName: 'Overclocked Swarm',
+    evolutionDesc: 'Awakened: 4 hyperactive abyssal plasma drones orbit Volt zapping nearby foes nonstop!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Deploys orbiting abyssal Spark Drones that automatically arc lightning at passing enemies.'
+        : `Extra Spark Drones with faster zap rate & longer lightning reach (Lv.${lv + 1}).`,
+  },
 
   // ======================== NOCTIS (ASTRAL OWL) ========================
   noctis_feathers: {
@@ -231,6 +357,48 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
       lv === 0
         ? 'Closing a loop fires piercing Moon Feathers outward from every loop vertex.'
         : `More vertex feathers, longer Moonbeam ribbon & stronger Loop-Snap (Lv.${lv + 1}).`,
+  },
+  noctis_gravity: {
+    id: 'noctis_gravity',
+    spiritId: 'noctis',
+    name: 'Nebula Well',
+    tag: 'GRAVITY',
+    color: '#818cf8',
+    maxLevel: 5,
+    evolutionName: 'Event Horizon',
+    evolutionDesc: 'Awakened: Conjures giant violet black holes that crush hordes before imploding in a supernova!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Summons a swirling cosmic gravity well that pulls enemies inward then implodes in a star-nova.'
+        : `Larger Nebula Wells with heavier crush damage & stronger final implosion (Lv.${lv + 1}).`,
+  },
+  noctis_constellation: {
+    id: 'noctis_constellation',
+    spiritId: 'noctis',
+    name: 'Star Tether',
+    tag: 'CONSTELLATION',
+    color: '#fef08a',
+    maxLevel: 5,
+    evolutionName: 'Zodiac Shatter',
+    evolutionDesc: 'Awakened: Links up to 8 enemies in a blazing golden zodiac web and shatters all at once!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Links nearby enemies with glowing golden constellation lines and detonates every linked star.'
+        : `+1 tethered star target (${lv + 4} foes) with huge constellation shatter damage.`,
+  },
+  noctis_orbit: {
+    id: 'noctis_orbit',
+    spiritId: 'noctis',
+    name: 'Lunar Moons',
+    tag: 'ORBIT',
+    color: '#e0e7ff',
+    maxLevel: 5,
+    evolutionName: 'Eclipse Orrery',
+    evolutionDesc: 'Awakened: 4 luminous crescent moons whirl swiftly around Noctis slicing foes & erasing orbs!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Summons silver crescent moons orbiting Noctis that cleave foes & erase hostile orbs on contact.'
+        : `Faster, wider Lunar Moons with extra orbiting crescents (Lv.${lv + 1}).`,
   },
 
   // ======================== SYLVA (BLOSSOM STAG) ========================
@@ -290,6 +458,48 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         ? 'Empowers Sylva’s Healing Garden Loop-Snap with stronger regen & wider emerald bloom.'
         : `Longer, deadlier Sanctuary Gardens with faster HP restoration (Lv.${lv + 1}).`,
   },
+  sylva_vines: {
+    id: 'sylva_vines',
+    spiritId: 'sylva',
+    name: 'Bramble Lash',
+    tag: 'WHIP',
+    color: '#10b981',
+    maxLevel: 5,
+    evolutionName: 'Worldtree Vines',
+    evolutionDesc: 'Awakened: Lashes out 4 colossal emerald spirit vines in all directions slowing & shredding packs!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Whips glowing thorny spirit vines through nearby shadows, slowing and dealing crisp burst damage.'
+        : `Longer, faster Bramble Lashes striking more clusters per whip (Lv.${lv + 1}).`,
+  },
+  sylva_pollen: {
+    id: 'sylva_pollen',
+    spiritId: 'sylva',
+    name: 'Monarch Bloom',
+    tag: 'SWARM',
+    color: '#f472b6',
+    maxLevel: 5,
+    evolutionName: 'Monarch Migration',
+    evolutionDesc: 'Awakened: Releases 6 homing golden-sakura butterflies every burst & restores +6 HP!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Releases glowing sakura butterflies that flutter toward enemies and pop in healing petal bursts.'
+        : `+1 homing Blossom Butterfly per wave with stronger petal bursts (Lv.${lv + 1}).`,
+  },
+  sylva_roots: {
+    id: 'sylva_roots',
+    spiritId: 'sylva',
+    name: 'Sylvan Eruption',
+    tag: 'ROOTS',
+    color: '#6ee7b7',
+    maxLevel: 5,
+    evolutionName: 'Emerald Stampede',
+    evolutionDesc: 'Awakened: Unleashes a triple diverging fan of cascading crystalline root-spikes ahead!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Causes a cascading line of emerald crystal root-spikes to erupt ahead of Sylva.'
+        : `Longer root-spike cascades with wider eruption blasts (Lv.${lv + 1}).`,
+  },
 
   // ======================== AURELIA (ECLIPSE PHOENIX) ========================
   aurelia_pillars: {
@@ -347,6 +557,48 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
       lv === 0
         ? 'Enhances Aurelia’s Solar Eclipse Loop-Snap with bonus Light Pillars & burning nova.'
         : `Longer Corona Silk, extra Pillars & massive supernova blast (Lv.${lv + 1}).`,
+  },
+  aurelia_wings: {
+    id: 'aurelia_wings',
+    spiritId: 'aurelia',
+    name: 'Solar Cyclone',
+    tag: 'TORNADO',
+    color: '#f97316',
+    maxLevel: 5,
+    evolutionName: 'Inferno Tempest',
+    evolutionDesc: 'Awakened: Summons twin roaming blazing golden fire-whirlwinds carving through swarms!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Launches a roaming blazing fire-cyclone that hunts flocks and ignites everything in its path.'
+        : `Larger, faster Solar Cyclones with intense burning vortex damage (Lv.${lv + 1}).`,
+  },
+  aurelia_flare: {
+    id: 'aurelia_flare',
+    spiritId: 'aurelia',
+    name: 'Supernova Chakram',
+    tag: 'BOOMERANG',
+    color: '#fde047',
+    maxLevel: 5,
+    evolutionName: 'Double Corona',
+    evolutionDesc: 'Awakened: Fires twin colossal blazing solar rings that boomerang back scorching flocks twice!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Hurls a blazing solar eclipse ring outward that ignites flocks and whips back to Aurelia.'
+        : `Wider Supernova Rings with heavier solar burn on both passes (Lv.${lv + 1}).`,
+  },
+  aurelia_feathers: {
+    id: 'aurelia_feathers',
+    spiritId: 'aurelia',
+    name: 'Molten Rain',
+    tag: 'RAIN',
+    color: '#fb923c',
+    maxLevel: 5,
+    evolutionName: 'Skyfire Apocalypse',
+    evolutionDesc: 'Awakened: Saturates enemy pockets around Aurelia in nonstop explosive molten sky-feathers!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Rains rapid fiery sky-feathers down onto surrounding shadows in explosive ember bursts.'
+        : `Faster Molten Rain barrages with extra burning strikes (Lv.${lv + 1}).`,
   },
 
   // ======================== UNIVERSAL PASSIVES ========================

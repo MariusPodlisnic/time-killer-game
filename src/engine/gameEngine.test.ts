@@ -58,7 +58,7 @@ describe('LumenWeaveEngine unique character kits', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
-      expect(exclusive.length).toBe(4);
+      expect(exclusive.length).toBe(7);
     }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
@@ -259,5 +259,29 @@ describe('LumenWeaveEngine unique character kits', () => {
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
     }
     expect(run.activeEvent).toBeNull();
+  });
+
+  it('executes expanded hero abilities: Chakram boomerang, Nebula Well, and Ion Railbeam', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const kori = engine.startRun('kori');
+    kori.skills.kori_chakram = 3;
+    for (let i = 0; i < 40; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(kori.projectiles.some((p) => p.style === 'chakram' && p.boomerang)).toBe(true);
+
+    const noctis = engine.startRun('noctis');
+    noctis.skills.noctis_gravity = 2;
+    noctis.enemies[0].x = 80;
+    noctis.enemies[0].y = 0;
+    for (let i = 0; i < 40; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(noctis.zones.some((z) => z.kind === 'gravity')).toBe(true);
+
+    const volt = engine.startRun('volt');
+    volt.skills.volt_railgun = 2;
+    let sawRailArc = false;
+    for (let i = 0; i < 40; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (volt.arcs.some((a) => (a.width ?? 0) >= 4.5)) sawRailArc = true;
+    }
+    expect(sawRailArc).toBe(true);
   });
 });

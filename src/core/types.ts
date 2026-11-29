@@ -47,36 +47,54 @@ export interface MilestoneDefinition {
 }
 
 export type SkillId =
-  // Kori (Aurora Fox) exclusive kit
+  // Kori (Aurora Fox) exclusive kit (7)
   | 'kori_foxfire'
   | 'kori_mirage'
   | 'kori_pounce'
   | 'kori_flare'
-  // Mizu (Celestial Koi) exclusive kit
+  | 'kori_starfall'
+  | 'kori_blink'
+  | 'kori_chakram'
+  // Mizu (Celestial Koi) exclusive kit (7)
   | 'mizu_tidal'
   | 'mizu_lotus'
   | 'mizu_dragon'
   | 'mizu_whirlpool'
-  // Volt (Abyssal Manta) exclusive kit
+  | 'mizu_geyser'
+  | 'mizu_pearls'
+  | 'mizu_monsoon'
+  // Volt (Abyssal Manta) exclusive kit (7)
   | 'volt_chain'
   | 'volt_pylons'
   | 'volt_plasma'
   | 'volt_cage'
-  // Noctis (Astral Owl) exclusive kit
+  | 'volt_railgun'
+  | 'volt_nova'
+  | 'volt_drones'
+  // Noctis (Astral Owl) exclusive kit (7)
   | 'noctis_feathers'
   | 'noctis_totem'
   | 'noctis_gale'
   | 'noctis_barrage'
-  // Sylva (Blossom Stag) exclusive kit
+  | 'noctis_gravity'
+  | 'noctis_constellation'
+  | 'noctis_orbit'
+  // Sylva (Blossom Stag) exclusive kit (7)
   | 'sylva_petals'
   | 'sylva_spores'
   | 'sylva_thorns'
   | 'sylva_sanctuary'
-  // Aurelia (Eclipse Phoenix) exclusive kit
+  | 'sylva_vines'
+  | 'sylva_pollen'
+  | 'sylva_roots'
+  // Aurelia (Eclipse Phoenix) exclusive kit (7)
   | 'aurelia_pillars'
   | 'aurelia_corona'
   | 'aurelia_embers'
   | 'aurelia_eclipse'
+  | 'aurelia_wings'
+  | 'aurelia_flare'
+  | 'aurelia_feathers'
   // Universal passives
   | 'swiftHarmony'
   | 'silkOverdrive';
@@ -293,9 +311,24 @@ export interface ProjectileEntity {
   homing: boolean;
   friendly: boolean;
   pierce: number;
-  style: 'orb' | 'foxfire' | 'slash' | 'plasma' | 'feather' | 'ember' | 'bossOrb';
+  style:
+    | 'orb'
+    | 'foxfire'
+    | 'slash'
+    | 'plasma'
+    | 'feather'
+    | 'ember'
+    | 'bossOrb'
+    | 'chakram'
+    | 'pearl'
+    | 'butterfly'
+    | 'needle';
   heading: number;
   zapCd?: number;
+  boomerang?: boolean;
+  maxLife?: number;
+  bounces?: number;
+  lastHitId?: number;
 }
 
 export interface GemEntity {
@@ -384,9 +417,11 @@ export interface StarTotem {
 
 export interface ActiveZone {
   id: number;
-  kind: 'vortex' | 'thunderCage' | 'garden';
+  kind: 'vortex' | 'thunderCage' | 'garden' | 'gravity' | 'fireVortex';
   x: number;
   y: number;
+  vx?: number;
+  vy?: number;
   r: number;
   poly: Vec2[];
   life: number;
