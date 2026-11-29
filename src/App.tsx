@@ -1,0 +1,298 @@
+import { useEffect, useRef, useState } from 'react';
+import { attachHaptics } from './audio/haptics';
+import { SynthEngine } from './audio/synthEngine';
+import type { RunState, SanctuaryUpgradeId, SaveData, SkillId, SpiritId } from './core/types';
+import { LumenWeaveEngine } from './engine/gameEngine';
+import { showRewardedAd } from './platform/ads';
+import { PixiStageRenderer } from './renderer/pixiStage';
+import { LevelUpDraft } from './ui/LevelUpDraft';
+import { MainMenu } from './ui/MainMenu';
+import { RunHud } from './ui/RunHud';
+import { RunSummary } from './ui/RunSummary';
+import { SanctuaryShop } from './ui/SanctuaryShop';
+import { SpiritSelect } from './ui/SpiritSelect';
+
+type MenuModal = 'none' | 'spirits' | 'shop';
+
+export function App() {
+  const engineRef = useRef<LumenWeaveEngine | null>(null);
+  if (!engineRef.current) engineRef.current = new LumenWeaveEngine();
+  const engine = engineRef.current;
+
+  const synthRef = useRef<SynthEngine | null>(null);
+  if (!synthRef.current) synthRef.current = new SynthEngine();
+  const synth = synthRef.current;
+
+  const stageHostRef = useRef<HTMLDivElement | null>(null);
+  const stickRef = useRef({ active: false, originX: 0, originY: 0, dx: 0, dy: 0 });
+
+  const [runSnap, setRunSnap] = useState<RunState>(() => ({ ...engine.getRun() }));
+  const [saveSnap, setSaveSnap] = useState<SaveData>(() => ({ ...engine.getSave() }));
+  const [offlineEssence, setOfflineEssence] = useState<number>(() =>
+    engine.getOfflineShrineEssence(),
+  );
+  const [modal, setModal] = useState<MenuModal>('none');
+  const [muted, setMuted] = useState(false);
+  const [doubledClaimed, setDoubledClaimed] = useState(false);
+
+  const syncUi = () => {
+    setRunSnap({ ...engine.getRun() });
+    setSaveSnap({ ...engine.getSave() });
+    setOfflineEssence(engine.getOfflineShrineEssence());
+  };
+
+  useEffect(() => {
+    const host = stageHostRef.current;
+    if (!host) return;
+
+    const renderer = new PixiStageRenderer();
+    let destroyed = false;
+    let rafId = 0;
+
+    const detachAudio = synth.attachToEngine(engine.events);
+    const detachHaptics = attachHaptics(engine.events);
+    const detachPhaseSync = engine.events.onAny((ev) => {
+      if (ev.type === 'level_up' || ev.type === 'run_over') {
+        stickRef.current.active = false;
+        stickRef.current.dx = 0;
+        stickRef.current.dy = 0;
+        syncUi();
+      }
+    });
+
+    renderer.mount(host, engine.events).then(() => {
+      if (destroyed) {
+        renderer.destroy();
+        return;
+      }
+
+      let last = performance.now();
+      let hudAccum = 0;
+
+      const loop = (now: number) => {
+        if (destroyed) return;
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+
+        const frozen = renderer.consumeHitStop(dt);
+        if (!frozen) {
+          engine.tick(dt, stickRef.current);
+        }
+        renderer.render(engine.getRun(), dt, stickRef.current);
+
+        // Refresh React HUD cleanly at ~16fps while PixiJS runs at 60-120fps
+        hudAccum += dt;
+        if (hudAccum >= 0.06 && engine.getRun().phase === 'playing') {
+          hudAccum = 0;
+          setRunSnap({ ...engine.getRun() });
+        }
+
+        rafId = requestAnimationFrame(loop);
+      };
+
+      rafId = requestAnimationFrame(loop);
+    });
+
+    return () => {
+      destroyed = true;
+      cancelAnimationFrame(rafId);
+      detachAudio();
+      detachHaptics();
+      detachPhaseSync();
+      renderer.destroy();
+    };
+  }, [engine, synth]);
+
+  // 1-Thumb Floating Virtual Joystick pointer wiring
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    synth.unlock();
+    if (engine.getRun().phase !== 'playing') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    stickRef.current = {
+      active: true,
+      originX: e.clientX - rect.left,
+      originY: e.clientY - rect.top,
+      dx: 0,
+      dy: 0,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!stickRef.current.active || engine.getRun().phase !== 'playing') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const vx = x - stickRef.current.originX;
+    const vy = y - stickRef.current.originY;
+    const d = Math.hypot(vx, vy);
+    const maxR = 42;
+    if (d > 3) {
+      const mag = Math.min(1, d / maxR);
+      stickRef.current.dx = (vx / d) * mag;
+      stickRef.current.dy = (vy / d) * mag;
+    } else {
+      stickRef.current.dx = 0;
+      stickRef.current.dy = 0;
+    }
+  };
+
+  const endStick = () => {
+    stickRef.current.active = false;
+    stickRef.current.dx = 0;
+    stickRef.current.dy = 0;
+  };
+
+  const handleStartRun = () => {
+    synth.unlock();
+    setModal('none');
+    setDoubledClaimed(false);
+    engine.startRun();
+    synth.chord([0, 2, 4], 0.09);
+    syncUi();
+  };
+
+  const handleClaimShrine = async (doubled: boolean) => {
+    synth.unlock();
+    if (doubled) {
+      const ok = await showRewardedAd('double_shrine', saveSnap.removeAds);
+      if (!ok) return;
+    }
+    engine.claimOfflineShrine(doubled);
+    synth.chord([1, 3, 5, 7], 0.1);
+    syncUi();
+  };
+
+  const handleSelectOrUnlockSpirit = (id: SpiritId) => {
+    synth.unlock();
+    if (engine.selectOrUnlockSpirit(id)) {
+      synth.chord([0, 2, 4, 6], 0.1);
+      syncUi();
+    }
+  };
+
+  const handleBuySanctuaryUpgrade = (id: SanctuaryUpgradeId) => {
+    synth.unlock();
+    if (engine.buySanctuaryUpgrade(id)) {
+      synth.chord([0, 2, 4], 0.09);
+      syncUi();
+    }
+  };
+
+  const handlePickDraft = (id: SkillId) => {
+    synth.unlock();
+    engine.pickDraftChoice(id);
+    synth.note(6, 0.1, 0.5);
+    syncUi();
+  };
+
+  const handleRerollDraft = async () => {
+    synth.unlock();
+    const ok = await showRewardedAd('reroll', saveSnap.removeAds);
+    if (!ok) return;
+    engine.rerollDraftChoices();
+    synth.glass(5, 0.08);
+    syncUi();
+  };
+
+  const handleRevive = async () => {
+    synth.unlock();
+    const ok = await showRewardedAd('revive', saveSnap.removeAds);
+    if (!ok) return;
+    engine.reviveRun();
+    synth.chord([2, 4, 6, 8], 0.11);
+    syncUi();
+  };
+
+  const handleDoubleEssence = async () => {
+    synth.unlock();
+    const ok = await showRewardedAd('double_run', saveSnap.removeAds);
+    if (!ok) return;
+    engine.claimDoubleRunEssence();
+    setDoubledClaimed(true);
+    synth.chord([0, 3, 5, 7], 0.11);
+    syncUi();
+  };
+
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-[#05040f] sm:p-3">
+      <div className="relative h-full w-full max-w-[430px] overflow-hidden bg-[#060613] shadow-[0_30px_80px_rgba(0,0,0,0.8)] sm:max-h-[850px] sm:rounded-[34px] sm:ring-1 sm:ring-white/15">
+        {/* PixiJS WebGL Canvas Stage */}
+        <div
+          ref={stageHostRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={endStick}
+          onPointerCancel={endStick}
+          className="h-full w-full touch-none"
+        />
+
+        {/* Phase Overlays */}
+        {runSnap.phase === 'menu' && (
+          <MainMenu
+            save={saveSnap}
+            offlineEssence={offlineEssence}
+            onPlay={handleStartRun}
+            onOpenSpirits={() => setModal('spirits')}
+            onOpenShop={() => setModal('shop')}
+            onClaimShrine={handleClaimShrine}
+          />
+        )}
+
+        {(runSnap.phase === 'playing' || runSnap.phase === 'draft') && (
+          <RunHud
+            run={runSnap}
+            muted={muted}
+            onToggleMute={() => {
+              synth.unlock();
+              setMuted(synth.toggleMute());
+            }}
+            onMenu={() => {
+              engine.returnToMenu(true);
+              syncUi();
+            }}
+          />
+        )}
+
+        {runSnap.phase === 'draft' && (
+          <LevelUpDraft
+            run={runSnap}
+            onPick={handlePickDraft}
+            onReroll={handleRerollDraft}
+          />
+        )}
+
+        {runSnap.phase === 'gameover' && (
+          <RunSummary
+            run={runSnap}
+            doubledClaimed={doubledClaimed}
+            onRevive={handleRevive}
+            onDoubleEssence={handleDoubleEssence}
+            onRetry={handleStartRun}
+            onOpenSanctuary={() => {
+              engine.returnToMenu(false);
+              setModal('shop');
+              syncUi();
+            }}
+          />
+        )}
+
+        {modal === 'spirits' && (
+          <SpiritSelect
+            save={saveSnap}
+            onSelectOrUnlock={handleSelectOrUnlockSpirit}
+            onClose={() => setModal('none')}
+          />
+        )}
+
+        {modal === 'shop' && (
+          <SanctuaryShop
+            save={saveSnap}
+            onBuy={handleBuySanctuaryUpgrade}
+            onClose={() => setModal('none')}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
