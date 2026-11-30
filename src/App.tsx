@@ -337,8 +337,8 @@ export function App() {
   };
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#05040d] sm:p-3">
-      <div className="relative h-full w-full max-w-[430px] overflow-hidden bg-[#070612] shadow-[0_32px_90px_rgba(0,0,0,0.88)] sm:max-h-[850px] sm:rounded-[34px] sm:ring-1 sm:ring-[#d4a853]/35">
+    <div className="flex h-full w-full items-center justify-center bg-[#0e0c11] sm:p-3">
+      <div className="relative h-full w-full max-w-[430px] overflow-hidden bg-[#141117] shadow-[0_32px_90px_rgba(0,0,0,0.88)] sm:max-h-[850px] sm:rounded-[28px] sm:ring-1 sm:ring-[#c9963a]/40">
         {/* PixiJS WebGL Canvas Stage */}
         <div
           ref={stageHostRef}

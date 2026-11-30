@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { UserSettings } from '../core/types';
-import { OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
+import { HankoSeal, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 import { SettingsControls } from './SettingsControls';
 
 interface SettingsModalProps {
@@ -19,12 +19,17 @@ export function SettingsModal({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/84 p-4 backdrop-blur-sm">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100c14]/78 p-4 backdrop-blur-xs">
       <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-5">
-        <div className="text-center">
-          <h2 className="font-display text-lg font-black tracking-[0.08em] text-[#fffaf2]">SETTINGS</h2>
-          <p className="text-[11px] text-[#b6aa98]">Tune soundscape, haptics & comfort</p>
-          <OrnamentalDivider className="mx-auto mt-2 w-40" />
+        <div className="flex flex-col items-center text-center">
+          <div className="flex items-center gap-2">
+            <HankoSeal size={22} />
+            <h2 className="font-display text-xl font-black text-[#1c161f]">Settings</h2>
+          </div>
+          <p className="mt-0.5 text-[11px] font-medium text-[#5a4e42]">
+            Tune soundscape, haptics & comfort
+          </p>
+          <OrnamentalDivider className="mt-2 w-40" />
         </div>
 
         <SettingsControls settings={settings} onChange={onUpdateSettings} />
@@ -33,16 +38,16 @@ export function SettingsModal({
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="w-full rounded-xl border border-rose-400/30 bg-rose-500/10 py-2 text-[11px] font-bold text-rose-300 active:scale-95"
+            className="w-full rounded-lg border border-[#cf3a2b]/40 bg-[#cf3a2b]/10 py-2 text-[11px] font-extrabold text-[#8c1d13] transition active:scale-98"
           >
-            Reset Progress
+            Reset Save Progress
           </button>
         ) : (
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setConfirmReset(false)}
-              className="btn-lacquer flex-1 rounded-xl py-2 text-[11px] font-bold"
+              className="btn-ink flex-1 rounded-lg py-2 text-[11px] font-bold"
             >
               Cancel
             </button>
@@ -53,7 +58,7 @@ export function SettingsModal({
                 setConfirmReset(false);
                 onClose();
               }}
-              className="flex-1 rounded-xl border border-rose-400/60 bg-rose-500/30 py-2 text-[11px] font-black text-rose-100"
+              className="btn-vermilion flex-1 rounded-lg py-2 text-[11px] font-black"
             >
               Confirm Reset
             </button>
@@ -63,7 +68,7 @@ export function SettingsModal({
         <button
           type="button"
           onClick={onClose}
-          className="btn-gilded font-display mt-1 w-full rounded-2xl py-3 text-xs font-black tracking-[0.2em] uppercase active:scale-95"
+          className="btn-vermilion font-display mt-0.5 w-full rounded-lg py-2.5 text-xs font-black tracking-[0.16em] uppercase"
         >
           Done
         </button>

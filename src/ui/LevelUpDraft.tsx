@@ -1,7 +1,8 @@
 import type { RunState, SkillId } from '../core/types';
 import { SKILL_REGISTRY } from '../data/skills';
 import { SPIRIT_REGISTRY } from '../data/spirits';
-import { OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
+import { SpellTagIcon } from './CraftIcons';
+import { HankoSeal, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 
 interface LevelUpDraftProps {
   run: RunState;
@@ -12,90 +13,107 @@ interface LevelUpDraftProps {
 
 export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDraftProps) {
   const spirit = SPIRIT_REGISTRY[run.spiritId];
+
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/84 p-4 backdrop-blur-sm">
-      <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-5">
-        <div className="text-center">
-          <div className="font-mono text-[9.5px] font-bold tracking-[0.22em] text-[#d9a441] uppercase">
-            {spirit.classRole} • LV {run.level}
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100c14]/78 p-3.5 backdrop-blur-xs">
+      <SanctuaryPanel className="flex w-full max-w-sm flex-col gap-3 p-4">
+        <div className="flex flex-col items-center text-center">
+          <div className="flex items-center gap-2">
+            <HankoSeal size={20} />
+            <span className="font-mono text-[9.5px] font-extrabold tracking-[0.2em] text-[#7a1b12] uppercase">
+              {spirit.classRole} · LV {run.level}
+            </span>
           </div>
-          <h2 className="font-display mt-0.5 text-xl font-black tracking-[0.04em] text-[#fffaf2]">
-            Choose a Technique
+          <h2 className="font-display mt-1 text-xl font-black text-[#1c161f]">
+            Draw a Talisman
           </h2>
-          <OrnamentalDivider className="mx-auto mt-2 w-40" />
+          <OrnamentalDivider className="mt-1.5 w-40" />
         </div>
 
         <div className="flex flex-col gap-2.5">
-          {run.draftChoices.map((c) => {
+          {run.draftChoices.map((c, index) => {
             const def = SKILL_REGISTRY[c.skillId];
             const isKeystone = !def.spiritId;
-            const accent = c.isEvolution ? '#e04f3e' : def.color;
             return (
               <button
                 key={c.skillId}
                 type="button"
                 onClick={() => onPick(c.skillId)}
-                style={{
-                  borderColor: c.isEvolution ? '#f2d594' : 'rgba(243, 236, 224, 0.16)',
-                  borderLeftColor: accent,
-                  boxShadow: c.isEvolution ? '0 0 24px rgba(224, 79, 62, 0.28)' : undefined,
-                }}
-                className="sanctuary-card relative flex flex-col gap-1.5 overflow-hidden rounded-xl border-l-[4px] py-3 pr-3.5 pl-3.5 text-left transition hover:border-[#f2d594]/70 active:translate-y-[1px]"
+                style={{ animationDelay: `${index * 60}ms` }}
+                className={`talisman-card flex items-start gap-3 rounded-lg p-3 text-left ${
+                  c.isEvolution ? 'ring-2 ring-[#cf3a2b]' : ''
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-[14px] font-extrabold text-[#fffaf2]">
-                    {c.isEvolution ? def.evolutionName : def.name}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-[4px] px-2 py-0.5 font-mono text-[9px] font-black tracking-wider uppercase ${
-                      c.isEvolution
-                        ? 'hanko-seal'
-                        : isKeystone
-                          ? 'border border-[#d9a441]/60 bg-[#d9a441]/20 text-[#f2d594]'
-                          : c.currentLevel === 0
-                            ? 'border border-[#e04f3e]/60 bg-[#e04f3e]/22 text-[#ffcfc7]'
-                            : 'border border-white/15 bg-white/10 text-[#e5dbc9]'
-                    }`}
-                  >
-                    {c.isEvolution
-                      ? 'AWAKENED'
-                      : c.currentLevel === 0
-                        ? `NEW • ${def.tag}`
-                        : `LV ${c.currentLevel}→${c.nextLevel}`}
-                  </span>
+                {/* Left Carved Spell Icon Medallion */}
+                <div
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#261e29]/30 bg-[#1c1720]"
+                  style={{
+                    boxShadow: c.isEvolution ? '0 0 12px rgba(207,58,43,0.45)' : undefined,
+                  }}
+                >
+                  <SpellTagIcon
+                    tag={def.tag}
+                    color={c.isEvolution ? '#ebd08c' : def.color}
+                    size={20}
+                  />
                 </div>
 
-                <p className="text-[11.5px] leading-snug text-[#cfc4b3]">
-                  {c.isEvolution ? def.evolutionDesc : def.describe(c.currentLevel)}
-                </p>
-
-                {/* Mastery Pips (architectural notches leading to Lv.5 Awakening!) */}
-                {!c.isEvolution && (
-                  <div className="mt-0.5 flex items-center gap-1">
-                    {Array.from({ length: def.maxLevel }).map((_, idx) => {
-                      const filled = idx < c.currentLevel;
-                      const gaining = idx === c.currentLevel;
-                      return (
-                        <span
-                          key={idx}
-                          className="h-1.5 w-3.5 rounded-[2px] transition"
-                          style={{
-                            backgroundColor: filled
-                              ? accent
-                              : gaining
-                                ? '#fffaf2'
-                                : 'rgba(243, 236, 224, 0.14)',
-                          }}
-                        />
-                      );
-                    })}
-                    {def.evolutionName && (
-                      <span className="ml-1.5 text-[9px] font-bold text-[#d9a441]">
-                        Awakens at LV 5
-                      </span>
-                    )}
+                {/* Right Talisman Copy & Mastery Notches */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display truncate text-[14px] font-black text-[#1c161f]">
+                      {c.isEvolution ? def.evolutionName : def.name}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-[4px] px-1.5 py-0.5 font-mono text-[8.5px] font-black tracking-wider uppercase ${
+                        c.isEvolution
+                          ? 'hanko-seal'
+                          : isKeystone
+                            ? 'bg-[#c9963a]/28 text-[#5c3d0c]'
+                            : c.currentLevel === 0
+                              ? 'bg-[#cf3a2b] text-[#fffaf2]'
+                              : 'bg-[#1c1720] text-[#f4ead6]'
+                      }`}
+                    >
+                      {c.isEvolution
+                        ? 'AWAKENED'
+                        : c.currentLevel === 0
+                          ? `NEW · ${def.tag}`
+                          : `LV ${c.currentLevel}→${c.nextLevel}`}
+                    </span>
                   </div>
-                )}
+
+                  <p className="mt-1 text-[11px] leading-snug font-medium text-[#4a4037]">
+                    {c.isEvolution ? def.evolutionDesc : def.describe(c.currentLevel)}
+                  </p>
+
+                  {!c.isEvolution && (
+                    <div className="mt-1.5 flex items-center gap-1">
+                      {Array.from({ length: def.maxLevel }).map((_, idx) => {
+                        const filled = idx < c.currentLevel;
+                        const gaining = idx === c.currentLevel;
+                        return (
+                          <span
+                            key={idx}
+                            className="h-1.5 w-3.5 rounded-[1px]"
+                            style={{
+                              backgroundColor: filled
+                                ? '#1c1720'
+                                : gaining
+                                  ? '#cf3a2b'
+                                  : 'rgba(38, 30, 41, 0.16)',
+                            }}
+                          />
+                        );
+                      })}
+                      {def.evolutionName && (
+                        <span className="ml-1.5 text-[9px] font-bold text-[#7a1b12]">
+                          Awakens at LV 5
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </button>
             );
           })}
@@ -104,13 +122,13 @@ export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDra
         <button
           type="button"
           onClick={onReroll}
-          className="btn-lacquer mt-0.5 w-full rounded-lg py-2.5 text-[11px] font-extrabold tracking-wider text-[#f2d594] uppercase"
+          className="btn-ink mt-0.5 w-full rounded-lg py-2.5 text-[10.5px] font-extrabold tracking-wider uppercase"
         >
           {run.freeRerollsLeft > 0
-            ? `Redraw Techniques (${run.freeRerollsLeft} Free)`
+            ? `Redraw Talismans (${run.freeRerollsLeft} Free)`
             : hasRemoveAds
-              ? 'Redraw Techniques (Pass)'
-              : 'Redraw Techniques (Ad)'}
+              ? 'Redraw Talismans (Pass)'
+              : 'Redraw Talismans (Ad)'}
         </button>
       </SanctuaryPanel>
     </div>

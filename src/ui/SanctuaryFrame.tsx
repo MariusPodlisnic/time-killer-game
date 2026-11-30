@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { EssenceIcon } from './CraftIcons';
 
 interface SanctuaryPanelProps {
   children: ReactNode;
@@ -6,43 +7,44 @@ interface SanctuaryPanelProps {
 }
 
 /**
- * Tactile Sumi-Ink & Washi woodblock printmaker panel with clean brass corner registration marks.
+ * Handcrafted Warm Washi Parchment Folio framed by dark cedar ink rules
+ * and subtle vermilion corner registration marks.
  */
 export function SanctuaryPanel({ children, className = '' }: SanctuaryPanelProps) {
   return (
-    <div className={`sanctuary-panel rounded-xl ${className}`}>
-      {/* 4 Crisp Printmaker Brass Registration Brackets */}
+    <div className={`washi-scroll rounded-lg ${className}`}>
+      {/* 4 Woodblock Registration Corner Marks */}
       <svg
-        className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-[#d9a441]/80"
+        className="pointer-events-none absolute top-2 left-2 h-3.5 w-3.5 text-[#261e29]/65"
         viewBox="0 0 14 14"
         fill="none"
       >
         <path d="M1 10V1H10" stroke="currentColor" strokeWidth="1.6" />
-        <rect x="4" y="4" width="2.2" height="2.2" fill="#e04f3e" />
+        <rect x="3.5" y="3.5" width="2.5" height="2.5" fill="#cf3a2b" />
       </svg>
       <svg
-        className="pointer-events-none absolute top-2 right-2 h-3.5 w-3.5 -scale-x-100 text-[#d9a441]/80"
+        className="pointer-events-none absolute top-2 right-2 h-3.5 w-3.5 -scale-x-100 text-[#261e29]/65"
         viewBox="0 0 14 14"
         fill="none"
       >
         <path d="M1 10V1H10" stroke="currentColor" strokeWidth="1.6" />
-        <rect x="4" y="4" width="2.2" height="2.2" fill="#e04f3e" />
+        <rect x="3.5" y="3.5" width="2.5" height="2.5" fill="#cf3a2b" />
       </svg>
       <svg
-        className="pointer-events-none absolute bottom-2 left-2 h-3.5 w-3.5 -scale-y-100 text-[#d9a441]/80"
+        className="pointer-events-none absolute bottom-2 left-2 h-3.5 w-3.5 -scale-y-100 text-[#261e29]/65"
         viewBox="0 0 14 14"
         fill="none"
       >
         <path d="M1 10V1H10" stroke="currentColor" strokeWidth="1.6" />
-        <rect x="4" y="4" width="2.2" height="2.2" fill="#e04f3e" />
+        <rect x="3.5" y="3.5" width="2.5" height="2.5" fill="#cf3a2b" />
       </svg>
       <svg
-        className="pointer-events-none absolute right-2 bottom-2 h-3.5 w-3.5 -scale-100 text-[#d9a441]/80"
+        className="pointer-events-none absolute right-2 bottom-2 h-3.5 w-3.5 -scale-100 text-[#261e29]/65"
         viewBox="0 0 14 14"
         fill="none"
       >
         <path d="M1 10V1H10" stroke="currentColor" strokeWidth="1.6" />
-        <rect x="4" y="4" width="2.2" height="2.2" fill="#e04f3e" />
+        <rect x="3.5" y="3.5" width="2.5" height="2.5" fill="#cf3a2b" />
       </svg>
       {children}
     </div>
@@ -54,7 +56,7 @@ export function HankoSeal({ size = 26, className = '' }: { size?: number; classN
   return (
     <div
       style={{ width: size, height: size }}
-      className={`hanko-seal grid shrink-0 place-items-center rounded-[5px] ${className}`}
+      className={`hanko-seal grid shrink-0 place-items-center rounded-[4px] ${className}`}
       aria-hidden="true"
     >
       <svg width={Math.round(size * 0.64)} height={Math.round(size * 0.64)} viewBox="0 0 20 20" fill="none">
@@ -70,38 +72,56 @@ export function HankoSeal({ size = 26, className = '' }: { size?: number; classN
   );
 }
 
-/** Architectural double-brass editorial rule with vermilion knot centerpiece */
-export function OrnamentalDivider({ className = '' }: { className?: string }) {
+/** Hand-drawn braided silk & ink hairline divider */
+export function OrnamentalDivider({
+  className = '',
+  tone = 'ink',
+}: {
+  className?: string;
+  tone?: 'ink' | 'light';
+}) {
+  const lineCol =
+    tone === 'light'
+      ? 'via-[#ebd08c]/55 to-[#ebd08c]/85'
+      : 'via-[#261e29]/25 to-[#261e29]/55';
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#d9a441]/45 to-[#d9a441]/80" />
-      <div className="h-2 w-2 rotate-45 border border-[#f2d594]/80 bg-[#e04f3e]" />
-      <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent via-[#d9a441]/45 to-[#d9a441]/80" />
+      <div className={`h-[1px] flex-1 bg-gradient-to-r from-transparent ${lineCol}`} />
+      <div className="h-2 w-2 rotate-45 border border-[#261e29]/45 bg-[#cf3a2b]" />
+      <div className={`h-[1px] flex-1 bg-gradient-to-l from-transparent ${lineCol}`} />
     </div>
   );
 }
 
-/** Tactile brass-and-ink Essence ledger tile */
+/** Essence ledger plaque — adapts cleanly to dark cedar HUD or warm washi scrolls */
 export function EssenceBadge({
   essence,
   passActive,
   onClick,
+  surface = 'washi',
 }: {
   essence: number;
   passActive?: boolean;
   onClick?: () => void;
+  surface?: 'cedar' | 'washi';
 }) {
+  const isCedar = surface === 'cedar';
+  const baseClass = isCedar
+    ? 'cedar-plaque flex items-center gap-1.5 rounded-lg px-2.5 py-1.5'
+    : 'washi-card flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[#1c161f]';
+
   const inner = (
     <>
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className="shrink-0">
-        <path d="M8 1.5L13.5 8L8 14.5L2.5 8L8 1.5Z" fill="#d9a441" stroke="#fff6e0" strokeWidth="1.1" />
-        <path d="M8 4.2L10.6 8L8 11.8L5.4 8L8 4.2Z" fill="#fffaf0" />
-      </svg>
-      <span className="font-mono text-xs font-extrabold tracking-tight text-[#f3ece0]">
+      <EssenceIcon size={14} className={isCedar ? 'text-[#261e29]' : 'text-[#261e29]'} />
+      <span
+        className={`font-mono text-xs font-extrabold tracking-tight ${
+          isCedar ? 'text-[#f4ead6]' : 'text-[#1c161f]'
+        }`}
+      >
         {Math.floor(essence).toLocaleString()}
       </span>
       {onClick && (
-        <span className="ml-0.5 rounded-[4px] border border-[#e04f3e]/60 bg-[#e04f3e]/25 px-1.5 py-0.5 text-[8.5px] font-black tracking-wider text-[#ffdad4]">
+        <span className="hanko-seal ml-0.5 rounded-[3px] px-1.5 py-0.5 text-[8px] font-black tracking-wider uppercase">
           {passActive ? 'PASS' : '+'}
         </span>
       )}
@@ -110,19 +130,11 @@ export function EssenceBadge({
 
   if (onClick) {
     return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="btn-lacquer flex items-center gap-1.5 rounded-lg px-2.5 py-1.5"
-      >
+      <button type="button" onClick={onClick} className={baseClass}>
         {inner}
       </button>
     );
   }
 
-  return (
-    <div className="btn-lacquer flex items-center gap-1.5 rounded-lg px-2.5 py-1">
-      {inner}
-    </div>
-  );
+  return <div className={baseClass}>{inner}</div>;
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SaveData } from '../core/types';
 import { type ProductId, STORE_PRODUCTS } from '../platform/billing';
-import { EssenceBadge, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
+import { EssenceBadge, HankoSeal, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 
 interface StoreModalProps {
   save: SaveData;
@@ -19,7 +19,7 @@ export function StoreModal({ save, onPurchase, onRestore, onClose }: StoreModalP
     setNotice(null);
     try {
       await onPurchase(id);
-      setNotice('Thank you for supporting Lumen Weave! Rewards applied.');
+      setNotice('Thank you for supporting Lumen Weave. Rewards applied.');
     } finally {
       setBusyId(null);
     }
@@ -37,16 +37,21 @@ export function StoreModal({ save, onPurchase, onRestore, onClose }: StoreModalP
   };
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/86 p-3.5 backdrop-blur-sm">
-      <SanctuaryPanel className="flex max-h-[92%] w-full max-w-sm flex-col gap-3 overflow-y-auto p-4">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100c14]/78 p-3.5 backdrop-blur-xs">
+      <SanctuaryPanel className="flex max-h-[90%] w-full max-w-sm flex-col gap-3 overflow-y-auto p-4">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-sm font-black tracking-[0.08em] text-[#fffaf2]">
-              SUPPORTER PASS
-            </h2>
-            <p className="text-[10.5px] text-[#b6aa98]">100% fair support — Zero pay-to-win walls</p>
+          <div className="flex items-center gap-2">
+            <HankoSeal size={22} />
+            <div>
+              <h2 className="font-display text-base font-black text-[#1c161f]">
+                Supporter Pass
+              </h2>
+              <p className="text-[10px] font-medium text-[#5a4e42]">
+                Fair support — zero pay-to-win walls
+              </p>
+            </div>
           </div>
-          <EssenceBadge essence={save.essence} />
+          <EssenceBadge essence={save.essence} surface="washi" />
         </div>
 
         <OrnamentalDivider />
@@ -58,15 +63,17 @@ export function StoreModal({ save, onPurchase, onRestore, onClose }: StoreModalP
             return (
               <div
                 key={prod.id}
-                className={`sanctuary-card flex flex-col gap-2 rounded-2xl p-3.5 ${
-                  prod.grantsRemoveAds ? 'border-[#f7df9c]/65' : ''
+                className={`washi-card flex flex-col gap-2 rounded-lg p-3.5 ${
+                  prod.grantsRemoveAds ? 'ring-2 ring-[#cf3a2b]/65' : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-display text-xs font-black text-[#fffdf6]">{prod.title}</span>
+                    <span className="font-display text-[13px] font-black text-[#1c161f]">
+                      {prod.title}
+                    </span>
                     {prod.badge && (
-                      <span className="rounded-full border border-[#f7df9c]/45 bg-[#d4a853]/25 px-2 py-0.5 text-[8.5px] font-black text-[#fbe8b6]">
+                      <span className="hanko-seal rounded-[3px] px-1.5 py-0.5 text-[8px] font-black uppercase">
                         {prod.badge}
                       </span>
                     )}
@@ -75,23 +82,25 @@ export function StoreModal({ save, onPurchase, onRestore, onClose }: StoreModalP
                     type="button"
                     disabled={ownedPass || busyId !== null}
                     onClick={() => handleBuy(prod.id)}
-                    className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-black active:scale-95 ${
+                    className={`shrink-0 rounded-md px-3 py-1.5 font-mono text-xs font-black ${
                       ownedPass
-                        ? 'border border-emerald-400/40 bg-emerald-500/20 text-emerald-200'
-                        : 'btn-gilded'
+                        ? 'border border-emerald-700/35 bg-emerald-700/15 text-emerald-900'
+                        : 'btn-vermilion'
                     }`}
                   >
-                    {ownedPass ? 'ACTIVE ✓' : isBusy ? '...' : prod.priceDisplay}
+                    {ownedPass ? 'ACTIVE' : isBusy ? '...' : prod.priceDisplay}
                   </button>
                 </div>
-                <p className="text-[11px] leading-snug text-[#c8c0b4]">{prod.description}</p>
+                <p className="text-[11px] leading-snug font-medium text-[#4a4037]">
+                  {prod.description}
+                </p>
               </div>
             );
           })}
         </div>
 
         {notice && (
-          <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-2 text-center text-[11px] font-bold text-emerald-200">
+          <div className="rounded-md border border-emerald-700/35 bg-emerald-700/15 px-3 py-2 text-center text-[11px] font-bold text-emerald-950">
             {notice}
           </div>
         )}
@@ -101,21 +110,21 @@ export function StoreModal({ save, onPurchase, onRestore, onClose }: StoreModalP
             type="button"
             disabled={busyId !== null}
             onClick={handleRestore}
-            className="btn-lacquer flex-1 rounded-2xl py-2.5 text-[11px] font-bold text-[#c8c0b4] active:scale-95"
+            className="btn-ink flex-1 rounded-lg py-2.5 text-[10.5px] font-bold"
           >
             Restore Purchases
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="btn-gilded font-display flex-1 rounded-2xl py-2.5 text-xs font-black tracking-[0.16em] uppercase active:scale-95"
+            className="btn-vermilion font-display flex-1 rounded-lg py-2.5 text-xs font-black tracking-[0.14em] uppercase"
           >
             Close
           </button>
         </div>
 
-        <p className="text-center text-[9.5px] text-[#847c70]">
-          Dev Preview Mode: Purchases simulate Google Play Billing locally without charging.
+        <p className="text-center text-[9.5px] font-medium text-[#6e6256]">
+          Dev Preview Mode: Purchases simulate Google Play Billing locally.
         </p>
       </SanctuaryPanel>
     </div>

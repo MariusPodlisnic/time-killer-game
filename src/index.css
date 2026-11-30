@@ -1,15 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --ink-deep: #131116;
-  --ink-panel: #19161e;
-  --ink-card: #211d27;
-  --washi-ivory: #f3ece0;
-  --washi-muted: #b6aa98;
-  --vermilion: #e04f3e;
-  --vermilion-deep: #8c2319;
-  --brass: #d9a441;
-  --brass-soft: #f2d594;
+  --cedar-deep: #141117;
+  --cedar-mid: #1f1a23;
+  --washi-light: #f4ead6;
+  --washi-mid: #e8dac0;
+  --washi-inset: #dfd0b4;
+  --ink-primary: #1c161f;
+  --ink-secondary: #5a4e42;
+  --vermilion: #cf3a2b;
+  --vermilion-bright: #e4503f;
+  --vermilion-deep: #7a1b12;
+  --brass: #c9963a;
+  --brass-bright: #ebd08c;
 }
 
 html,
@@ -23,101 +26,236 @@ body,
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  background-color: var(--ink-deep);
-  color: var(--washi-ivory);
+  background-color: var(--cedar-deep);
+  color: var(--washi-light);
   font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 .font-display {
   font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
-  font-variation-settings: "SOFT" 45, "WONK" 1;
+  font-variation-settings: "SOFT" 40, "WONK" 1;
 }
 
 .font-mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Tactile Woven Sumi-Ink & Washi Printmaker Plaque */
-.sanctuary-panel {
+/* ============================================================================
+ * WARM HAND-MADE WASHI PARCHMENT SCROLL PANEL (For Modals, Folios & Talismans!)
+ * Immediately sets Lumen Weave apart from generic dark-mode AI webapps!
+ * ============================================================================ */
+.washi-scroll {
   position: relative;
-  background-color: rgba(23, 20, 28, 0.96);
+  color: var(--ink-primary);
+  background-color: #ede1ca;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(35, 30, 42, 0.96) 0%, rgba(19, 16, 23, 0.98) 100%);
-  border: 1.5px solid rgba(217, 164, 65, 0.42);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E"),
+    radial-gradient(120% 80% at 50% 0%, #f7efe0 0%, #e5d4b5 100%);
+  border: 2px solid #261e29;
   box-shadow:
-    0 24px 56px rgba(6, 4, 10, 0.8),
-    inset 0 0 0 4px rgba(19, 16, 23, 0.92),
-    inset 0 0 0 5px rgba(217, 164, 65, 0.18);
+    0 24px 60px rgba(8, 5, 12, 0.78),
+    inset 0 0 0 3px #efe4cf,
+    inset 0 0 0 4.5px rgba(38, 30, 41, 0.24),
+    inset 0 12px 28px rgba(138, 104, 58, 0.14);
+  animation: scroll-unroll 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Crisp Architectural Ink-Ruled Interactive Plaque */
-.sanctuary-card {
-  background-color: rgba(29, 25, 35, 0.9);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(37, 32, 44, 0.88) 0%, rgba(22, 19, 27, 0.94) 100%);
-  border: 1px solid rgba(243, 236, 224, 0.14);
+/* Recessed Tea-Stained Washi Card inside Scrolls */
+.washi-card {
+  background-color: rgba(247, 240, 226, 0.72);
+  border: 1.25px solid rgba(38, 30, 41, 0.2);
   box-shadow:
-    0 4px 12px rgba(5, 4, 9, 0.45),
-    inset 0 1px 0 rgba(243, 236, 224, 0.08);
+    0 2px 0 rgba(38, 30, 41, 0.12),
+    inset 0 1px 0 rgba(255, 252, 244, 0.8);
 }
 
-/* Signature Tactile Vermilion Cinnabar Seal Primary Button (Physical 3D Bevel Press!) */
-.btn-gilded {
+/* Tactile Notched Japanese Ofuda Talisman Card (Level-Up Draft!) */
+.talisman-card {
   position: relative;
-  background: linear-gradient(180deg, #ea5d4b 0%, #cc3d2e 100%);
-  border: 1.5px solid #f7a697;
-  color: #fffaf2;
-  text-shadow: 0 1px 2px rgba(74, 15, 10, 0.65);
+  color: var(--ink-primary);
+  background-color: #f4ebd8;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #faf4e6 0%, #eadbc0 100%);
+  border: 1.5px solid rgba(38, 30, 41, 0.34);
   box-shadow:
-    0 4px 0 #7b1f16,
-    0 10px 24px rgba(224, 79, 62, 0.34),
-    inset 0 1px 0 rgba(255, 238, 228, 0.38);
+    0 4px 0 rgba(28, 22, 31, 0.24),
+    0 8px 18px rgba(10, 7, 14, 0.18),
+    inset 0 0 0 2.5px rgba(255, 252, 245, 0.72);
+  transition: transform 100ms ease, box-shadow 100ms ease, border-color 120ms ease;
+  animation: talisman-deal 220ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.talisman-card:hover {
+  border-color: #cf3a2b;
+  transform: translateY(-1px);
+}
+
+.talisman-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(28, 22, 31, 0.28);
+}
+
+/* ============================================================================
+ * CARVED SMOKED CEDAR & INK PLAQUES (For Live Gameplay HUD & Menu Overlay)
+ * Keeps the painted live diorama clear and unobstructed!
+ * ============================================================================ */
+.cedar-plaque {
+  background-color: rgba(24, 20, 29, 0.88);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(35, 29, 42, 0.9) 0%, rgba(20, 16, 24, 0.94) 100%);
+  border: 1.25px solid rgba(201, 150, 58, 0.34);
+  box-shadow:
+    0 3px 0 rgba(8, 6, 12, 0.72),
+    0 10px 24px rgba(6, 4, 10, 0.45),
+    inset 0 1px 0 rgba(244, 234, 214, 0.12);
+  color: #f4ead6;
+  transition: transform 90ms ease, border-color 140ms ease;
+}
+
+.cedar-plaque:hover {
+  border-color: rgba(235, 208, 140, 0.65);
+}
+
+.cedar-plaque:active {
+  transform: translateY(1.5px);
+}
+
+/* Signature Carved Vermilion Lacquer Seal CTA (Physical 3D wooden press!) */
+.btn-vermilion {
+  position: relative;
+  background: linear-gradient(180deg, #e55240 0%, #c12f21 100%);
+  border: 1.5px solid #2b1414;
+  color: #fffaf0;
+  text-shadow: 0 1px 2px rgba(74, 12, 8, 0.62);
+  box-shadow:
+    0 4px 0 #70160e,
+    0 10px 22px rgba(193, 47, 33, 0.32),
+    inset 0 0 0 1.5px rgba(255, 212, 198, 0.34);
   transition: transform 90ms ease, box-shadow 90ms ease, filter 120ms ease;
 }
 
-.btn-gilded:hover {
+.btn-vermilion:hover {
   filter: brightness(1.06);
+}
+
+.btn-vermilion:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 #70160e,
+    0 4px 10px rgba(193, 47, 33, 0.25),
+    inset 0 0 0 1.5px rgba(255, 212, 198, 0.28);
+}
+
+/* Sumi-Ink Pressed Woodblock Secondary Button (for use on Washi Parchment!) */
+.btn-ink {
+  background: linear-gradient(180deg, #2d2533 0%, #1d1722 100%);
+  border: 1.25px solid #141018;
+  color: #f4ead6;
+  box-shadow:
+    0 2.5px 0 rgba(16, 12, 20, 0.55),
+    inset 0 1px 0 rgba(244, 234, 214, 0.16);
+  transition: transform 90ms ease, filter 120ms ease;
+}
+
+.btn-ink:hover {
+  filter: brightness(1.1);
+}
+
+.btn-ink:active {
+  transform: translateY(1.5px);
+}
+
+/* Authentic Woodblock Vermilion Hanko Stamp Badge */
+.hanko-seal {
+  border: 1.5px solid #f4a498;
+  background: linear-gradient(155deg, #de4635 0%, #ad2418 100%);
+  color: #fff8ee;
+  box-shadow:
+    0 2px 8px rgba(173, 36, 24, 0.36),
+    inset 0 0 0 1.5px rgba(102, 18, 12, 0.42);
+}
+
+/* Legacy aliases preserved cleanly so every component stays harmonized */
+.sanctuary-panel {
+  position: relative;
+  color: var(--ink-primary);
+  background-color: #ede1ca;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E"),
+    radial-gradient(120% 80% at 50% 0%, #f7efe0 0%, #e5d4b5 100%);
+  border: 2px solid #261e29;
+  box-shadow:
+    0 24px 60px rgba(8, 5, 12, 0.78),
+    inset 0 0 0 3px #efe4cf,
+    inset 0 0 0 4.5px rgba(38, 30, 41, 0.24);
+  animation: scroll-unroll 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sanctuary-card {
+  background-color: rgba(247, 240, 226, 0.72);
+  border: 1.25px solid rgba(38, 30, 41, 0.2);
+  box-shadow:
+    0 2px 0 rgba(38, 30, 41, 0.12),
+    inset 0 1px 0 rgba(255, 252, 244, 0.8);
+}
+
+.btn-gilded {
+  position: relative;
+  background: linear-gradient(180deg, #e55240 0%, #c12f21 100%);
+  border: 1.5px solid #2b1414;
+  color: #fffaf0;
+  text-shadow: 0 1px 2px rgba(74, 12, 8, 0.62);
+  box-shadow:
+    0 4px 0 #70160e,
+    0 10px 22px rgba(193, 47, 33, 0.32),
+    inset 0 0 0 1.5px rgba(255, 212, 198, 0.34);
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 120ms ease;
 }
 
 .btn-gilded:active {
   transform: translateY(3px);
-  box-shadow:
-    0 1px 0 #7b1f16,
-    0 4px 12px rgba(224, 79, 62, 0.28);
+  box-shadow: 0 1px 0 #70160e;
 }
 
-/* Secondary Sumi-Ink Letterpress Plaque Button */
 .btn-lacquer {
-  background: linear-gradient(180deg, rgba(38, 33, 45, 0.94) 0%, rgba(23, 20, 29, 0.96) 100%);
-  border: 1px solid rgba(217, 164, 65, 0.3);
-  color: #f3ece0;
+  background: linear-gradient(180deg, rgba(35, 29, 42, 0.92) 0%, rgba(20, 16, 24, 0.95) 100%);
+  border: 1.25px solid rgba(201, 150, 58, 0.35);
+  color: #f4ead6;
   box-shadow:
-    0 2px 0 rgba(8, 6, 12, 0.78),
-    inset 0 1px 0 rgba(243, 236, 224, 0.1);
+    0 2px 0 rgba(8, 6, 12, 0.72),
+    inset 0 1px 0 rgba(244, 234, 214, 0.12);
   transition: transform 90ms ease, border-color 140ms ease;
-}
-
-.btn-lacquer:hover {
-  border-color: rgba(242, 213, 148, 0.62);
 }
 
 .btn-lacquer:active {
   transform: translateY(1.5px);
 }
 
-/* Authentic Woodblock Vermilion Hanko Stamp Badge */
-.hanko-seal {
-  border: 1.5px solid #f39588;
-  background: linear-gradient(155deg, #e04f3e 0%, #b52d21 100%);
-  color: #fff6ed;
-  box-shadow:
-    0 2px 10px rgba(224, 79, 62, 0.4),
-    inset 0 0 0 1.5px rgba(120, 24, 16, 0.45);
+@keyframes scroll-unroll {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* Clean Thin Custom Scrollbar for Modals */
+@keyframes talisman-deal {
+  from {
+    opacity: 0;
+    transform: translateY(12px) rotate(-0.6deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+/* Clean Thin Custom Scrollbar for Washi Scrolls */
 ::-webkit-scrollbar {
   width: 4px;
 }
@@ -125,6 +263,6 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(217, 164, 65, 0.34);
+  background: rgba(38, 30, 41, 0.28);
   border-radius: 2px;
 }

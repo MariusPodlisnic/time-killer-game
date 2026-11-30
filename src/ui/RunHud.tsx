@@ -1,6 +1,6 @@
 import type { RunState } from '../core/types';
-import { getMapDefinition } from '../data/biomes';
 import { getSkillsForSpirit } from '../data/skills';
+import { EssenceIcon, PauseIcon, SoundIcon, SpellTagIcon } from './CraftIcons';
 import { SpiritEmblem } from './SpiritEmblem';
 
 interface RunHudProps {
@@ -23,11 +23,10 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
   const lowHp = hpPct < 28 && run.phase === 'playing';
   const ultPct = Math.min(100, Math.round(run.ultimateCharge * 100));
   const ultReady = run.ultimateCharge >= 1 && run.ultimateActiveSec <= 0;
-  const mapDef = getMapDefinition(run.mapId);
   const activeSkills = getSkillsForSpirit(run.spiritId).filter((s) => run.skills[s.id] > 0);
   const ev = run.activeEvent;
 
-  // Live Class Mechanic Telemetry (visual bars / pips for tactile RPG identity!)
+  // Live Class Mechanic Telemetry
   const furyPct = Math.min(100, Math.round(run.furyGauge));
   const echoStep = run.arcaneCastCount % 4;
   const totalSummons = run.summons.length + run.totems.length;
@@ -36,7 +35,7 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
   const chilledCount = run.enemies.filter((e) => e.soakedSec > 0).length;
   const chargedCount = run.enemies.filter((e) => (e.staticStacks ?? 0) > 0).length;
 
-  // Escalating Threat Tier (increments every 30s so players feel rising intensity!)
+  // Escalating Threat Tier (increments every 30s)
   const threatTier = Math.floor(run.runSec / 30) + 1;
   const threatRoman =
     threatTier <= 1
@@ -57,7 +56,7 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
       : Math.max(0, Math.min(100, (ev.progress / Math.max(0.1, ev.targetProgress)) * 100))
     : 0;
 
-  // Brass Compass Ultimate Dial SVG Geometry
+  // Engraved Brass Compass Ultimate Medallion SVG geometry
   const ringR = 27;
   const ringCirc = 2 * Math.PI * ringR;
   const ringDashOffset = ringCirc * (1 - Math.min(1, run.ultimateCharge));
@@ -69,197 +68,209 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
         <div
           className="pointer-events-none absolute inset-0 z-10 animate-pulse"
           style={{
-            boxShadow: 'inset 0 0 70px rgba(224, 79, 62, 0.55)',
+            boxShadow: 'inset 0 0 70px rgba(207, 58, 43, 0.56)',
           }}
         />
       )}
 
-      {/* Top Sculpted Editorial Combat Telemetry Bar */}
-      <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 flex flex-col gap-1.5 bg-gradient-to-b from-[#131116]/90 via-[#131116]/45 to-transparent px-3.5 pt-3 pb-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {/* Level Ink Plaque */}
-            <div className="btn-lacquer flex items-center gap-1 rounded-md px-2 py-1">
-              <span className="text-[8.5px] font-bold tracking-wider text-[#d9a441]">LV</span>
-              <span className="font-mono text-[11px] font-extrabold text-[#fffaf2]">{run.level}</span>
+      {/* Top Diegetic Corner HUD — Portrait fused to Bars (Left), Floating Clock (Center), Controls (Right) */}
+      <div className="pointer-events-none absolute top-0 right-0 left-0 z-10 flex flex-col gap-1.5 bg-gradient-to-b from-[#141117]/82 via-[#141117]/32 to-transparent px-3 pt-2.5 pb-4">
+        <div className="flex items-start justify-between gap-2">
+          {/* LEFT: Hades/Okami-Inspired Portrait Medallion + Tapered Vitality/XP + Class Meter */}
+          <div className="flex items-center gap-2">
+            <div className="relative shrink-0">
+              <div className="rounded-lg border border-[#c9963a]/70 bg-[#18141e] p-0.5 shadow-[0_3px_10px_rgba(0,0,0,0.65)]">
+                <SpiritEmblem spiritId={run.spiritId} size={34} />
+              </div>
+              {/* Vermilion Level Stamp tucked on portrait corner */}
+              <span className="hanko-seal absolute -right-1.5 -bottom-1.5 rounded-[3px] px-1 py-0 font-mono text-[9px] leading-[14px] font-black">
+                {run.level}
+              </span>
             </div>
-            <span className="btn-lacquer rounded-md px-2 py-1 font-mono text-[11px] font-bold text-[#e5dbc9]">
-              {formatTime(run.runSec)}
-            </span>
-            <span
-              className={`rounded-md border px-1.5 py-1 font-mono text-[9.5px] font-black tracking-wider uppercase ${
-                threatTier >= 4
-                  ? 'hanko-seal'
-                  : threatTier >= 2
-                    ? 'border-[#d9a441]/60 bg-[#d9a441]/18 text-[#f2d594]'
-                    : 'border-white/15 bg-[#151319]/85 text-[#cfc4b3]'
-              }`}
-            >
-              T{threatRoman}
-            </span>
-            {run.ascensionLevel > 0 && (
-              <span className="rounded-md border border-[#d9a441]/55 bg-[#d9a441]/20 px-1.5 py-1 font-mono text-[10px] font-black text-[#f2d594]">
-                A{run.ascensionLevel}
-              </span>
-            )}
-            {run.flowCombo > 1 && (
-              <span className="hanko-seal rounded-md px-2 py-0.5 font-mono text-[10px] font-black tracking-wide">
-                FLOW ×{run.flowCombo}
-              </span>
-            )}
+
+            <div className="flex w-[122px] flex-col gap-1">
+              {/* Notched Vitality Bar */}
+              <div className="relative h-2.5 w-full overflow-hidden rounded-[3px] border border-[#f4ead6]/28 bg-[#141117]/92 p-[1px]">
+                <div
+                  className={`h-full rounded-[1.5px] transition-all duration-100 ${
+                    hpPct < 30
+                      ? 'bg-gradient-to-r from-[#a81d14] to-[#f87171]'
+                      : 'bg-gradient-to-r from-[#13796a] via-[#34d399] to-[#a7f3d0]'
+                  }`}
+                  style={{ width: `${hpPct}%` }}
+                />
+                <div className="pointer-events-none absolute inset-0 flex justify-evenly">
+                  <span className="h-full w-[1px] bg-[#141117]/55" />
+                  <span className="h-full w-[1px] bg-[#141117]/55" />
+                  <span className="h-full w-[1px] bg-[#141117]/55" />
+                </div>
+              </div>
+
+              {/* Brass Resonance XP Bar */}
+              <div className="h-1.5 w-full overflow-hidden rounded-[2px] border border-[#c9963a]/35 bg-[#141117]/88">
+                <div
+                  className="h-full bg-gradient-to-r from-[#a87725] via-[#d9a441] to-[#faf0cf] transition-all duration-100"
+                  style={{ width: `${xpPct}%` }}
+                />
+              </div>
+
+              {/* Integrated Live Class Mechanic Gauge */}
+              <div className="flex items-center gap-1.5">
+                {run.spiritId === 'sylva' && (
+                  <div className="flex flex-1 items-center gap-1">
+                    <span className="text-[8px] font-extrabold tracking-wider text-[#ebd08c]">
+                      FURY
+                    </span>
+                    <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#d9a441] to-[#e4503f]"
+                        style={{ width: `${furyPct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {run.spiritId === 'aurelia' && (
+                  <div className="flex items-center gap-1">
+                    <span className="text-[8px] font-extrabold tracking-wider text-[#ebd08c]">
+                      ECHO
+                    </span>
+                    <div className="flex gap-0.5">
+                      {[0, 1, 2, 3].map((pip) => (
+                        <span
+                          key={pip}
+                          className={`h-1.5 w-2 rounded-[1px] ${
+                            pip < echoStep
+                              ? echoStep === 3
+                                ? 'bg-[#e4503f]'
+                                : 'bg-[#ebd08c]'
+                              : 'bg-white/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {run.spiritId === 'noctis' && (
+                  <span
+                    className={`font-mono text-[8.5px] font-extrabold uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
+                      summonOvercharged ? 'text-[#ebd08c]' : 'text-[#d8cef8]'
+                    }`}
+                  >
+                    {summonOvercharged
+                      ? `OVERCHARGE • ${totalSummons}`
+                      : `SUMMONS ${totalSummons}`}
+                  </span>
+                )}
+
+                {run.spiritId === 'kori' && (
+                  <span className="font-mono text-[8.5px] font-extrabold text-[#fda4af] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    {markedCount > 0 ? `MARKED ${markedCount}` : 'SHADOW BLADE'}
+                  </span>
+                )}
+
+                {run.spiritId === 'mizu' && (
+                  <span className="font-mono text-[8.5px] font-extrabold text-[#a5f3fc] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    {chilledCount > 0 ? `CHILLED ${chilledCount}` : 'FROST SHATTER'}
+                  </span>
+                )}
+
+                {run.spiritId === 'volt' && (
+                  <span className="font-mono text-[8.5px] font-extrabold text-[#bae6fd] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                    COILS {run.summons.length}
+                    {chargedCount > 0 ? ` · ${chargedCount}` : ''}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
+          {/* CENTER: Clean Frameless Floating Run Clock + Threat Tier */}
+          <div className="flex flex-col items-center">
+            <div className="font-mono text-[15px] leading-none font-black tracking-tight text-[#faf3e6] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+              {formatTime(run.runSec)}
+            </div>
+            <div className="mt-1 flex items-center gap-1">
+              <span
+                className={`rounded-[3px] px-1.5 py-0.5 font-mono text-[8.5px] leading-none font-black uppercase ${
+                  threatTier >= 4
+                    ? 'hanko-seal'
+                    : threatTier >= 2
+                      ? 'border border-[#c9963a]/70 bg-[#18141e]/85 text-[#ebd08c]'
+                      : 'border border-white/15 bg-[#18141e]/75 text-[#cfc4b3]'
+                }`}
+              >
+                T{threatRoman}
+              </span>
+              {run.ascensionLevel > 0 && (
+                <span className="rounded-[3px] border border-[#c9963a]/60 bg-[#18141e]/85 px-1 py-0.5 font-mono text-[8.5px] leading-none font-black text-[#ebd08c]">
+                  A{run.ascensionLevel}
+                </span>
+              )}
+              {run.flowCombo > 1 && (
+                <span className="hanko-seal rounded-[3px] px-1.5 py-0.5 font-mono text-[8.5px] leading-none font-black">
+                  ×{run.flowCombo}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* RIGHT: Compact Essence Ledger + Clean Icon Controls */}
           <div className="pointer-events-auto flex items-center gap-1.5">
-            <span className="btn-lacquer flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-[11px] font-extrabold text-[#f2d594]">
-              <svg width="10" height="10" viewBox="0 0 16 16" fill="none">
-                <path d="M8 1.5L13.5 8L8 14.5L2.5 8L8 1.5Z" fill="#d9a441" />
-              </svg>
+            <div className="cedar-plaque flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[10.5px] font-extrabold text-[#ebd08c]">
+              <EssenceIcon size={12} className="text-[#18141e]" />
               {Math.floor(run.runEssence)}
-            </span>
+            </div>
             <button
               type="button"
               onClick={onToggleMute}
-              className="btn-lacquer grid h-7 w-7 place-items-center rounded-md text-[11px] text-[#e5dbc9]"
+              title={muted ? 'Unmute' : 'Mute'}
+              className="cedar-plaque grid h-7 w-7 place-items-center rounded-md text-[#f4ead6]"
             >
-              {muted ? '✕' : '♪'}
+              <SoundIcon muted={muted} size={14} />
             </button>
             <button
               type="button"
               onClick={onPause}
               title="Pause"
-              className="btn-lacquer grid h-7 w-7 place-items-center rounded-md text-[11px] text-[#e5dbc9]"
+              className="cedar-plaque grid h-7 w-7 place-items-center rounded-md text-[#f4ead6]"
             >
-              ⏸
+              <PauseIcon size={13} />
             </button>
           </div>
         </div>
 
-        {/* Sculpted Notched Dual Vitality & Resonance Meters (Hades-inspired!) */}
-        <div className="flex flex-col gap-1">
-          <div className="relative h-2.5 w-full overflow-hidden rounded-[3px] border border-[#f3ece0]/22 bg-[#131116]/90 p-[1px]">
-            <div
-              className={`h-full rounded-[2px] transition-all duration-100 ${
-                hpPct < 30
-                  ? 'bg-gradient-to-r from-[#b91c1c] to-[#f87171]'
-                  : 'bg-gradient-to-r from-[#0f766e] via-[#2dd4bf] to-[#99f6e4]'
-              }`}
-              style={{ width: `${hpPct}%` }}
-            />
-            {/* Crisp architectural quarter ticks */}
-            <div className="pointer-events-none absolute inset-0 flex justify-evenly">
-              <span className="h-full w-[1px] bg-[#131116]/55" />
-              <span className="h-full w-[1px] bg-[#131116]/55" />
-              <span className="h-full w-[1px] bg-[#131116]/55" />
-            </div>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-[2px] border border-[#d9a441]/28 bg-[#131116]/85">
-            <div
-              className="h-full bg-gradient-to-r from-[#b8842e] via-[#d9a441] to-[#f7e5b4] transition-all duration-100"
-              style={{ width: `${xpPct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Realm Subtitle + Tactile Class Mechanic Meter + Shrine Blessing */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] font-bold tracking-[0.2em] text-[#cfc4b3] uppercase drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-              {mapDef.name}
-            </span>
-
-            {/* Visual Class Mechanic Indicator */}
-            {run.spiritId === 'sylva' && (
-              <div className="flex items-center gap-1.5 rounded-[4px] border border-[#d9a441]/40 bg-[#131116]/82 px-1.5 py-0.5">
-                <span className="text-[8.5px] font-extrabold tracking-wider text-[#f2d594]">FURY</span>
-                <div className="h-1.5 w-12 overflow-hidden rounded-[1px] bg-white/10">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#d9a441] to-[#e04f3e] transition-all"
-                    style={{ width: `${furyPct}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {run.spiritId === 'aurelia' && (
-              <div className="flex items-center gap-1 rounded-[4px] border border-[#d9a441]/40 bg-[#131116]/82 px-1.5 py-0.5">
-                <span className="text-[8.5px] font-extrabold tracking-wider text-[#f2d594]">ECHO</span>
-                <div className="flex gap-0.5">
-                  {[0, 1, 2, 3].map((pip) => (
-                    <span
-                      key={pip}
-                      className={`h-1.5 w-2 rounded-[1px] ${
-                        pip < echoStep
-                          ? echoStep === 3
-                            ? 'bg-[#e04f3e]'
-                            : 'bg-[#f2d594]'
-                          : 'bg-white/15'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {run.spiritId === 'noctis' && (
-              <span
-                className={`rounded-[4px] border px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold uppercase ${
-                  summonOvercharged
-                    ? 'border-[#f2d594] bg-[#d9a441]/25 text-[#fffaf2]'
-                    : 'border-white/15 bg-[#131116]/80 text-[#c4b5fd]'
-                }`}
-              >
-                {summonOvercharged ? `SUMMONS ${totalSummons} • OVERCHARGE` : `SUMMONS ${totalSummons}`}
-              </span>
-            )}
-
-            {run.spiritId === 'kori' && (
-              <span className="rounded-[4px] border border-[#f472b6]/40 bg-[#131116]/80 px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold text-[#fda4af] uppercase">
-                {markedCount > 0 ? `MARKED ${markedCount}` : 'SHADOW BLADE'}
-              </span>
-            )}
-
-            {run.spiritId === 'mizu' && (
-              <span className="rounded-[4px] border border-[#67e8f9]/40 bg-[#131116]/80 px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold text-[#a5f3fc] uppercase">
-                {chilledCount > 0 ? `CHILLED ${chilledCount}` : 'FROST SHATTER'}
-              </span>
-            )}
-
-            {run.spiritId === 'volt' && (
-              <span className="rounded-[4px] border border-[#38bdf8]/40 bg-[#131116]/80 px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold text-[#bae6fd] uppercase">
-                COILS {run.summons.length}{chargedCount > 0 ? ` • SHOCK ${chargedCount}` : ''}
-              </span>
-            )}
-          </div>
-
-          {run.shrineBuff && (
+        {/* Active Shrine Blessing Ribbon (only when blessed) */}
+        {run.shrineBuff && (
+          <div className="flex justify-center">
             <span
-              className="rounded-[4px] border px-2 py-0.5 text-[9px] font-extrabold tracking-wide uppercase"
+              className="rounded-md border bg-[#16121b]/88 px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider uppercase"
               style={{
                 borderColor: `${run.shrineBuff.color}88`,
-                backgroundColor: '#131116cc',
                 color: run.shrineBuff.color,
               }}
             >
-              {run.shrineBuff.label} • {Math.ceil(run.shrineBuff.remainingSec)}s
+              {run.shrineBuff.label} · {Math.ceil(run.shrineBuff.remainingSec)}s
             </span>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Dynamic Mini-Event Proclamation Strip */}
+        {/* Dynamic Mini-Event Scroll Strip */}
         {ev && (
-          <div className="sanctuary-card mt-0.5 rounded-lg border-[#d9a441]/55 px-3 py-1.5">
+          <div className="washi-scroll mx-auto mt-0.5 w-full max-w-[330px] rounded-md px-3 py-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-[10.5px] font-extrabold tracking-[0.1em] text-[#f2d594] uppercase">
+              <span className="font-display text-[11px] font-black text-[#1c161f]">
                 {ev.title}
               </span>
-              <span className="font-mono text-[10px] font-bold text-[#ffbfb5]">
+              <span className="font-mono text-[10px] font-black text-[#cf3a2b]">
                 {Math.ceil(ev.remainingSec)}s
               </span>
             </div>
-            <div className="text-[10px] text-[#cfc4b3]">{ev.subtitle}</div>
-            <div className="mt-1 h-1 w-full overflow-hidden rounded-[2px] bg-white/10">
+            <div className="text-[9.5px] font-medium text-[#5a4e42]">{ev.subtitle}</div>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[2px] bg-[#261e29]/15">
               <div
-                className="h-full bg-gradient-to-r from-[#e04f3e] via-[#d9a441] to-[#f2d594] transition-all duration-100"
+                className="h-full bg-gradient-to-r from-[#cf3a2b] to-[#c9963a] transition-all duration-100"
                 style={{ width: `${evPct}%` }}
               />
             </div>
@@ -267,37 +278,48 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
         )}
       </div>
 
-      {/* Gentle First-Run Onboarding Hint */}
+      {/* Gentle First-Run Hint */}
       {run.phase === 'playing' && run.bestSnap === 0 && run.runSec < 14 && (
         <div className="pointer-events-none absolute right-6 bottom-24 left-6 z-10 flex justify-center">
-          <div className="btn-lacquer rounded-lg px-4 py-1.5 text-center text-[11px] font-bold text-[#f3ece0]">
+          <div className="washi-scroll rounded-md px-3.5 py-1.5 text-center text-[11px] font-bold text-[#1c161f]">
             Drag to glide — Circle foes or turrets to{' '}
-            <span className="text-[#f2d594]">LOOP SNAP</span>
+            <span className="font-black text-[#cf3a2b]">LOOP SNAP</span>
           </div>
         </div>
       )}
 
-      {/* Bottom Bar: Compact Spell Mastery Chips + Brass Compass Ultimate Dial */}
+      {/* Bottom Bar: Compact Carved Spell Talisman Slots + Engraved Brass Compass Ultimate Dial */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex items-end justify-between gap-2">
-        <div className="flex flex-1 flex-wrap gap-1 pb-1">
+        <div className="flex flex-1 flex-wrap gap-1.5 pb-0.5">
           {activeSkills.map((s) => {
             const evolved = run.evolvedSkills.includes(s.id);
             return (
               <div
                 key={s.id}
+                title={evolved ? s.evolutionName : `${s.name} Lv.${run.skills[s.id]}`}
                 style={{
-                  borderColor: evolved ? '#f2d594' : 'rgba(243, 236, 224, 0.16)',
-                  borderLeftColor: evolved ? '#e04f3e' : s.color,
+                  borderColor: evolved ? '#ebd08c' : `${s.color}77`,
                 }}
-                className="flex items-center gap-1 rounded-[5px] border border-l-[3px] bg-[#151319]/88 px-2 py-0.5 text-[9.5px] font-bold text-[#f3ece0]"
+                className={`relative grid h-8 w-8 place-items-center rounded-md border bg-[#18141e]/90 shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${
+                  evolved ? 'ring-1 ring-[#cf3a2b]' : ''
+                }`}
               >
-                <span>{evolved ? s.evolutionName : `${s.name} ${run.skills[s.id]}`}</span>
+                <SpellTagIcon tag={s.tag} color={evolved ? '#ebd08c' : s.color} size={16} />
+                <span
+                  className={`absolute -right-1 -bottom-1 rounded-[3px] px-1 font-mono text-[8px] leading-[12px] font-black ${
+                    evolved
+                      ? 'hanko-seal'
+                      : 'border border-[#c9963a]/50 bg-[#141117] text-[#f4ead6]'
+                  }`}
+                >
+                  {evolved ? 'V' : run.skills[s.id]}
+                </span>
               </div>
             );
           })}
         </div>
 
-        {/* Sculpted Brass Compass Ultimate Medallion */}
+        {/* Sculpted Engraved Brass Compass Ultimate Medallion */}
         <button
           type="button"
           onClick={onTriggerUltimate}
@@ -307,20 +329,25 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
           }`}
           style={{
             boxShadow: ultReady
-              ? `0 0 26px rgba(224, 79, 62, 0.72), 0 0 12px rgba(242, 213, 148, 0.7)`
-              : '0 6px 18px rgba(0, 0, 0, 0.7)',
+              ? '0 0 24px rgba(207, 58, 43, 0.78), 0 0 10px rgba(235, 208, 140, 0.7)'
+              : '0 6px 18px rgba(0, 0, 0, 0.75)',
           }}
         >
-          {/* Dark Ink Dial Backing */}
-          <div className="absolute inset-1 rounded-full border border-[#d9a441]/50 bg-[#151319]/94" />
-          {/* Cardinal Compass Ticks + Radial Progress Ring */}
+          <div className="absolute inset-1 rounded-full border border-[#c9963a]/60 bg-[#18141e]/94" />
           <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 64 64">
+            {/* Cardinal brass compass notches */}
+            <path
+              d="M32 1V5M32 59V63M1 32H5M59 32H63"
+              stroke="#c9963a"
+              strokeWidth="1.8"
+              opacity="0.7"
+            />
             <circle
               cx="32"
               cy="32"
               r={ringR}
               fill="none"
-              stroke="rgba(217, 164, 65, 0.22)"
+              stroke="rgba(201, 150, 58, 0.22)"
               strokeWidth="3.5"
             />
             <circle
@@ -328,7 +355,7 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
               cy="32"
               r={ringR}
               fill="none"
-              stroke={ultReady ? '#e04f3e' : '#d9a441'}
+              stroke={ultReady ? '#e4503f' : '#d9a441'}
               strokeWidth="3.8"
               strokeLinecap="butt"
               strokeDasharray={ringCirc}
@@ -339,7 +366,7 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
             <SpiritEmblem spiritId={run.spiritId} size={27} />
             <span
               className="mt-0.5 font-mono text-[8px] font-black tracking-wider uppercase"
-              style={{ color: ultReady ? '#ffbfb5' : '#cfc4b3' }}
+              style={{ color: ultReady ? '#ffbdb5' : '#cfc4b3' }}
             >
               {run.ultimateActiveSec > 0 ? 'ACTIVE' : ultReady ? 'CAST' : `${ultPct}%`}
             </span>

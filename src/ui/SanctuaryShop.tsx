@@ -1,6 +1,6 @@
 import type { SanctuaryUpgradeId, SaveData } from '../core/types';
 import { getSanctuaryUpgradeCost, SANCTUARY_UPGRADES } from '../data/sanctuaryUpgrades';
-import { EssenceBadge, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
+import { EssenceBadge, HankoSeal, OrnamentalDivider, SanctuaryPanel } from './SanctuaryFrame';
 
 interface SanctuaryShopProps {
   save: SaveData;
@@ -10,16 +10,21 @@ interface SanctuaryShopProps {
 
 export function SanctuaryShop({ save, onBuy, onClose }: SanctuaryShopProps) {
   return (
-    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100d14]/84 p-3.5 backdrop-blur-sm">
-      <SanctuaryPanel className="flex max-h-[92%] w-full max-w-sm flex-col gap-3 overflow-y-auto p-5">
+    <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[#100c14]/78 p-3.5 backdrop-blur-xs">
+      <SanctuaryPanel className="flex max-h-[90%] w-full max-w-sm flex-col gap-3 overflow-y-auto p-4">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-black tracking-[0.08em] text-[#fffaf2]">
-              ALTAR UPGRADES
-            </h2>
-            <p className="text-[10.5px] text-[#b6aa98]">Permanent boons across every class</p>
+          <div className="flex items-center gap-2">
+            <HankoSeal size={22} />
+            <div>
+              <h2 className="font-display text-base font-black text-[#1c161f]">
+                Altar Upgrades
+              </h2>
+              <p className="text-[10px] font-medium text-[#5a4e42]">
+                Permanent boons across every class
+              </p>
+            </div>
           </div>
-          <EssenceBadge essence={save.essence} />
+          <EssenceBadge essence={save.essence} surface="washi" />
         </div>
 
         <OrnamentalDivider />
@@ -37,32 +42,34 @@ export function SanctuaryShop({ save, onBuy, onClose }: SanctuaryShopProps) {
                 type="button"
                 disabled={!canAfford}
                 onClick={() => onBuy(u.id)}
-                className="sanctuary-card flex flex-col gap-1.5 rounded-xl p-3 text-left transition hover:border-[#f2d594]/55 disabled:opacity-50"
+                className="washi-card flex flex-col gap-1.5 rounded-lg p-3 text-left transition hover:border-[#cf3a2b]/65 disabled:opacity-60"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-xs font-extrabold tracking-wide text-[#fffaf2]">
+                  <span className="font-display text-[13px] font-black text-[#1c161f]">
                     {u.name}
                   </span>
                   <span
-                    className={`rounded-md px-2.5 py-0.5 font-mono text-[10px] font-black ${
+                    className={`rounded-[4px] px-2 py-0.5 font-mono text-[10px] font-black ${
                       maxed
-                        ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                        ? 'border border-emerald-700/35 bg-emerald-700/15 text-emerald-900'
                         : canAfford
-                          ? 'btn-gilded'
-                          : 'border border-white/10 bg-white/5 text-[#b6aa98]'
+                          ? 'btn-vermilion'
+                          : 'border border-[#261e29]/15 bg-[#261e29]/10 text-[#6e6256]'
                     }`}
                   >
-                    {maxed ? 'MAXED' : `${cost}`}
+                    {maxed ? 'MAX' : `${cost}`}
                   </span>
                 </div>
-                <div className="text-[11px] leading-snug text-[#cfc4b3]">{u.description}</div>
+                <div className="text-[11px] leading-snug font-medium text-[#4a4037]">
+                  {u.description}
+                </div>
                 <div className="mt-0.5 flex items-center gap-1">
                   {Array.from({ length: u.maxLevel }).map((_, idx) => (
                     <span
                       key={idx}
-                      className="h-1 flex-1 rounded-[1px]"
+                      className="h-1.5 flex-1 rounded-[1px]"
                       style={{
-                        backgroundColor: idx < lv ? '#d9a441' : 'rgba(243,236,224,0.12)',
+                        backgroundColor: idx < lv ? '#cf3a2b' : 'rgba(38, 30, 41, 0.14)',
                       }}
                     />
                   ))}
@@ -75,7 +82,7 @@ export function SanctuaryShop({ save, onBuy, onClose }: SanctuaryShopProps) {
         <button
           type="button"
           onClick={onClose}
-          className="btn-gilded font-display mt-1 w-full rounded-xl py-3 text-xs font-black tracking-[0.16em] uppercase"
+          className="btn-vermilion font-display mt-1 w-full rounded-lg py-3 text-xs font-black tracking-[0.16em] uppercase"
         >
           Done
         </button>
