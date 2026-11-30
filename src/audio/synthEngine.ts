@@ -15,6 +15,7 @@ export interface MusicContext {
   playing: boolean;
   flowCombo: number;
   bossActive: boolean;
+  feverActive?: boolean;
 }
 
 /**
@@ -31,10 +32,12 @@ export class SynthEngine {
   private muted = false;
   private lastNoteAt = 0;
   private step = 0;
+  private gemCombo = 0;
+  private lastGemAt = 0;
 
   private musicTimer: number | null = null;
   private beatCount = 0;
-  private musicCtx: MusicContext = { playing: false, flowCombo: 1, bossActive: false };
+  private musicCtx: MusicContext = { playing: false, flowCombo: 1, bossActive: false, feverActive: false };
 
   public applySettings(settings: UserSettings): void {
     this.musicVolume = settings.musicVolume;
@@ -138,33 +141,37 @@ export class SynthEngine {
       }
     }
 
-    // Layer 2 (Flow Combo >= 2): Delicate sparkling pentatonic kalimba arpeggio
-    if (this.musicCtx.flowCombo >= 2 && (stepInBar % 2 === 0 || stepInBar === 5)) {
-      const noteFreq = SCALE_HZ[(this.beatCount + chordIdx * 2) % 8];
+    // Layer 2 (Flow Combo >= 2 or Fever): Sparkling pentatonic kalimba arpeggio (double-time in Fever!)
+    const fever = Boolean(this.musicCtx.feverActive);
+    if ((fever || this.musicCtx.flowCombo >= 2) && (fever || stepInBar % 2 === 0 || stepInBar === 5)) {
+      const noteFreq = SCALE_HZ[(this.beatCount + chordIdx * 2) % SCALE_HZ.length] * (fever ? 1.5 : 1);
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = fever ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(noteFreq, now);
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.045, now + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      g.gain.linearRampToValueAtTime(fever ? 0.055 : 0.045, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + (fever ? 0.42 : 0.55));
       osc.connect(g);
       g.connect(bus);
       osc.start(now);
       osc.stop(now + 0.6);
     }
 
-    // Layer 3 (Flow Combo >= 3 or Boss Active): Cozy muted soft heartbeat kick + sub bass!
-    if ((this.musicCtx.flowCombo >= 3 || this.musicCtx.bossActive) && (stepInBar === 0 || stepInBar === 4 || (this.musicCtx.bossActive && stepInBar === 6))) {
+    // Layer 3 (Flow Combo >= 3, Fever, or Boss Active): Driving heartbeat kick + sub bass!
+    if (
+      (fever || this.musicCtx.flowCombo >= 3 || this.musicCtx.bossActive) &&
+      (stepInBar === 0 || stepInBar === 4 || ((this.musicCtx.bossActive || fever) && (stepInBar === 2 || stepInBar === 6)))
+    ) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
-      const startFreq = this.musicCtx.bossActive ? 115 : 95;
+      const startFreq = this.musicCtx.bossActive || fever ? 122 : 95;
       osc.frequency.setValueAtTime(startFreq, now);
       osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
 
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(this.musicCtx.bossActive ? 0.14 : 0.09, now + 0.01);
+      g.gain.linearRampToValueAtTime(this.musicCtx.bossActive || fever ? 0.145 : 0.09, now + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
 
       osc.connect(g);
@@ -185,6 +192,13 @@ export class SynthEngine {
       } else if (ev.type === 'ultimate_cast') {
         this.ripple(0.13);
         this.chord([0, 2, 4, 5, 7, 9], 0.14);
+      } else if (ev.type === 'dash') {
+        this.silkWhoosh(0.09);
+      } else if (ev.type === 'perfect_dodge') {
+        this.templeBell(0.14);
+      } else if (ev.type === 'fever_start') {
+        this.ripple(0.14);
+        this.chord([0, 2, 4, 7, 9], 0.15);
       } else if (ev.type === 'crit_hit') {
         this.glass(8 + (this.step++ % 2), 0.055);
       } else if (ev.type === 'chest_opened') {
@@ -200,7 +214,7 @@ export class SynthEngine {
       } else if (ev.type === 'level_up') {
         this.chord([2, 4, 6, 8], 0.11);
       } else if (ev.type === 'gem_pickup') {
-        if (ev.kind === 'essence') this.note(7, 0.06, 0.35);
+        this.gemCascade(ev.kind === 'essence');
       } else if (ev.type === 'player_hit') {
         this.note(0, 0.1, 0.28);
       } else if (ev.type === 'boss_spawn') {
@@ -322,5 +336,85 @@ export class SynthEngine {
       osc.start(start);
       osc.stop(start + 0.95);
     });
+  }
+
+  /** Rising pentatonic harp cascade when vacuuming clusters of XP/Essence gems! */
+  public gemCascade(isEssence: boolean): void {
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
+    const now = ctx.currentTime;
+    if (now - this.lastGemAt < 0.042) return;
+    if (now - this.lastGemAt > 0.48) {
+      this.gemCombo = 0;
+    } else {
+      this.gemCombo = Math.min(14, this.gemCombo + 1);
+    }
+    this.lastGemAt = now;
+
+    const scaleIdx = this.gemCombo % SCALE_HZ.length;
+    const octaveBoost = this.gemCombo >= SCALE_HZ.length ? 2 : isEssence ? 1.5 : 1;
+    const freq = SCALE_HZ[scaleIdx] * octaveBoost;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = isEssence ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const vol = isEssence ? 0.068 : 0.042 + Math.min(0.028, this.gemCombo * 0.0025);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  }
+
+  /** Crisp silk wind-cut swoosh for Active Dash */
+  public silkWhoosh(volume = 0.09): void {
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(190, now + 0.16);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  /** Resonant high shrine bell + harmonic shimmer for Perfect Dodge ("Graze")! */
+  public templeBell(volume = 0.14): void {
+    const ctx = this.ctx;
+    const bus = this.sfxBus;
+    if (this.muted || !ctx || !bus || this.sfxVolume <= 0.01) return;
+    const now = ctx.currentTime;
+    for (const [freq, dur, ratio] of [
+      [880, 0.72, 1.0],
+      [1318.5, 0.55, 0.55],
+      [1760, 0.42, 0.32],
+    ] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume * ratio, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(bus);
+      osc.start(now);
+      osc.stop(now + dur + 0.04);
+    }
   }
 }

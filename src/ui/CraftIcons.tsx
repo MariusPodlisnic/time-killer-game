@@ -78,6 +78,15 @@ export function SoundIcon({ muted, size = 14, className = '' }: IconProps & { mu
   );
 }
 
+export function DashIcon({ size = 18, className = '' }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path d="M3 12H15M15 12L10.5 7.5M15 12L10.5 16.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M16.5 7L21 12L16.5 17" stroke="#ebd08c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function SilkKnotCrest({ size = 28, className = '' }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">

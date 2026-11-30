@@ -483,4 +483,125 @@ describe('LumenWeaveEngine unique character kits', () => {
     const dmgTakenAt3Min = 100 - early.player.hp;
     expect(dmgTakenAt3Min).toBeGreaterThanOrEqual(24);
   });
+
+  it('supports Active Silk Dash, Perfect Dodge cooldown reset, Live Loop Preview, and Silk Fever Overdrive', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const run = engine.startRun('kori');
+    run.enemies = [];
+    run.ultimateCharge = 0.2;
+
+    // 1. Trigger Silk Dash & graze a hostile projectile -> Perfect Dodge resets Dash CD & boosts Ult + Fever!
+    let sawPerfectDodge = false;
+    const detach = engine.events.on('perfect_dodge', () => {
+      sawPerfectDodge = true;
+    });
+    run.projectiles.push({
+      id: 9001,
+      x: 24,
+      y: 0,
+      vx: -40,
+      vy: 0,
+      r: 6,
+      dmg: 14,
+      color: 0xfb7185,
+      life: 2,
+      homing: false,
+      friendly: false,
+      pierce: 0,
+      style: 'bossOrb',
+      heading: Math.PI,
+    });
+    expect(engine.triggerDash({ active: true, dx: 1, dy: 0 })).toBe(true);
+    expect(run.dashActiveSec).toBeGreaterThan(0);
+    expect(run.dashCd).toBeGreaterThan(0);
+
+    engine.tick(0.05, { active: true, dx: 1, dy: 0 });
+    detach();
+    expect(sawPerfectDodge).toBe(true);
+    expect(run.dashCd).toBe(0);
+    expect(run.ultimateCharge).toBeGreaterThan(0.35);
+    expect(run.feverGauge).toBeGreaterThan(20);
+
+    // 2. Live Loop Preview detects >= 2 enclosed enemies when curving back near ribbon anchor
+    run.ribbon = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 13) * Math.PI * 2;
+      run.ribbon.push({ x: Math.cos(a) * 70, y: Math.sin(a) * 70 });
+    }
+    run.enemies = [
+      {
+        id: 8001,
+        kind: 'moth',
+        animPhase: 0,
+        kbVx: 0,
+        kbVy: 0,
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        r: 12,
+        hp: 20,
+        maxHp: 20,
+        speed: 40,
+        color: 0x818cf8,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 6,
+        shootCd: 0,
+      },
+      {
+        id: 8002,
+        kind: 'moth',
+        animPhase: 1,
+        kbVx: 0,
+        kbVy: 0,
+        x: 15,
+        y: -10,
+        vx: 0,
+        vy: 0,
+        r: 12,
+        hp: 20,
+        maxHp: 20,
+        speed: 40,
+        color: 0x818cf8,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 6,
+        shootCd: 0,
+      },
+    ];
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(run.loopPreview).not.toBeNull();
+    expect(run.loopPreview?.count).toBe(2);
+
+    // 3. Filling Fever Gauge to 100 ignites 10s Silk Fever Overdrive!
+    run.feverGauge = 95;
+    run.projectiles.push({
+      id: 9002,
+      x: run.player.x + 14,
+      y: run.player.y,
+      vx: 0,
+      vy: 0,
+      r: 6,
+      dmg: 14,
+      color: 0xfb7185,
+      life: 2,
+      homing: false,
+      friendly: false,
+      pierce: 0,
+      style: 'bossOrb',
+      heading: 0,
+    });
+    run.dashActiveSec = 0;
+    run.dashCd = 0;
+    expect(engine.triggerDash({ active: true, dx: 1, dy: 0 })).toBe(true);
+    engine.tick(0.05, { active: true, dx: 1, dy: 0 });
+    expect(run.feverSec).toBeGreaterThan(9);
+  });
 });

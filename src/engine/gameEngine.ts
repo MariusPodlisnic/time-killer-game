@@ -31,7 +31,7 @@ import { RIBBON_SKINS } from '../data/ribbons';
 import { getSanctuaryUpgradeCost, SANCTUARY_UPGRADES } from '../data/sanctuaryUpgrades';
 import { getSkillsForSpirit, SKILL_REGISTRY } from '../data/skills';
 import { SPIRIT_REGISTRY } from '../data/spirits';
-import { detectRibbonLoop, pointInPolygon, polygonCentroid } from './ribbonSystem';
+import { detectRibbonLoop, findLoopPreviewPolygon, pointInPolygon, polygonCentroid } from './ribbonSystem';
 import { SpatialHash } from './spatialHash';
 
 export interface JoystickInput {
@@ -148,6 +148,8 @@ export class LumenWeaveEngine {
   private cdRibbonZap = 0;
   private cdPylonTick = 0;
   private cdUltTick = 0;
+  private perfectDodgeUsedThisDash = false;
+  private previewTickAccum = 0;
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -306,6 +308,8 @@ export class LumenWeaveEngine {
     this.cdRibbonZap = 0;
     this.cdPylonTick = 0;
     this.cdUltTick = 0;
+    this.perfectDodgeUsedThisDash = false;
+    this.previewTickAccum = 0;
 
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
@@ -409,6 +413,42 @@ export class LumenWeaveEngine {
       y: this.run.player.y,
       maxR: 210,
       color: 0x5eead4,
+    });
+    return true;
+  }
+
+  /**
+   * Active Silk Dash: bursts forward with brief i-frames. Dashing narrowly past a hostile orb,
+   * diving Crow, or charging Boar triggers PERFECT DODGE (instant cooldown reset + Ult + Fever!).
+   */
+  public triggerDash(input?: JoystickInput): boolean {
+    if (this.run.phase !== 'playing') return false;
+    if (this.run.dashCd > 0 || this.run.dashActiveSec > 0) return false;
+
+    const spirit = SPIRIT_REGISTRY[this.run.spiritId];
+    let dirX = Math.cos(this.run.player.heading);
+    let dirY = Math.sin(this.run.player.heading);
+    if (input?.active && Math.hypot(input.dx, input.dy) > 0.12) {
+      const len = Math.hypot(input.dx, input.dy) || 1;
+      dirX = input.dx / len;
+      dirY = input.dy / len;
+      this.run.player.heading = Math.atan2(dirY, dirX);
+    }
+
+    this.run.dashDirX = dirX;
+    this.run.dashDirY = dirY;
+    this.run.dashActiveSec = 0.21;
+    this.run.dashCd = this.run.dashMaxCd * this.cdrMult();
+    this.run.player.invulnSec = Math.max(this.run.player.invulnSec, 0.28);
+    this.perfectDodgeUsedThisDash = false;
+
+    this.events.emit({
+      type: 'dash',
+      x: this.run.player.x,
+      y: this.run.player.y,
+      dirX,
+      dirY,
+      color: spirit.primaryColor,
     });
     return true;
   }
@@ -646,6 +686,15 @@ export class LumenWeaveEngine {
       if (this.run.flowTimerSec <= 0) this.run.flowCombo = 1;
     }
 
+    // Tick Silk Dash cooldown & active Overdrive Fever state
+    if (this.run.dashCd > 0) this.run.dashCd = Math.max(0, this.run.dashCd - dt);
+    if (this.run.feverSec > 0) {
+      this.run.feverSec = Math.max(0, this.run.feverSec - dt);
+      this.run.feverGauge = (this.run.feverSec / 10) * 100;
+    } else if (this.run.feverGauge > 0) {
+      this.run.feverGauge = Math.max(0, this.run.feverGauge - dt * 4.2);
+    }
+
     if (this.save.upgrades.vitality > 0 && this.run.player.hp < this.run.player.maxHp) {
       this.run.player.hp = Math.min(
         this.run.player.maxHp,
@@ -656,6 +705,7 @@ export class LumenWeaveEngine {
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
     const dailyOverclock = this.run.dailyChallenge?.mutatorId === 'overclock' ? 1.18 : 1;
     const hasteMult = this.run.shrineBuff?.kind === 'haste' ? 1.3 : 1;
+    const feverSpdMult = this.run.feverSec > 0 ? 1.28 : 1;
     const slipBoost =
       this.run.slipstreamSec > 0
         ? this.run.mapId === 'astral_nebula' || this.run.mapId === 'sunken_sanctum'
@@ -663,9 +713,20 @@ export class LumenWeaveEngine {
           : 1.55
         : 1;
     const maxSpeed =
-      spirit.baseSpeed * dailyOverclock * hasteMult * slipBoost * (1 + this.run.skills.swiftHarmony * 0.1);
+      spirit.baseSpeed *
+      dailyOverclock *
+      hasteMult *
+      feverSpdMult *
+      slipBoost *
+      (1 + this.run.skills.swiftHarmony * 0.1);
 
-    if (input.active) {
+    if (this.run.dashActiveSec > 0) {
+      this.run.dashActiveSec = Math.max(0, this.run.dashActiveSec - dt);
+      const dashSpd = maxSpeed * 3.25;
+      this.run.player.vx = this.run.dashDirX * dashSpd;
+      this.run.player.vy = this.run.dashDirY * dashSpd;
+      this.checkPerfectDodge();
+    } else if (input.active) {
       this.run.player.vx += (input.dx * maxSpeed - this.run.player.vx) * Math.min(1, dt * 11);
       this.run.player.vy += (input.dy * maxSpeed - this.run.player.vy) * Math.min(1, dt * 11);
       if (Math.hypot(input.dx, input.dy) > 0.08) {
@@ -726,9 +787,14 @@ export class LumenWeaveEngine {
       this.checkLoopSnap();
     }
 
-    // Rebuild Spatial Hash
+    // Rebuild Spatial Hash & refresh Live Loop-Snap Preview
     this.enemyHash.clear();
     for (const en of this.run.enemies) this.enemyHash.insert(en);
+    this.previewTickAccum += dt;
+    if (this.previewTickAccum >= 0.05) {
+      this.previewTickAccum = 0;
+      this.updateLoopPreview();
+    }
 
     this.updateWaveSpawning(dt);
     this.updateActiveUltimate(dt);
@@ -790,6 +856,14 @@ export class LumenWeaveEngine {
       slipstreamSec: 0,
       slipstreamDirX: 0,
       slipstreamDirY: 0,
+      dashCd: 0,
+      dashMaxCd: 2.2,
+      dashActiveSec: 0,
+      dashDirX: 1,
+      dashDirY: 0,
+      feverGauge: 0,
+      feverSec: 0,
+      loopPreview: null,
       kills: 0,
       bestSnap: 0,
       flowCombo: 1,
@@ -849,14 +923,94 @@ export class LumenWeaveEngine {
     this.run.ultimateCharge = Math.min(1, this.run.ultimateCharge + amount * rate);
   }
 
+  private addFever(amount: number): void {
+    if (this.run.feverSec > 0) return;
+    this.run.feverGauge = Math.min(100, this.run.feverGauge + amount);
+    if (this.run.feverGauge >= 100) {
+      this.run.feverSec = 10.0;
+      this.run.feverGauge = 100;
+      this.events.emit({ type: 'fever_start', x: this.run.player.x, y: this.run.player.y });
+      this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 220, color: 0xfde047 });
+    }
+  }
+
+  private checkPerfectDodge(): void {
+    if (this.perfectDodgeUsedThisDash) return;
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const pr = this.run.player.r;
+
+    let grazed = false;
+    for (const p of this.run.projectiles) {
+      if (!p.friendly && Math.hypot(p.x - px, p.y - py) < p.r + pr + 36) {
+        grazed = true;
+        break;
+      }
+    }
+    if (!grazed) {
+      for (const en of this.run.enemies) {
+        const d = Math.hypot(en.x - px, en.y - py);
+        const threatening =
+          en.aiState === 'action' || en.chargePhase === 'charging' || d < en.r + pr + 22;
+        if (threatening && d < en.r + pr + 34) {
+          grazed = true;
+          break;
+        }
+      }
+    }
+    if (!grazed) return;
+
+    this.perfectDodgeUsedThisDash = true;
+    this.run.dashCd = 0; // Instant Dash reset for skilled chained dodges!
+    this.addUltimateCharge(0.18);
+    this.addFever(24);
+    const counterDmg = 20 * this.damageMultiplier();
+    for (const en of this.enemyHash.queryRadius(px, py, 120)) {
+      if (en.kind !== 'boss') {
+        const a = Math.atan2(en.y - py, en.x - px);
+        en.kbVx = Math.cos(a) * 210;
+        en.kbVy = Math.sin(a) * 210;
+      }
+      this.damageEnemy(en, counterDmg);
+    }
+    this.events.emit({ type: 'perfect_dodge', x: px, y: py });
+  }
+
+  private updateLoopPreview(): void {
+    const candidate = findLoopPreviewPolygon(this.run.ribbon, 175, 8);
+    if (!candidate) {
+      this.run.loopPreview = null;
+      return;
+    }
+    const enemyIds: number[] = [];
+    for (const en of this.run.enemies) {
+      if (en.hp > 0 && pointInPolygon(en.x, en.y, candidate.poly)) {
+        enemyIds.push(en.id);
+      }
+    }
+    if (enemyIds.length < 2) {
+      this.run.loopPreview = null;
+      return;
+    }
+    const c = polygonCentroid(candidate.poly);
+    this.run.loopPreview = {
+      anchor: candidate.anchor,
+      centroid: { x: c.x, y: c.y },
+      count: enemyIds.length,
+      enemyIds,
+    };
+  }
+
   private damageMultiplier(): number {
     const shrineFury = this.run.shrineBuff?.kind === 'fury' ? 1.45 : 1;
     const warriorFury = this.run.spiritId === 'sylva' ? 1 + this.run.furyGauge * 0.35 : 1;
-    return (1 + this.save.upgrades.astralMight * 0.2) * shrineFury * warriorFury;
+    const feverMult = this.run.feverSec > 0 ? 1.35 : 1;
+    return (1 + this.save.upgrades.astralMight * 0.2) * shrineFury * warriorFury * feverMult;
   }
 
   private cdrMult(): number {
-    return Math.max(0.42, 1 - this.run.skills.arcaneHaste * 0.11);
+    const feverCdr = this.run.feverSec > 0 ? 0.68 : 1;
+    return Math.max(0.36, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr);
   }
 
   private aoeMult(): number {
@@ -2743,6 +2897,8 @@ export class LumenWeaveEngine {
       this.run.skills.aurelia_eclipse;
     const dailySnapMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.4 : 1;
     const sakuraSnapMult = this.run.mapId === 'sakura_shrine' ? 1.15 : 1;
+    const dashCut = this.run.dashActiveSec > 0;
+    const dashCutMult = dashCut ? 1.45 : 1;
     const snapDmg =
       (26 +
         this.save.upgrades.silkReach * 9 +
@@ -2750,7 +2906,8 @@ export class LumenWeaveEngine {
         loopSkillLv * 12) *
       this.damageMultiplier() *
       dailySnapMult *
-      sakuraSnapMult;
+      sakuraSnapMult *
+      dashCutMult;
 
     let hits = 0;
     for (const en of this.run.enemies) {
@@ -2808,6 +2965,11 @@ export class LumenWeaveEngine {
       if (totalSnapped > this.run.bestSnap) this.run.bestSnap = totalSnapped;
       if (totalSnapped > this.save.bestSnap) this.save.bestSnap = totalSnapped;
       this.addUltimateCharge(Math.min(0.32, 0.08 + totalSnapped * 0.028));
+      this.addFever(22 + totalSnapped * 4);
+      // Huge greed loops (8+ targets) vacuum every XP/Essence gem across the arena!
+      if (totalSnapped >= 8) {
+        for (const g of this.run.gems) g.magnetized = true;
+      }
 
       // Character-Unique Epic Loop-Snap Finishers!
       if (this.run.spiritId === 'kori') {
@@ -2960,11 +3122,12 @@ export class LumenWeaveEngine {
         poly,
         hits: totalSnapped,
         combo: this.run.flowCombo,
-        color: spirit.primaryColor,
-        finisher: spirit.loopFinisherName,
+        color: dashCut ? 0xfde047 : spirit.primaryColor,
+        finisher: dashCut ? 'Silk Sever' : spirit.loopFinisherName,
       });
     }
 
+    this.run.loopPreview = null;
     this.run.ribbon = [{ x: this.run.player.x, y: this.run.player.y }];
   }
 
@@ -4050,6 +4213,10 @@ export class LumenWeaveEngine {
       ascEssence *
       mapEssence;
     this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
+    this.addFever(en.kind === 'boss' ? 40 : 3.5);
+    if (this.run.feverSec > 0) {
+      this.run.runEssence += 1;
+    }
 
     if (en.kind === 'boss') {
       this.save.totalBosses += 1;

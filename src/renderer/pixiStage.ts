@@ -167,6 +167,7 @@ export class PixiStageRenderer {
   private spriteUsed = 0;
   private decals: GroundDecalFx[] = [];
   private stampedSpellFxIds = new Set<number>();
+  private loopPreviewText: Text | null = null;
 
   private camX = 0;
   private camY = 0;
@@ -263,6 +264,21 @@ export class PixiStageRenderer {
       this.popupLayer,
     );
     app.stage.addChild(this.worldLayer);
+
+    // Reusable floating Live Loop-Snap Preview headcount text (zero allocations per frame!)
+    this.loopPreviewText = new Text({
+      text: '',
+      style: new TextStyle({
+        fontFamily: "'Fraunces', 'Space Grotesk', Georgia, serif",
+        fontSize: 18,
+        fontWeight: '900',
+        fill: '#fff6d6',
+        stroke: { color: '#141019', width: 4, join: 'round' },
+      }),
+    });
+    this.loopPreviewText.anchor.set(0.5);
+    this.loopPreviewText.visible = false;
+    this.popupLayer.addChild(this.loopPreviewText);
 
     // 3. Foreground diorama depth: canopy shadows / caustics -> washi paper grain -> cinematic vignette -> joystick/beacons
     app.stage.addChild(this.overlayTile);
@@ -381,6 +397,8 @@ export class PixiStageRenderer {
     this.detachEvents = null;
     for (const p of this.popups) p.textObj.destroy();
     this.popups = [];
+    this.loopPreviewText?.destroy();
+    this.loopPreviewText = null;
     for (const d of this.decals) d.sprite.destroy();
     this.decals = [];
     this.atlas?.destroy();
@@ -459,7 +477,29 @@ export class PixiStageRenderer {
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 96, color: ev.color, life: 1.15, rot: 0 });
       this.spawnBurst(ev.x, ev.y, 0xfde68a, 34);
       this.spawnBurst(ev.x, ev.y, ev.color, 20);
-      this.spawnPopup(ev.x, ev.y - 36, `★ ${ev.name.toUpperCase()} ★`, '#fde68a', 18);
+      this.spawnPopup(ev.x, ev.y - 36, `${ev.name.toUpperCase()}`, '#fde68a', 18);
+    } else if (ev.type === 'dash') {
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 52, color: ev.color, life: 0.72 });
+      this.spawnBurst(ev.x, ev.y, ev.color, 10);
+      this.spawnBurst(ev.x, ev.y, 0xfffaf0, 5);
+    } else if (ev.type === 'perfect_dodge') {
+      this.hitStopSec = 0.11;
+      this.shake = 10;
+      this.triggerScreenFlash(0xfde047, 0.28);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 135, color: 0xfde047, life: 1.0 });
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 6, maxR: 85, color: 0xe4503f, life: 0.9 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 58, color: 0xfde047, life: 1.05, rot: 0.3 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 22);
+      this.spawnPopup(ev.x, ev.y - 26, 'PERFECT DODGE!', '#fef08a', 16);
+    } else if (ev.type === 'fever_start') {
+      this.hitStopSec = 0.06;
+      this.shake = 13;
+      this.triggerScreenFlash(0xfde047, 0.34);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 14, maxR: 260, color: 0xfde047, life: 1.1 });
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 170, color: 0xe4503f, life: 0.95 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 88, color: 0xfde047, life: 1.15, rot: 0 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 30);
+      this.spawnPopup(ev.x, ev.y - 34, 'SILK FEVER!', '#fef08a', 19);
     } else if (ev.type === 'enemy_cleansed') {
       this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 36 : 11);
       this.shockwaves.push({
@@ -748,19 +788,23 @@ export class PixiStageRenderer {
       }
     }
 
-    // 2. Calligraphic Satin Silk Ribbon (sumi-ink backing shadow for crisp pop on painted ground + luminous silk!)
+    // 2. Calligraphic Satin Silk Ribbon (sumi-ink backing shadow for crisp pop + molten gold in Silk Fever!)
     this.ribbonInkGraphics.clear();
     this.ribbonGraphics.clear();
     if (state.ribbon.length > 1) {
+      const feverActive = state.feverSec > 0;
       const surge =
         (state.ultimateActiveSec > 0 ? 1.45 : 1) *
+        (feverActive ? 1.35 : 1) *
         (state.slipstreamSec > 0 ? 1.25 : 1) *
         (1 + (state.flowCombo - 1) * 0.12);
       for (let i = 1; i < state.ribbon.length; i++) {
         const frac = i / state.ribbon.length;
         const a = state.ribbon[i - 1];
         const b = state.ribbon[i];
-        const col = sampleRibbonColor(state.ribbonSkinId, state.spiritId, frac, this.time);
+        const col = feverActive
+          ? lerpColor(0xe4503f, 0xfde047, frac)
+          : sampleRibbonColor(state.ribbonSkinId, state.spiritId, frac, this.time);
 
         // Sumi-ink ribbon shadow + solid satin silk core in normal blend mode so ribbon pops on bright/painted floors!
         this.ribbonInkGraphics
@@ -779,7 +823,7 @@ export class PixiStageRenderer {
           .stroke({
             color: col,
             width: (3.2 + frac * 6.8) * Math.min(1.35, surge),
-            alpha: frac * 0.72,
+            alpha: frac * 0.78,
             cap: 'round',
             join: 'round',
           });
@@ -791,7 +835,7 @@ export class PixiStageRenderer {
           .stroke({
             color: col,
             width: (7 + frac * 13) * surge,
-            alpha: Math.min(0.42, frac * 0.24 * surge),
+            alpha: Math.min(0.46, frac * 0.25 * surge),
             cap: 'round',
             join: 'round',
           });
@@ -801,15 +845,62 @@ export class PixiStageRenderer {
           .stroke({
             color: 0xfffdf6,
             width: (1.4 + frac * 3.1) * Math.min(1.35, surge),
-            alpha: frac * 0.9,
+            alpha: frac * 0.92,
             cap: 'round',
             join: 'round',
           });
-        // Gold-leaf flecks traveling along charged ribbons!
-        if ((state.flowCombo >= 2 || state.slipstreamSec > 0 || state.ultimateActiveSec > 0) && i % 6 === Math.floor(this.time * 18) % 6) {
-          this.fxGraphics.circle(b.x, b.y, 2.5 + frac * 2.5).fill({ color: 0xfef08a, alpha: frac * 0.9 });
+        // Gold-leaf flecks traveling along charged/Fever ribbons!
+        if ((feverActive || state.flowCombo >= 2 || state.slipstreamSec > 0 || state.ultimateActiveSec > 0) && i % 5 === Math.floor(this.time * 18) % 5) {
+          this.fxGraphics.circle(b.x, b.y, 2.5 + frac * 2.5).fill({ color: 0xfef08a, alpha: frac * 0.92 });
         }
       }
+    }
+
+    // Live Loop-Snap Preview: dashed closing thread + target rings on trapped foes + live "×N" greed badge!
+    const lp = state.loopPreview;
+    if (lp && lp.count >= 2 && state.phase === 'playing') {
+      const bigGreed = lp.count >= 8;
+      const previewCol = bigGreed ? 0xe4503f : 0xfde047;
+      const px = state.player.x;
+      const py = state.player.y;
+      const ax = lp.anchor.x;
+      const ay = lp.anchor.y;
+      const dashes = 8;
+      for (let d = 0; d < dashes; d += 2) {
+        const t0 = d / dashes;
+        const t1 = Math.min(1, (d + 1.1) / dashes);
+        this.fxGraphics
+          .moveTo(px + (ax - px) * t0, py + (ay - py) * t0)
+          .lineTo(px + (ax - px) * t1, py + (ay - py) * t1)
+          .stroke({ color: previewCol, width: 2.6, alpha: 0.78, cap: 'round' });
+      }
+      this.fxGraphics.circle(ax, ay, 7 + Math.sin(this.time * 12) * 2).stroke({
+        color: previewCol,
+        width: 2.2,
+        alpha: 0.9,
+      });
+
+      const trappedSet = new Set(lp.enemyIds);
+      for (const en of state.enemies) {
+        if (trappedSet.has(en.id)) {
+          this.fxGraphics.circle(en.x, en.y, en.r + 5).stroke({
+            color: previewCol,
+            width: 2,
+            alpha: 0.72,
+          });
+        }
+      }
+
+      if (this.loopPreviewText) {
+        this.loopPreviewText.visible = true;
+        this.loopPreviewText.text = `×${lp.count}`;
+        this.loopPreviewText.style.fill = bigGreed ? '#ffb3a7' : '#fff4c4';
+        const pulse = 1 + Math.sin(this.time * 10) * 0.08;
+        this.loopPreviewText.scale.set(bigGreed ? pulse * 1.18 : pulse);
+        this.loopPreviewText.position.set(lp.centroid.x, lp.centroid.y);
+      }
+    } else if (this.loopPreviewText) {
+      this.loopPreviewText.visible = false;
     }
 
     // 3. Interactive Map Objects & Entities Layer (fxGraphics already cleared in section 1!)
@@ -874,6 +965,23 @@ export class PixiStageRenderer {
     );
     drawAbilityProjectiles(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
+    // Silky translucent ghost afterimages while Active Silk Dash is blazing!
+    if (state.dashActiveSec > 0 && this.atlas) {
+      const heroTex = this.atlas.spirits[state.spiritId];
+      for (let gIdx = 1; gIdx <= 2; gIdx++) {
+        this.drawEntitySprite(
+          heroTex,
+          state.player.x - state.dashDirX * gIdx * 18,
+          state.player.y - state.dashDirY * gIdx * 18,
+          state.player.heading,
+          0.46,
+          0.41,
+          0.38 - gIdx * 0.12,
+          state.feverSec > 0 ? 0xfde047 : spirit.primaryColor,
+        );
+      }
+    }
+
     // Active Spirit Animal (Articulated Tails/Wings + High-DPI Shaded & Class-Equipped Hero Sprite!)
     const speedRatio = Math.min(1.4, Math.hypot(state.player.vx, state.player.vy) / Math.max(1, spirit.baseSpeed));
     drawSpiritAnimal(
@@ -885,10 +993,10 @@ export class PixiStageRenderer {
         y: state.player.y,
         heading: state.player.heading,
         time: this.time,
-        hurt: state.player.invulnSec > 0,
+        hurt: state.player.invulnSec > 0 && state.dashActiveSec <= 0,
         alpha: 1,
         speedRatio,
-        ultActive: state.ultimateActiveSec > 0,
+        ultActive: state.ultimateActiveSec > 0 || state.feverSec > 0,
       },
       addGlowBound,
       this.atlas,
@@ -1049,6 +1157,7 @@ export class PixiStageRenderer {
     this.ribbonInkGraphics.clear();
     this.ribbonGraphics.clear();
     this.entityGraphics.clear();
+    if (this.loopPreviewText) this.loopPreviewText.visible = false;
 
     const cx = w * 0.5;
     const cy = h * 0.25;

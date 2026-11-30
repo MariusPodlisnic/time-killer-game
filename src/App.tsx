@@ -136,6 +136,7 @@ export function App() {
             playing: r.phase === 'playing',
             flowCombo: r.flowCombo,
             bossActive: r.enemies.some((e) => e.kind === 'boss'),
+            feverActive: r.feverSec > 0,
           });
           if (r.phase === 'playing') {
             setRunSnap({ ...r });
@@ -148,7 +149,21 @@ export function App() {
       rafId = requestAnimationFrame(loop);
     });
 
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (engine.getRun().phase !== 'playing') return;
+      if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        e.preventDefault();
+        synth.unlock();
+        if (engine.triggerDash(stickRef.current)) syncUi();
+      } else if (e.code === 'KeyE' || e.code === 'KeyQ') {
+        synth.unlock();
+        if (engine.triggerUltimate()) syncUi();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       destroyed = true;
       cancelAnimationFrame(rafId);
       detachAudio();
@@ -257,6 +272,13 @@ export function App() {
     const ids = await restorePurchases();
     if (ids.includes('sanctuary_pass')) {
       engine.grantStoreReward(0, true);
+      syncUi();
+    }
+  };
+
+  const handleTriggerDash = () => {
+    synth.unlock();
+    if (engine.triggerDash(stickRef.current)) {
       syncUi();
     }
   };
@@ -392,6 +414,7 @@ export function App() {
               synth.unlock();
               setMuted(synth.toggleMute());
             }}
+            onTriggerDash={handleTriggerDash}
             onTriggerUltimate={handleTriggerUltimate}
             onPause={() => {
               endStick();

@@ -55,3 +55,32 @@ export function detectRibbonLoop(ribbon: readonly Vec2[], minGapPoints = 10): Ve
   }
   return null;
 }
+
+/**
+ * Finds the nearest candidate almost-closed ribbon polygon when the player curves back
+ * within `maxCloseDist` of an earlier silk point, enabling a live Loop-Snap preview!
+ */
+export function findLoopPreviewPolygon(
+  ribbon: readonly Vec2[],
+  maxCloseDist = 175,
+  minGapPoints = 8,
+): { poly: Vec2[]; anchor: Vec2 } | null {
+  const n = ribbon.length;
+  if (n < minGapPoints + 3) return null;
+
+  const head = ribbon[n - 1];
+  let bestIdx = -1;
+  let bestDist = maxCloseDist;
+  for (let i = 0; i < n - minGapPoints; i++) {
+    const d = Math.hypot(head.x - ribbon[i].x, head.y - ribbon[i].y);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  if (bestIdx < 0) return null;
+  return {
+    poly: ribbon.slice(bestIdx),
+    anchor: ribbon[bestIdx],
+  };
+}

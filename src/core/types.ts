@@ -589,6 +589,13 @@ export interface SaveData {
 
 export type GamePhase = 'menu' | 'playing' | 'paused' | 'draft' | 'chest' | 'gameover';
 
+export interface LoopPreviewState {
+  anchor: Vec2;
+  centroid: Vec2;
+  count: number;
+  enemyIds: number[];
+}
+
 export interface RunState {
   phase: GamePhase;
   spiritId: SpiritId;
@@ -606,6 +613,14 @@ export interface RunState {
   slipstreamSec: number;
   slipstreamDirX: number;
   slipstreamDirY: number;
+  dashCd: number;
+  dashMaxCd: number;
+  dashActiveSec: number;
+  dashDirX: number;
+  dashDirY: number;
+  feverGauge: number; // 0..100
+  feverSec: number; // >0 while Silk Fever Overdrive is blazing
+  loopPreview: LoopPreviewState | null;
   kills: number;
   bestSnap: number;
   flowCombo: number;
@@ -650,6 +665,9 @@ export interface RunState {
 export type GameEvent =
   | { type: 'loop_snap'; x: number; y: number; poly: Vec2[]; hits: number; combo: number; color: number; finisher: string }
   | { type: 'ultimate_cast'; x: number; y: number; name: string; color: number }
+  | { type: 'dash'; x: number; y: number; dirX: number; dirY: number; color: number }
+  | { type: 'perfect_dodge'; x: number; y: number }
+  | { type: 'fever_start'; x: number; y: number }
   | { type: 'enemy_cleansed'; x: number; y: number; color: number; isBoss: boolean }
   | { type: 'crit_hit'; x: number; y: number; dmg: number }
   | { type: 'chest_opened'; x: number; y: number }

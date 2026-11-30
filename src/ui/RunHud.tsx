@@ -1,12 +1,13 @@
 import type { RunState } from '../core/types';
 import { getSkillsForSpirit } from '../data/skills';
-import { EssenceIcon, PauseIcon, SoundIcon, SpellTagIcon } from './CraftIcons';
+import { DashIcon, EssenceIcon, PauseIcon, SoundIcon, SpellTagIcon } from './CraftIcons';
 import { SpiritEmblem } from './SpiritEmblem';
 
 interface RunHudProps {
   run: RunState;
   muted: boolean;
   onToggleMute: () => void;
+  onTriggerDash: () => void;
   onTriggerUltimate: () => void;
   onPause: () => void;
 }
@@ -17,12 +18,23 @@ function formatTime(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }: RunHudProps) {
+export function RunHud({
+  run,
+  muted,
+  onToggleMute,
+  onTriggerDash,
+  onTriggerUltimate,
+  onPause,
+}: RunHudProps) {
   const xpPct = Math.min(100, (run.xp / Math.max(1, run.xpNeed)) * 100);
   const hpPct = Math.max(0, (run.player.hp / Math.max(1, run.player.maxHp)) * 100);
   const lowHp = hpPct < 28 && run.phase === 'playing';
   const ultPct = Math.min(100, Math.round(run.ultimateCharge * 100));
   const ultReady = run.ultimateCharge >= 1 && run.ultimateActiveSec <= 0;
+  const dashReady = run.dashCd <= 0 && run.dashActiveSec <= 0;
+  const dashFrac = dashReady ? 1 : Math.max(0, 1 - run.dashCd / Math.max(0.1, run.dashMaxCd));
+  const feverActive = run.feverSec > 0;
+  const feverPct = Math.min(100, Math.round(run.feverGauge));
   const activeSkills = getSkillsForSpirit(run.spiritId).filter((s) => run.skills[s.id] > 0);
   const ev = run.activeEvent;
 
@@ -56,10 +68,13 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
       : Math.max(0, Math.min(100, (ev.progress / Math.max(0.1, ev.targetProgress)) * 100))
     : 0;
 
-  // Engraved Brass Compass Ultimate Medallion SVG geometry
+  // Engraved Brass Compass Ultimate Medallion + Silk Dash Ring SVG geometry
   const ringR = 27;
   const ringCirc = 2 * Math.PI * ringR;
   const ringDashOffset = ringCirc * (1 - Math.min(1, run.ultimateCharge));
+  const dashRingR = 23;
+  const dashRingCirc = 2 * Math.PI * dashRingR;
+  const dashRingOffset = dashRingCirc * (1 - dashFrac);
 
   return (
     <>
@@ -214,6 +229,24 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
                 </span>
               )}
             </div>
+
+            {/* Compact Silk Fever Overdrive Gauge */}
+            {(feverActive || feverPct >= 10) && (
+              <div className="mt-1 flex items-center gap-1">
+                {feverActive ? (
+                  <span className="hanko-seal animate-pulse rounded-[3px] px-1.5 py-0.5 font-mono text-[8px] leading-none font-black tracking-wider uppercase">
+                    FEVER · {Math.ceil(run.feverSec)}s
+                  </span>
+                ) : (
+                  <div className="h-1 w-14 overflow-hidden rounded-[1px] border border-[#c9963a]/40 bg-[#141117]/80">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#c9963a] to-[#e4503f] transition-all duration-100"
+                      style={{ width: `${feverPct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* RIGHT: Compact Essence Ledger + Clean Icon Controls */}
@@ -319,59 +352,119 @@ export function RunHud({ run, muted, onToggleMute, onTriggerUltimate, onPause }:
           })}
         </div>
 
-        {/* Sculpted Engraved Brass Compass Ultimate Medallion */}
-        <button
-          type="button"
-          onClick={onTriggerUltimate}
-          disabled={!ultReady}
-          className={`pointer-events-auto relative grid h-[68px] w-[68px] shrink-0 place-items-center rounded-full transition active:scale-92 ${
-            ultReady ? 'animate-pulse' : ''
-          }`}
-          style={{
-            boxShadow: ultReady
-              ? '0 0 24px rgba(207, 58, 43, 0.78), 0 0 10px rgba(235, 208, 140, 0.7)'
-              : '0 6px 18px rgba(0, 0, 0, 0.75)',
-          }}
-        >
-          <div className="absolute inset-1 rounded-full border border-[#c9963a]/60 bg-[#18141e]/94" />
-          <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 64 64">
-            {/* Cardinal brass compass notches */}
-            <path
-              d="M32 1V5M32 59V63M1 32H5M59 32H63"
-              stroke="#c9963a"
-              strokeWidth="1.8"
-              opacity="0.7"
+        {/* Right Thumb Action Cluster: Active Silk Dash + Engraved Brass Ultimate Dial */}
+        <div className="pointer-events-auto flex items-end gap-2">
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onTriggerDash();
+            }}
+            disabled={!dashReady}
+            title="Silk Dash (Space)"
+            className="relative grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full transition active:scale-90"
+            style={{
+              boxShadow: dashReady
+                ? '0 0 18px rgba(201, 150, 58, 0.48), 0 5px 14px rgba(0, 0, 0, 0.72)'
+                : '0 4px 12px rgba(0, 0, 0, 0.65)',
+            }}
+          >
+            <div
+              className={`absolute inset-1 rounded-full border ${
+                dashReady
+                  ? 'border-[#ebd08c]/85 bg-[#1b1622]/94'
+                  : 'border-[#c9963a]/30 bg-[#141117]/88'
+              }`}
             />
-            <circle
-              cx="32"
-              cy="32"
-              r={ringR}
-              fill="none"
-              stroke="rgba(201, 150, 58, 0.22)"
-              strokeWidth="3.5"
-            />
-            <circle
-              cx="32"
-              cy="32"
-              r={ringR}
-              fill="none"
-              stroke={ultReady ? '#e4503f' : '#d9a441'}
-              strokeWidth="3.8"
-              strokeLinecap="butt"
-              strokeDasharray={ringCirc}
-              strokeDashoffset={ringDashOffset}
-            />
-          </svg>
-          <div className="relative z-10 flex flex-col items-center">
-            <SpiritEmblem spiritId={run.spiritId} size={27} />
-            <span
-              className="mt-0.5 font-mono text-[8px] font-black tracking-wider uppercase"
-              style={{ color: ultReady ? '#ffbdb5' : '#cfc4b3' }}
-            >
-              {run.ultimateActiveSec > 0 ? 'ACTIVE' : ultReady ? 'CAST' : `${ultPct}%`}
-            </span>
-          </div>
-        </button>
+            <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 54 54">
+              <circle
+                cx="27"
+                cy="27"
+                r={dashRingR}
+                fill="none"
+                stroke="rgba(201, 150, 58, 0.18)"
+                strokeWidth="3"
+              />
+              <circle
+                cx="27"
+                cy="27"
+                r={dashRingR}
+                fill="none"
+                stroke={dashReady ? '#ebd08c' : '#c9963a'}
+                strokeWidth="3"
+                strokeLinecap="butt"
+                strokeDasharray={dashRingCirc}
+                strokeDashoffset={dashRingOffset}
+              />
+            </svg>
+            <div className="relative z-10 flex flex-col items-center">
+              <DashIcon
+                size={18}
+                className={dashReady ? 'text-[#faf3e6]' : 'text-[#7c7163]'}
+              />
+              <span
+                className="font-mono text-[7.5px] leading-none font-black tracking-wider uppercase"
+                style={{ color: dashReady ? '#ebd08c' : '#8c8071' }}
+              >
+                {dashReady ? 'DASH' : `${run.dashCd.toFixed(1)}`}
+              </span>
+            </div>
+          </button>
+
+          {/* Sculpted Engraved Brass Compass Ultimate Medallion */}
+          <button
+            type="button"
+            onClick={onTriggerUltimate}
+            disabled={!ultReady}
+            className={`relative grid h-[68px] w-[68px] shrink-0 place-items-center rounded-full transition active:scale-92 ${
+              ultReady ? 'animate-pulse' : ''
+            }`}
+            style={{
+              boxShadow: ultReady
+                ? '0 0 24px rgba(207, 58, 43, 0.78), 0 0 10px rgba(235, 208, 140, 0.7)'
+                : '0 6px 18px rgba(0, 0, 0, 0.75)',
+            }}
+          >
+            <div className="absolute inset-1 rounded-full border border-[#c9963a]/60 bg-[#18141e]/94" />
+            <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 64 64">
+              {/* Cardinal brass compass notches */}
+              <path
+                d="M32 1V5M32 59V63M1 32H5M59 32H63"
+                stroke="#c9963a"
+                strokeWidth="1.8"
+                opacity="0.7"
+              />
+              <circle
+                cx="32"
+                cy="32"
+                r={ringR}
+                fill="none"
+                stroke="rgba(201, 150, 58, 0.22)"
+                strokeWidth="3.5"
+              />
+              <circle
+                cx="32"
+                cy="32"
+                r={ringR}
+                fill="none"
+                stroke={ultReady ? '#e4503f' : '#d9a441'}
+                strokeWidth="3.8"
+                strokeLinecap="butt"
+                strokeDasharray={ringCirc}
+                strokeDashoffset={ringDashOffset}
+              />
+            </svg>
+            <div className="relative z-10 flex flex-col items-center">
+              <SpiritEmblem spiritId={run.spiritId} size={27} />
+              <span
+                className="mt-0.5 font-mono text-[8px] font-black tracking-wider uppercase"
+                style={{ color: ultReady ? '#ffbdb5' : '#cfc4b3' }}
+              >
+                {run.ultimateActiveSec > 0 ? 'ACTIVE' : ultReady ? 'CAST' : `${ultPct}%`}
+              </span>
+            </div>
+          </button>
+        </div>
       </div>
     </>
   );
