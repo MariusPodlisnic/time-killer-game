@@ -7,7 +7,14 @@ export type MapId =
   | 'sakura_shrine'
   | 'solar_citadel';
 
-export type MapObjectKind = 'shrine' | 'spring' | 'current' | 'crystal' | 'pillar';
+export type MapObjectKind =
+  | 'shrine'
+  | 'spring'
+  | 'current'
+  | 'crystal'
+  | 'pillar'
+  | 'blood_altar'
+  | 'greed_bell';
 
 export type ShrineBuffKind = 'fury' | 'haste' | 'magnet';
 
@@ -139,6 +146,7 @@ export type EnemyKind =
   | 'nautilus'
   | 'oni_mask'
   | 'sun_golem'
+  | 'thief'
   | 'boss';
 
 export type BossVariant = 'serpent' | 'boar' | 'mantis';
@@ -300,6 +308,10 @@ export interface EnemyEntity {
   id: number;
   kind: EnemyKind;
   bossVariant?: BossVariant;
+  bossName?: string;
+  bossPhase?: 1 | 2;
+  isFinalBoss?: boolean;
+  dropCd?: number;
   bossTail?: Vec2[];
   chargePhase?: 'idle' | 'telegraph' | 'charging';
   chargeTimer?: number;
@@ -587,7 +599,7 @@ export interface SaveData {
   removeAds: boolean;
 }
 
-export type GamePhase = 'menu' | 'playing' | 'paused' | 'draft' | 'chest' | 'gameover';
+export type GamePhase = 'menu' | 'playing' | 'paused' | 'draft' | 'chest' | 'victory' | 'gameover';
 
 export interface LoopPreviewState {
   anchor: Vec2;
@@ -620,6 +632,10 @@ export interface RunState {
   dashDirY: number;
   feverGauge: number; // 0..100
   feverSec: number; // >0 while Silk Fever Overdrive is blazing
+  bloodPactStacks: number; // Permanent Blood Altar risk-reward stacks
+  greedFrenzySec: number; // >0 while Bell of Greed 2x spawn challenge is active
+  finalBossSpawned: boolean;
+  endlessMode: boolean;
   loopPreview: LoopPreviewState | null;
   kills: number;
   bestSnap: number;
@@ -668,6 +684,11 @@ export type GameEvent =
   | { type: 'dash'; x: number; y: number; dirX: number; dirY: number; color: number }
   | { type: 'perfect_dodge'; x: number; y: number }
   | { type: 'fever_start'; x: number; y: number }
+  | { type: 'setpiece'; title: string; color: number }
+  | { type: 'boss_phase2'; x: number; y: number; name: string }
+  | { type: 'blood_pact'; x: number; y: number; stacks: number }
+  | { type: 'greed_bell'; x: number; y: number; active: boolean }
+  | { type: 'realm_conquered'; realmName: string; bonusEssence: number }
   | { type: 'enemy_cleansed'; x: number; y: number; color: number; isBoss: boolean }
   | { type: 'crit_hit'; x: number; y: number; dmg: number }
   | { type: 'chest_opened'; x: number; y: number }

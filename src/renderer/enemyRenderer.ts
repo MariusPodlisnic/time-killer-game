@@ -111,6 +111,8 @@ export function drawEnemy(
     drawOniMask(g, fx, en, time, rimCol, pt, hit, addGlow);
   } else if (en.kind === 'sun_golem') {
     drawSolarSentinel(g, fx, en, time, rimCol, hit, addGlow);
+  } else if (en.kind === 'thief') {
+    drawGoldenThief(g, fx, en, time, pt, addGlow);
   } else {
     drawVoidMite(g, en, time, fillCol, rimCol, pt, hit);
   }
@@ -666,6 +668,35 @@ function drawSolarSentinel(
   g.circle(en.x, en.y, en.r * 0.42).fill({ color: charging ? 0xffffff : 0xf97316, alpha: 0.95 });
 }
 
+/** Golden Silk Thief: panicked gilded treasure spirit trailing shimmering coins! */
+function drawGoldenThief(
+  g: Graphics,
+  fx: Graphics,
+  en: EnemyEntity,
+  time: number,
+  pt: (lx: number, ly: number) => [number, number],
+  addGlow: AddGlowFn,
+): void {
+  addGlow(en.x, en.y, en.r * 2.8, 0xfde047, 0.62);
+  const flap = Math.sin(time * 24 + en.animPhase) * 7;
+  // Fluttering silk wings
+  for (const side of [-1, 1]) {
+    g.poly([
+      ...pt(4, side * 3),
+      ...pt(-6, side * (19 + flap)),
+      ...pt(-15, side * (11 + flap * 0.6)),
+    ])
+      .fill({ color: 0xfef08a, alpha: 0.88 })
+      .stroke({ color: 0x16111d, width: 1.5 });
+  }
+  // Pulsing target ring so players spot the Thief immediately!
+  fx.circle(en.x, en.y, en.r + 7 + Math.sin(time * 12) * 2.5).stroke({
+    color: 0xfde047,
+    width: 2.2,
+    alpha: 0.85,
+  });
+}
+
 function drawArticulatedBoss(
   g: Graphics,
   fx: Graphics,
@@ -680,7 +711,28 @@ function drawArticulatedBoss(
   sy = 1,
   spriteTint = 0xffffff,
 ): void {
-  addGlow(en.x, en.y, 74, rimCol, 0.48);
+  addGlow(en.x, en.y, en.bossPhase === 2 ? 98 : 74, en.bossPhase === 2 ? 0xe4503f : rimCol, en.bossPhase === 2 ? 0.65 : 0.48);
+  if (en.bossPhase === 2) {
+    // Phase 2 Enraged crimson-gold sacred aura ring!
+    fx.circle(en.x, en.y, en.r + 16 + Math.sin(time * 12) * 3).stroke({
+      color: 0xe4503f,
+      width: 3,
+      alpha: 0.85,
+    });
+    fx.circle(en.x, en.y, en.r + 24).stroke({
+      color: 0xfde047,
+      width: 1.6,
+      alpha: 0.55,
+    });
+  }
+  if (en.isFinalBoss) {
+    // 5:00 Realm Guardian golden crown mandala!
+    fx.circle(en.x, en.y, en.r + 32).stroke({
+      color: 0xfde047,
+      width: 2.2,
+      alpha: 0.72,
+    });
+  }
   const cos = Math.cos(en.rot);
   const sin = Math.sin(en.rot);
   const pt = (lx: number, ly: number): [number, number] => [

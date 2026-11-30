@@ -131,6 +131,8 @@ export class LumenWeaveEngine {
   private spawnCd = 0;
   private bossCd = 28;
   private surgeCd = 34;
+  private setpieceCd = 19;
+  private setpieceIndex = 0;
   private bossCount = 0;
   private mapEventCd = 24;
   private eventCounter = 0;
@@ -294,6 +296,8 @@ export class LumenWeaveEngine {
     this.spawnCd = 0.22;
     this.bossCd = daily?.mutatorId === 'boss_rush' ? 18 : 28;
     this.surgeCd = 34;
+    this.setpieceCd = 19;
+    this.setpieceIndex = 0;
     this.bossCount = 0;
     this.mapEventCd = 22;
     this.eventCounter = 0;
@@ -621,6 +625,73 @@ export class LumenWeaveEngine {
     this.run.phase = 'playing';
   }
 
+  /** Victory Choice 1: Extract after conquering the 5:00 Realm Guardian with 2× Essence! */
+  public extractVictory(): void {
+    if (this.run.phase !== 'victory') return;
+    this.run.runEssence = Math.round(this.run.runEssence * 2);
+    this.bankRunStats(1);
+    this.run.phase = 'gameover';
+    this.events.emit({ type: 'run_over', essenceEarned: Math.floor(this.run.runEssence) });
+  }
+
+  /** Victory Choice 2: Descend into Endless Abyss with +50% HP restored and full build! */
+  public continueEndless(): void {
+    if (this.run.phase !== 'victory') return;
+    this.run.endlessMode = true;
+    this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + this.run.player.maxHp * 0.5);
+    this.run.player.invulnSec = 1.6;
+    this.run.phase = 'playing';
+    this.events.emit({ type: 'setpiece', title: 'ENDLESS ABYSS', color: 0xe4503f });
+  }
+
+  /**
+   * Triggers one of 3 choreographed Wave Setpieces:
+   * - encirclement: 16 foes form a shrinking ring around the player (Dash breakout!)
+   * - stampede: 9 diving Rift Crows sweep across a flank in synchronized warning lanes
+   * - thief: a fast panicked Golden Silk Thief flees while dropping Essence -> drops a Relic Chest if caught!
+   */
+  public triggerSetpiece(forced?: 'encirclement' | 'stampede' | 'thief'): void {
+    const order: Array<'encirclement' | 'stampede' | 'thief'> = ['encirclement', 'stampede', 'thief'];
+    const kind = forced ?? order[this.setpieceIndex % order.length];
+    this.setpieceIndex += 1;
+
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const diff = this.getTimeDifficulty();
+    const biome = getMapDefinition(this.run.mapId);
+
+    if (kind === 'encirclement') {
+      const count = 16;
+      const ringR = 245;
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count;
+        const enemyKind: EnemyKind = i % 4 === 0 ? biome.signatureEnemy : 'moth';
+        this.pushEnemy(enemyKind, px + Math.cos(a) * ringR, py + Math.sin(a) * ringR, diff.hpMult, diff.spdMult);
+      }
+      this.events.emit({ type: 'setpiece', title: 'ENCIRCLEMENT!', color: 0xe4503f });
+    } else if (kind === 'stampede') {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const count = 9;
+      for (let i = 0; i < count; i++) {
+        const sx = px + side * 260;
+        const sy = py + (i - (count - 1) / 2) * 34;
+        this.pushEnemy('crow', sx, sy, diff.hpMult, diff.spdMult);
+        const crow = this.run.enemies[this.run.enemies.length - 1];
+        if (crow) {
+          crow.aiState = 'telegraph';
+          crow.aiTimer = 0.68;
+          crow.aimDirX = -side;
+          crow.aimDirY = 0;
+        }
+      }
+      this.events.emit({ type: 'setpiece', title: 'CAVALRY STAMPEDE!', color: 0xfb7185 });
+    } else {
+      const ang = Math.random() * Math.PI * 2;
+      this.pushEnemy('thief', px + Math.cos(ang) * 230, py + Math.sin(ang) * 230, diff.hpMult, diff.spdMult);
+      this.events.emit({ type: 'setpiece', title: 'GOLDEN SILK THIEF!', color: 0xfde047 });
+    }
+  }
+
   public tick(rawDt: number, input: JoystickInput): RunState {
     if (this.run.phase !== 'playing') return this.run;
     const dt = Math.min(Math.max(rawDt, 0), 0.05);
@@ -686,13 +757,44 @@ export class LumenWeaveEngine {
       if (this.run.flowTimerSec <= 0) this.run.flowCombo = 1;
     }
 
-    // Tick Silk Dash cooldown & active Overdrive Fever state
+    // Tick Silk Dash cooldown, Silk Fever Overdrive, and Bell of Greed survival challenge
     if (this.run.dashCd > 0) this.run.dashCd = Math.max(0, this.run.dashCd - dt);
     if (this.run.feverSec > 0) {
       this.run.feverSec = Math.max(0, this.run.feverSec - dt);
       this.run.feverGauge = (this.run.feverSec / 10) * 100;
     } else if (this.run.feverGauge > 0) {
       this.run.feverGauge = Math.max(0, this.run.feverGauge - dt * 4.2);
+    }
+    if (this.run.greedFrenzySec > 0) {
+      this.run.greedFrenzySec = Math.max(0, this.run.greedFrenzySec - dt);
+      if (this.run.greedFrenzySec <= 0) {
+        // Survived the Bell of Greed -> drop a guaranteed Spirit Relic Chest right beside the player!
+        this.run.chests.push({
+          id: this.nextId++,
+          x: this.run.player.x + 36,
+          y: this.run.player.y - 22,
+          pulse: 0,
+          bossName: 'Bell of Greed',
+        });
+        this.events.emit({ type: 'greed_bell', x: this.run.player.x, y: this.run.player.y, active: false });
+        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 210, color: 0xfde047 });
+      }
+    }
+
+    // 5:00 Realm Guardian Finale Boss (non-Daily runs)
+    if (!this.run.dailyChallenge && !this.run.finalBossSpawned && this.run.runSec >= 300) {
+      this.run.finalBossSpawned = true;
+      const diff = this.getTimeDifficulty();
+      const ang = Math.random() * Math.PI * 2;
+      this.pushEnemy(
+        'boss',
+        this.run.player.x + Math.cos(ang) * 320,
+        this.run.player.y + Math.sin(ang) * 320,
+        diff.hpMult * 1.7,
+        diff.spdMult * 1.1,
+        true,
+      );
+      this.events.emit({ type: 'setpiece', title: 'REALM GUARDIAN ARRIVES!', color: 0xfde047 });
     }
 
     if (this.save.upgrades.vitality > 0 && this.run.player.hp < this.run.player.maxHp) {
@@ -863,6 +965,10 @@ export class LumenWeaveEngine {
       dashDirY: 0,
       feverGauge: 0,
       feverSec: 0,
+      bloodPactStacks: 0,
+      greedFrenzySec: 0,
+      finalBossSpawned: false,
+      endlessMode: false,
       loopPreview: null,
       kills: 0,
       bestSnap: 0,
@@ -2899,6 +3005,7 @@ export class LumenWeaveEngine {
     const sakuraSnapMult = this.run.mapId === 'sakura_shrine' ? 1.15 : 1;
     const dashCut = this.run.dashActiveSec > 0;
     const dashCutMult = dashCut ? 1.45 : 1;
+    const pactSnapMult = 1 + this.run.bloodPactStacks * 0.25;
     const snapDmg =
       (26 +
         this.save.upgrades.silkReach * 9 +
@@ -2907,7 +3014,8 @@ export class LumenWeaveEngine {
       this.damageMultiplier() *
       dailySnapMult *
       sakuraSnapMult *
-      dashCutMult;
+      dashCutMult *
+      pactSnapMult;
 
     let hits = 0;
     for (const en of this.run.enemies) {
@@ -2924,6 +3032,11 @@ export class LumenWeaveEngine {
       if (!pointInPolygon(obj.x, obj.y, poly)) continue;
       if (obj.kind === 'shrine' && !obj.activated) {
         this.activateShrine(obj);
+        interactiveHits += 1;
+      } else if (obj.kind === 'blood_altar' && !obj.activated) {
+        if (this.activateBloodAltar(obj)) interactiveHits += 1;
+      } else if (obj.kind === 'greed_bell' && !obj.activated) {
+        this.activateGreedBell(obj);
         interactiveHits += 1;
       } else if (obj.kind === 'crystal') {
         this.shatterCrystal(obj, i);
@@ -3402,7 +3515,14 @@ export class LumenWeaveEngine {
     }
   }
 
-  private pushEnemy(kind: EnemyKind, x: number, y: number, hpScale: number, spdScale = 1): void {
+  private pushEnemy(
+    kind: EnemyKind,
+    x: number,
+    y: number,
+    hpScale: number,
+    spdScale = 1,
+    isFinalBoss = false,
+  ): void {
     const base = {
       id: this.nextId++,
       kind,
@@ -3440,22 +3560,41 @@ export class LumenWeaveEngine {
       };
       const variant = variants[this.bossCount % variants.length];
       this.bossCount += 1;
+      const biome = getMapDefinition(this.run.mapId);
+      const bossName = isFinalBoss ? `${biome.name} Guardian` : names[variant];
       const hp = Math.round(240 * totalScale);
       this.run.enemies.push({
         ...base,
         bossVariant: variant,
+        bossName,
+        bossPhase: 1,
+        isFinalBoss,
         bossTail: variant === 'serpent' ? Array.from({ length: 12 }, () => ({ x, y })) : undefined,
         chargePhase: variant === 'boar' ? 'idle' : undefined,
         chargeTimer: variant === 'boar' ? 1.8 : undefined,
-        r: variant === 'boar' ? 30 : 26,
+        r: isFinalBoss ? 34 : variant === 'boar' ? 30 : 26,
         hp,
         maxHp: hp,
         speed: (variant === 'mantis' ? 76 : variant === 'serpent' ? 68 : 56) * spdMult,
-        color: colors[variant],
+        color: isFinalBoss ? 0xfde047 : colors[variant],
         xpValue: 0,
         shootCd: 1.4,
       });
-      this.events.emit({ type: 'boss_spawn', name: names[variant] });
+      this.events.emit({ type: 'boss_spawn', name: bossName });
+    } else if (kind === 'thief') {
+      // Golden Silk Thief: fast fleeing treasure spirit dropping Essence coins for 14s!
+      const hp = Math.round(42 * totalScale);
+      this.run.enemies.push({
+        ...base,
+        r: 15,
+        hp,
+        maxHp: hp,
+        speed: 145,
+        color: 0xfde047,
+        xpValue: 25,
+        aiTimer: 14,
+        dropCd: 0.45,
+      });
     } else if (kind === 'beetle') {
       const hp = Math.round(38 * totalScale);
       this.run.enemies.push({ ...base, r: 17, hp, maxHp: hp, speed: 58 * spdMult, color: 0xa855f7, xpValue: 15 });
@@ -3564,7 +3703,8 @@ export class LumenWeaveEngine {
     const bonusCount = Math.floor(this.run.runSec / 45);
 
     if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
-      this.spawnCd = Math.max(0.28, (swarmFest ? 0.74 : 0.98) - this.run.runSec * 0.0042);
+      const greedMult = this.run.greedFrenzySec > 0 ? 0.5 : 1;
+      this.spawnCd = Math.max(0.22, ((swarmFest ? 0.74 : 0.98) - this.run.runSec * 0.0042) * greedMult);
       const biome = getMapDefinition(this.run.mapId);
       const roster = biome.biomeRoster;
 
@@ -3588,6 +3728,13 @@ export class LumenWeaveEngine {
       if (this.run.runSec > 40 && Math.random() < Math.min(0.65, 0.2 + mins * 0.12)) {
         spawnPack();
       }
+    }
+
+    // Choreographed Wave Setpieces (Encirclement Ring -> Cavalry Stampede -> Golden Silk Thief!)
+    this.setpieceCd -= dt;
+    if (this.setpieceCd <= 0 && this.run.enemies.length < cap + 20) {
+      this.setpieceCd = Math.max(22, 30 - mins * 1.5);
+      this.triggerSetpiece();
     }
 
     // Periodic coordinated Wave Surges creating intense difficulty spikes!
@@ -3890,15 +4037,40 @@ export class LumenWeaveEngine {
             en.aiTimer = 0.72 * diff.cdMult;
           }
         }
+      } else if (en.kind === 'thief') {
+        // Golden Silk Thief: sprints away in a playful weaving escape while shedding golden Essence coins!
+        en.aiTimer = (en.aiTimer ?? 14) - dt;
+        en.dropCd = (en.dropCd ?? 0.45) - dt;
+        const fleeAng = ang + Math.PI + Math.sin(this.run.runSec * 4.5 + en.animPhase) * 0.65;
+        en.rot = fleeAng;
+        en.x += Math.cos(fleeAng) * en.speed * moveMult * dt;
+        en.y += Math.sin(fleeAng) * en.speed * moveMult * dt;
+        if (en.dropCd <= 0) {
+          en.dropCd = 0.45;
+          this.run.gems.push({
+            id: this.nextId++,
+            x: en.x,
+            y: en.y,
+            kind: 'essence',
+            value: 3,
+            magnetized: false,
+          });
+        }
+        if (en.aiTimer <= 0) {
+          this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde047, count: 16 });
+          this.run.enemies.splice(i, 1);
+          continue;
+        }
       } else if (en.kind === 'boss' && en.bossVariant === 'boar') {
-        // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge!
+        // Eclipse Boar: idle -> glowing red charge telegraph -> high-speed lunge (Phase 2: rapid double-charge + radial burst!)
+        const p2 = en.bossPhase === 2;
         en.chargeTimer = (en.chargeTimer ?? 1.7) - dt;
         if (en.chargePhase === 'idle') {
           en.x += (dx / dist) * en.speed * moveMult * dt;
           en.y += (dy / dist) * en.speed * moveMult * dt;
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'telegraph';
-            en.chargeTimer = 0.75 * diff.cdMult;
+            en.chargeTimer = (p2 ? 0.52 : 0.75) * diff.cdMult;
             en.chargeDirX = dx / dist;
             en.chargeDirY = dy / dist;
           }
@@ -3906,21 +4078,43 @@ export class LumenWeaveEngine {
           en.rot = Math.atan2(en.chargeDirY ?? 0, en.chargeDirX ?? 1);
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'charging';
-            en.chargeTimer = 0.68;
-            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 92, color: 0xf97316 });
+            en.chargeTimer = p2 ? 0.74 : 0.68;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 96, color: 0xf97316 });
           }
         } else if (en.chargePhase === 'charging') {
-          en.x += (en.chargeDirX ?? 0) * 365 * rushMult * timeSlow * dt;
-          en.y += (en.chargeDirY ?? 0) * 365 * rushMult * timeSlow * dt;
+          en.x += (en.chargeDirX ?? 0) * (p2 ? 410 : 365) * rushMult * timeSlow * dt;
+          en.y += (en.chargeDirY ?? 0) * (p2 ? 410 : 365) * rushMult * timeSlow * dt;
           if (en.chargeTimer <= 0) {
             en.chargePhase = 'idle';
-            en.chargeTimer = 2.1 * diff.cdMult;
-            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 102, color: 0xf97316 });
+            en.chargeTimer = (p2 ? 1.2 : 2.1) * diff.cdMult;
+            this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 112, color: 0xf97316 });
+            if (p2) {
+              for (let k = 0; k < 6; k++) {
+                const a = (Math.PI * 2 * k) / 6 + this.run.runSec;
+                this.run.projectiles.push({
+                  id: this.nextId++,
+                  x: en.x,
+                  y: en.y,
+                  vx: Math.cos(a) * 145 * diff.projSpdMult,
+                  vy: Math.sin(a) * 145 * diff.projSpdMult,
+                  r: 6.5,
+                  dmg: Math.round(18 * diff.dmgMult),
+                  color: 0xf97316,
+                  life: 3.0,
+                  homing: false,
+                  friendly: false,
+                  pierce: 0,
+                  style: 'bossOrb',
+                  heading: a,
+                });
+              }
+            }
           }
         }
       } else if (en.kind === 'boss' && en.bossVariant === 'serpent') {
-        // Masked Serpent: sinuous weaving slither + multi-segment trailing body!
-        const weave = Math.sin(this.run.runSec * 3.8) * 0.52;
+        // Masked Serpent: sinuous weaving slither + multi-segment body (Phase 2: 8-orb spiral ring!)
+        const p2 = en.bossPhase === 2;
+        const weave = Math.sin(this.run.runSec * (p2 ? 4.6 : 3.8)) * 0.52;
         const moveAng = ang + weave;
         en.rot = moveAng;
         en.x += Math.cos(moveAng) * en.speed * moveMult * dt;
@@ -3943,38 +4137,62 @@ export class LumenWeaveEngine {
         }
         en.shootCd -= dt;
         if (en.shootCd <= 0) {
-          en.shootCd = 1.75 * diff.cdMult;
-          const pSpd = 138 * diff.projSpdMult;
-          for (let k = -2; k <= 2; k++) {
-            const a = ang + k * 0.23;
-            this.run.projectiles.push({
-              id: this.nextId++,
-              x: en.x,
-              y: en.y,
-              vx: Math.cos(a) * pSpd,
-              vy: Math.sin(a) * pSpd,
-              r: 6.5,
-              dmg: Math.round(19 * diff.dmgMult),
-              color: 0xfb7185,
-              life: 3.8,
-              homing: false,
-              friendly: false,
-              pierce: 0,
-              style: 'bossOrb',
-              heading: a,
-            });
+          en.shootCd = (p2 ? 1.35 : 1.75) * diff.cdMult;
+          const pSpd = 142 * diff.projSpdMult;
+          if (p2) {
+            for (let k = 0; k < 8; k++) {
+              const a = ang + (Math.PI * 2 * k) / 8 + Math.sin(this.run.runSec) * 0.3;
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: en.x,
+                y: en.y,
+                vx: Math.cos(a) * pSpd,
+                vy: Math.sin(a) * pSpd,
+                r: 6.5,
+                dmg: Math.round(19 * diff.dmgMult),
+                color: 0xe4503f,
+                life: 3.8,
+                homing: false,
+                friendly: false,
+                pierce: 0,
+                style: 'bossOrb',
+                heading: a,
+              });
+            }
+          } else {
+            for (let k = -2; k <= 2; k++) {
+              const a = ang + k * 0.23;
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: en.x,
+                y: en.y,
+                vx: Math.cos(a) * pSpd,
+                vy: Math.sin(a) * pSpd,
+                r: 6.5,
+                dmg: Math.round(19 * diff.dmgMult),
+                color: 0xfb7185,
+                life: 3.8,
+                homing: false,
+                friendly: false,
+                pierce: 0,
+                style: 'bossOrb',
+                heading: a,
+              });
+            }
           }
         }
       } else if (en.kind === 'boss' && en.bossVariant === 'mantis') {
-        // Void Mantis: agile strafing + twin crossing scythe crescents!
-        const strafe = ang + Math.sin(this.run.runSec * 2.5) * 0.62;
+        // Void Mantis: agile strafing + scythe crescents (Phase 2: 5-blade fan!)
+        const p2 = en.bossPhase === 2;
+        const strafe = ang + Math.sin(this.run.runSec * (p2 ? 3.2 : 2.5)) * 0.62;
         en.x += Math.cos(strafe) * en.speed * moveMult * dt;
         en.y += Math.sin(strafe) * en.speed * moveMult * dt;
         en.shootCd -= dt;
         if (en.shootCd <= 0) {
-          en.shootCd = 1.45 * diff.cdMult;
-          const pSpd = 195 * diff.projSpdMult;
-          for (const off of [-0.24, 0, 0.24]) {
+          en.shootCd = (p2 ? 1.15 : 1.45) * diff.cdMult;
+          const pSpd = 198 * diff.projSpdMult;
+          const offsets = p2 ? [-0.42, -0.21, 0, 0.21, 0.42] : [-0.24, 0, 0.24];
+          for (const off of offsets) {
             const a = ang + off;
             this.run.projectiles.push({
               id: this.nextId++,
@@ -4137,8 +4355,11 @@ export class LumenWeaveEngine {
   private damageEnemy(en: EnemyEntity, amount: number): void {
     if (en.hp <= 0) return;
     const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
-    const critChance = this.save.upgrades.critResonance * 0.07 + this.run.skills.reaperCrit * 0.12;
-    const critMult = 2 + this.run.skills.reaperCrit * 0.3;
+    const critChance =
+      this.save.upgrades.critResonance * 0.07 +
+      this.run.skills.reaperCrit * 0.12 +
+      this.run.bloodPactStacks * 0.15;
+    const critMult = 2 + this.run.skills.reaperCrit * 0.3 + this.run.bloodPactStacks * 0.4;
     const isCrit = critChance > 0 && Math.random() < critChance;
     const finalDmg = amount * soakBonus * (isCrit ? critMult : 1);
     en.hp -= finalDmg;
@@ -4154,6 +4375,17 @@ export class LumenWeaveEngine {
     }
     if (isCrit && finalDmg >= 8) {
       this.events.emit({ type: 'crit_hit', x: en.x, y: en.y, dmg: Math.round(finalDmg) });
+    }
+    // Boss Phase 2 Enrage trigger at <= 50% HP!
+    if (en.kind === 'boss' && en.hp > 0 && en.hp <= en.maxHp * 0.5 && en.bossPhase !== 2) {
+      en.bossPhase = 2;
+      en.speed *= 1.25;
+      const diff = this.getTimeDifficulty();
+      for (let eIdx = 0; eIdx < 4; eIdx++) {
+        const a = (Math.PI * 2 * eIdx) / 4;
+        this.pushEnemy('crow', en.x + Math.cos(a) * 70, en.y + Math.sin(a) * 70, diff.hpMult, diff.spdMult);
+      }
+      this.events.emit({ type: 'boss_phase2', x: en.x, y: en.y, name: en.bossName ?? 'Eclipse Boss' });
     }
     if (en.hp > 0) return;
 
@@ -4206,12 +4438,14 @@ export class LumenWeaveEngine {
     const dailyEssence = this.run.dailyChallenge?.mutatorId === 'swarm_fest' ? 1.5 : 1;
     const ascEssence = 1 + this.run.ascensionLevel * 0.35;
     const mapEssence = this.run.mapId === 'solar_citadel' ? 1.15 : 1;
+    const greedFrenzyMult = this.run.greedFrenzySec > 0 ? 2 : 1;
     const greed =
       (1 + this.save.upgrades.essenceGreed * 0.25 + (spiritDef.essenceBonus ?? 0)) *
       (1 + (this.run.flowCombo - 1) * 0.15) *
       dailyEssence *
       ascEssence *
-      mapEssence;
+      mapEssence *
+      greedFrenzyMult;
     this.events.emit({ type: 'enemy_cleansed', x: en.x, y: en.y, color: en.color, isBoss: en.kind === 'boss' });
     this.addFever(en.kind === 'boss' ? 40 : 3.5);
     if (this.run.feverSec > 0) {
@@ -4252,6 +4486,33 @@ export class LumenWeaveEngine {
           magnetized: false,
         });
       }
+      if (en.isFinalBoss && !this.run.endlessMode) {
+        const biome = getMapDefinition(this.run.mapId);
+        const victoryBonus = Math.round(120 * greed);
+        this.run.runEssence += victoryBonus;
+        if (
+          !this.run.ascensionUnlockedThisRun &&
+          this.run.ascensionLevel === this.save.maxAscensionUnlocked &&
+          this.save.maxAscensionUnlocked < 10
+        ) {
+          this.run.ascensionUnlockedThisRun = true;
+          this.save.maxAscensionUnlocked += 1;
+          persistSave(this.save);
+        }
+        this.run.phase = 'victory';
+        this.events.emit({ type: 'realm_conquered', realmName: biome.name, bonusEssence: victoryBonus });
+      }
+    } else if (en.kind === 'thief') {
+      // Golden Silk Thief caught -> huge Essence burst + guaranteed Spirit Relic Chest!
+      this.run.runEssence += Math.round(35 * greed);
+      this.run.chests.push({
+        id: this.nextId++,
+        x: en.x,
+        y: en.y,
+        pulse: 0,
+        bossName: 'Golden Silk Thief',
+      });
+      this.events.emit({ type: 'setpiece', title: 'THIEF CAUGHT!', color: 0xfde047 });
     } else {
       const isEssence = en.kind === 'beetle' || Math.random() < 0.24;
       this.run.gems.push({
@@ -4328,12 +4589,15 @@ export class LumenWeaveEngine {
     this.spawnMapObject('crystal', 260, 75, biome.gridColor);
     this.spawnMapObject('pillar', -130, -250, biome.gridColor);
     this.spawnMapObject('pillar', 290, -210, biome.gridColor);
+    // Risk-Reward Blood Pact Altar & Bell of Greed nearby for daring early-run gambles!
+    this.spawnMapObject('blood_altar', -320, -240, 0xe4503f);
+    this.spawnMapObject('greed_bell', 340, 210, 0xfbbf24);
   }
 
   private spawnMapObject(kind: MapObjectKind, x: number, y: number, color: number): MapObjectEntity {
     const dirAng = Math.random() * Math.PI * 2;
     const isSpring = kind === 'spring';
-    const isShrine = kind === 'shrine';
+    const isShrine = kind === 'shrine' || kind === 'blood_altar' || kind === 'greed_bell';
     const isCurrent = kind === 'current';
     const isCrystal = kind === 'crystal';
     const r = isSpring ? 68 : isCurrent ? 58 : isShrine ? 34 : isCrystal ? 22 : 28;
@@ -4403,6 +4667,24 @@ export class LumenWeaveEngine {
         } else if (obj.charge > 0) {
           obj.charge = Math.max(0, obj.charge - dt * 0.25);
         }
+      } else if (obj.kind === 'blood_altar' && !obj.activated) {
+        if (dist < obj.r + 32 && this.run.player.hp > this.run.player.maxHp * 0.25) {
+          obj.charge = Math.min(1, obj.charge + dt / 1.5);
+          if (obj.charge >= 1) {
+            this.activateBloodAltar(obj);
+          }
+        } else if (obj.charge > 0) {
+          obj.charge = Math.max(0, obj.charge - dt * 0.3);
+        }
+      } else if (obj.kind === 'greed_bell' && !obj.activated) {
+        if (dist < obj.r + 32) {
+          obj.charge = Math.min(1, obj.charge + dt / 1.2);
+          if (obj.charge >= 1) {
+            this.activateGreedBell(obj);
+          }
+        } else if (obj.charge > 0) {
+          obj.charge = Math.max(0, obj.charge - dt * 0.3);
+        }
       } else if (obj.kind === 'crystal') {
         // Active Ultimate dashing near a crystal shatters it automatically!
         if (this.run.ultimateActiveSec > 0 && dist < obj.r + 48) {
@@ -4427,22 +4709,30 @@ export class LumenWeaveEngine {
       const tooClose = this.run.mapObjects.some((o) => Math.hypot(o.x - sx, o.y - sy) < 155);
       if (!tooClose) {
         const activeShrines = this.run.mapObjects.filter((o) => o.kind === 'shrine' && !o.activated).length;
+        const activeBlood = this.run.mapObjects.filter((o) => o.kind === 'blood_altar' && !o.activated).length;
+        const activeBells = this.run.mapObjects.filter((o) => o.kind === 'greed_bell' && !o.activated).length;
         const springs = this.run.mapObjects.filter((o) => o.kind === 'spring').length;
         const pillars = this.run.mapObjects.filter((o) => o.kind === 'pillar').length;
         const roll = Math.random();
         let kind: MapObjectKind;
         let color = biome.accentColor;
 
-        if (activeShrines < (this.run.mapId === 'whispering_grove' ? 2 : 1) && roll < 0.32) {
+        if (activeBlood < 1 && roll < 0.16) {
+          kind = 'blood_altar';
+          color = 0xe4503f;
+        } else if (activeBells < 1 && roll < 0.3) {
+          kind = 'greed_bell';
+          color = 0xfbbf24;
+        } else if (activeShrines < (this.run.mapId === 'whispering_grove' ? 2 : 1) && roll < 0.44) {
           kind = 'shrine';
           color = biome.accentColor;
-        } else if (springs < 2 && roll < 0.48) {
+        } else if (springs < 2 && roll < 0.58) {
           kind = 'spring';
           color = biome.terrainColor;
-        } else if (pillars < 3 && roll < 0.66) {
+        } else if (pillars < 3 && roll < 0.72) {
           kind = 'pillar';
           color = biome.gridColor;
-        } else if (roll < 0.84) {
+        } else if (roll < 0.87) {
           kind = 'crystal';
           color = biome.accentColor;
         } else {
@@ -4452,6 +4742,34 @@ export class LumenWeaveEngine {
         this.spawnMapObject(kind, sx, sy, color);
       }
     }
+  }
+
+  /** Risk-Reward Blood Pact Altar: sacrifice 30% current HP -> permanent +15% Crit, +40% Crit DMG & +25% Loop-Snap! */
+  private activateBloodAltar(obj: MapObjectEntity): boolean {
+    if (obj.activated) return false;
+    if (this.run.player.hp <= this.run.player.maxHp * 0.25) return false;
+    obj.activated = true;
+    obj.charge = 1;
+    const cost = Math.round(this.run.player.hp * 0.3);
+    this.run.player.hp = Math.max(15, this.run.player.hp - cost);
+    this.run.bloodPactStacks += 1;
+    this.events.emit({
+      type: 'blood_pact',
+      x: obj.x,
+      y: obj.y,
+      stacks: this.run.bloodPactStacks,
+    });
+    return true;
+  }
+
+  /** Risk-Reward Bell of Greed: 2× spawns & 2× Essence for 16s -> guaranteed Spirit Relic Chest on survival! */
+  private activateGreedBell(obj: MapObjectEntity): void {
+    if (obj.activated) return;
+    obj.activated = true;
+    obj.charge = 1;
+    this.run.greedFrenzySec = Math.max(this.run.greedFrenzySec, 16);
+    this.events.emit({ type: 'greed_bell', x: obj.x, y: obj.y, active: true });
+    this.events.emit({ type: 'shockwave', x: obj.x, y: obj.y, maxR: 220, color: 0xfbbf24 });
   }
 
   private activateShrine(obj: MapObjectEntity): void {

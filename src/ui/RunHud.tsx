@@ -36,6 +36,8 @@ export function RunHud({
   const feverActive = run.feverSec > 0;
   const feverPct = Math.min(100, Math.round(run.feverGauge));
   const activeSkills = getSkillsForSpirit(run.spiritId).filter((s) => run.skills[s.id] > 0);
+  const activeBoss = run.enemies.find((e) => e.kind === 'boss' && e.hp > 0) ?? null;
+  const bossPct = activeBoss ? Math.max(0, Math.min(100, (activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100)) : 0;
   const ev = run.activeEvent;
 
   // Live Class Mechanic Telemetry
@@ -274,18 +276,69 @@ export function RunHud({
           </div>
         </div>
 
-        {/* Active Shrine Blessing Ribbon (only when blessed) */}
-        {run.shrineBuff && (
-          <div className="flex justify-center">
-            <span
-              className="rounded-md border bg-[#16121b]/88 px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider uppercase"
-              style={{
-                borderColor: `${run.shrineBuff.color}88`,
-                color: run.shrineBuff.color,
-              }}
-            >
-              {run.shrineBuff.label} · {Math.ceil(run.shrineBuff.remainingSec)}s
-            </span>
+        {/* Active Shrine Blessing, Blood Pact & Greed Frenzy Badges */}
+        {(run.shrineBuff || run.bloodPactStacks > 0 || run.greedFrenzySec > 0) && (
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {run.greedFrenzySec > 0 && (
+              <span className="hanko-seal animate-pulse rounded-[4px] px-2 py-0.5 font-mono text-[9px] font-black tracking-wider uppercase">
+                GREED 2× · {Math.ceil(run.greedFrenzySec)}s
+              </span>
+            )}
+            {run.bloodPactStacks > 0 && (
+              <span className="rounded-[4px] border border-[#e4503f]/75 bg-[#181218]/90 px-2 py-0.5 font-mono text-[9px] font-black text-[#ffb3a7] uppercase">
+                BLOOD PACT ×{run.bloodPactStacks}
+              </span>
+            )}
+            {run.shrineBuff && (
+              <span
+                className="rounded-md border bg-[#16121b]/88 px-2.5 py-0.5 text-[9.5px] font-extrabold tracking-wider uppercase"
+                style={{
+                  borderColor: `${run.shrineBuff.color}88`,
+                  color: run.shrineBuff.color,
+                }}
+              >
+                {run.shrineBuff.label} · {Math.ceil(run.shrineBuff.remainingSec)}s
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Top-Screen Multi-Phase Boss Nameplate & Segmented Phase II Bar */}
+        {activeBoss && (
+          <div className="cedar-plaque mx-auto mt-0.5 w-full max-w-[330px] rounded-md px-3 py-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="font-display text-[11.5px] font-black tracking-wide text-[#faf3e6]">
+                  {activeBoss.bossName ?? 'Eclipse Boss'}
+                </span>
+                {activeBoss.isFinalBoss && (
+                  <span className="rounded-[3px] bg-[#d9a441] px-1 py-0.5 font-mono text-[7.5px] leading-none font-black text-[#1c161f] uppercase">
+                    GUARDIAN
+                  </span>
+                )}
+              </div>
+              <span
+                className={`rounded-[3px] px-1.5 py-0.5 font-mono text-[8px] leading-none font-black uppercase ${
+                  activeBoss.bossPhase === 2
+                    ? 'hanko-seal'
+                    : 'border border-[#c9963a]/50 text-[#ebd08c]'
+                }`}
+              >
+                {activeBoss.bossPhase === 2 ? 'PHASE II · ENRAGED' : 'PHASE I'}
+              </span>
+            </div>
+            <div className="relative mt-1 h-2 w-full overflow-hidden rounded-[2px] border border-[#f4ead6]/25 bg-[#120e16]">
+              <div
+                className={`h-full transition-all duration-100 ${
+                  activeBoss.bossPhase === 2
+                    ? 'bg-gradient-to-r from-[#991b1b] via-[#e4503f] to-[#fbbf24]'
+                    : 'bg-gradient-to-r from-[#b91c1c] to-[#f43f5e]'
+                }`}
+                style={{ width: `${bossPct}%` }}
+              />
+              {/* 50% Phase II Enrage Divider Tick */}
+              <span className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-[1.5px] bg-[#faf3e6]/80" />
+            </div>
           </div>
         )}
 

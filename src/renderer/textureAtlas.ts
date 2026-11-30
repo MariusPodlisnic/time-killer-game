@@ -1690,6 +1690,29 @@ function paintEnemySprite(key: EnemySpriteKey): Texture {
       ctx.arc(12, side * 6, 3.3, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (key === 'thief') {
+    // Gleaming Golden Silk Thief — ornate gilded satchel spirit with fluttering wings!
+    const g = ctx.createRadialGradient(2, -3, 2, 0, 0, 15);
+    g.addColorStop(0, '#fffbeb');
+    g.addColorStop(0.55, '#fbbf24');
+    g.addColorStop(1, '#b45309');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(-2, 0, 13, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#cf3a2b';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(8, -6);
+    ctx.lineTo(8, 6);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(3, -3.5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     // Void Mite
     const g = ctx.createRadialGradient(2, -2, 1, 0, 0, 10);
@@ -2042,6 +2065,7 @@ export function buildPainterlyAtlas(): PainterlyAtlas {
     'nautilus',
     'oni_mask',
     'sun_golem',
+    'thief',
     'boss',
     'boss_serpent',
     'boss_boar',

@@ -109,6 +109,10 @@ export function drawMapObjects(
       drawResonanceCrystal(entityG, obj, time, addGlow);
     } else if (obj.kind === 'shrine') {
       drawAncientShrine(entityG, fxG, obj, time, addGlow);
+    } else if (obj.kind === 'blood_altar') {
+      drawBloodAltar(entityG, fxG, obj, time, addGlow);
+    } else if (obj.kind === 'greed_bell') {
+      drawGreedBell(entityG, fxG, obj, time, addGlow);
     }
   }
 
@@ -389,5 +393,110 @@ function drawAncientShrine(
       else fxG.lineTo(px, py);
     }
     fxG.stroke({ color: 0xfde047, width: 3.5, alpha: 0.95, cap: 'round' });
+  }
+}
+
+/** Risk-Reward Blood Pact Altar: crimson sacrificial obelisk offering permanent Crit & Snap power for 30% HP! */
+function drawBloodAltar(
+  g: Graphics,
+  fxG: Graphics,
+  obj: MapObjectEntity,
+  time: number,
+  addGlow: AddGlowFn,
+): void {
+  const pulse = 1 + Math.sin(time * 4.5 + obj.animPhase) * 0.08;
+  const col = obj.activated ? 0x57534e : 0xe4503f;
+  if (!obj.activated) {
+    addGlow(obj.x, obj.y, obj.r * 2.3 * pulse, 0xe4503f, 0.48);
+    g.circle(obj.x, obj.y, obj.r + 28).stroke({
+      color: 0xe4503f,
+      width: 1.8,
+      alpha: 0.32 + Math.sin(time * 4) * 0.14,
+    });
+  }
+
+  g.ellipse(obj.x, obj.y + 16, obj.r * 0.95, obj.r * 0.42).fill({ color: 0x0b0812, alpha: 0.5 });
+  // Carved dark obsidian hexagonal sacrificial pedestal
+  const pts: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * 2 * i) / 6;
+    pts.push(obj.x + Math.cos(a) * obj.r * 0.85, obj.y + Math.sin(a) * obj.r * 0.85);
+  }
+  g.poly(pts)
+    .fill({ color: 0x1c1218, alpha: 0.96 })
+    .stroke({ color: col, width: 2.4, alpha: obj.activated ? 0.35 : 0.95 });
+
+  // Floating crimson blood-drop ruby centerpiece
+  const coreY = obj.y - 2 + Math.sin(time * 4) * 2.5;
+  g.poly([
+    obj.x, coreY - 12,
+    obj.x + 8, coreY + 2,
+    obj.x, coreY + 11,
+    obj.x - 8, coreY + 2,
+  ])
+    .fill({ color: obj.activated ? 0x44403c : 0xe4503f, alpha: 0.96 })
+    .stroke({ color: 0xfef2f2, width: 1.3, alpha: obj.activated ? 0.3 : 0.9 });
+
+  if (!obj.activated && obj.charge > 0.02) {
+    const steps = Math.max(4, Math.round(obj.charge * 28));
+    for (let s = 0; s <= steps; s++) {
+      const a = -Math.PI / 2 + (Math.PI * 2 * obj.charge * s) / steps;
+      const px = obj.x + Math.cos(a) * (obj.r + 5);
+      const py = obj.y + Math.sin(a) * (obj.r + 5);
+      if (s === 0) fxG.moveTo(px, py);
+      else fxG.lineTo(px, py);
+    }
+    fxG.stroke({ color: 0xe4503f, width: 3.6, alpha: 0.95, cap: 'round' });
+  }
+}
+
+/** Risk-Reward Bell of Greed: swaying gilded shrine bell that doubles spawns for 16s for a guaranteed Relic Chest! */
+function drawGreedBell(
+  g: Graphics,
+  fxG: Graphics,
+  obj: MapObjectEntity,
+  time: number,
+  addGlow: AddGlowFn,
+): void {
+  const sway = obj.activated ? 0 : Math.sin(time * 4.2 + obj.animPhase) * 3.5;
+  const col = obj.activated ? 0x57534e : 0xfbbf24;
+  if (!obj.activated) {
+    addGlow(obj.x, obj.y, obj.r * 2.2, 0xfbbf24, 0.45);
+    g.circle(obj.x, obj.y, obj.r + 28).stroke({
+      color: 0xfde047,
+      width: 1.6,
+      alpha: 0.28 + Math.sin(time * 3.5) * 0.14,
+    });
+  }
+
+  g.ellipse(obj.x, obj.y + 16, obj.r * 0.9, obj.r * 0.4).fill({ color: 0x0b0812, alpha: 0.5 });
+  // Carved cedar torii arch frame
+  g.moveTo(obj.x - 18, obj.y + 14)
+    .lineTo(obj.x - 16, obj.y - 18)
+    .lineTo(obj.x + 16, obj.y - 18)
+    .lineTo(obj.x + 18, obj.y + 14)
+    .stroke({ color: 0x7c2d12, width: 4.5, cap: 'round', join: 'round' });
+  g.moveTo(obj.x - 22, obj.y - 18)
+    .lineTo(obj.x + 22, obj.y - 18)
+    .stroke({ color: col, width: 3.2, cap: 'round' });
+
+  // Swaying golden bronze shrine bell
+  const bx = obj.x + sway;
+  const by = obj.y - 2;
+  g.poly([bx - 7, by - 12, bx + 7, by - 12, bx + 11, by + 6, bx - 11, by + 6])
+    .fill({ color: col, alpha: obj.activated ? 0.45 : 0.96 })
+    .stroke({ color: 0x16111d, width: 1.8 });
+  g.circle(bx, by + 8, 3.2).fill({ color: 0xfffbeb, alpha: obj.activated ? 0.35 : 0.95 });
+
+  if (!obj.activated && obj.charge > 0.02) {
+    const steps = Math.max(4, Math.round(obj.charge * 28));
+    for (let s = 0; s <= steps; s++) {
+      const a = -Math.PI / 2 + (Math.PI * 2 * obj.charge * s) / steps;
+      const px = obj.x + Math.cos(a) * (obj.r + 5);
+      const py = obj.y + Math.sin(a) * (obj.r + 5);
+      if (s === 0) fxG.moveTo(px, py);
+      else fxG.lineTo(px, py);
+    }
+    fxG.stroke({ color: 0xfde047, width: 3.6, alpha: 0.95, cap: 'round' });
   }
 }

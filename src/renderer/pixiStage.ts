@@ -500,6 +500,40 @@ export class PixiStageRenderer {
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 88, color: 0xfde047, life: 1.15, rot: 0 });
       this.spawnBurst(ev.x, ev.y, 0xfde047, 30);
       this.spawnPopup(ev.x, ev.y - 34, 'SILK FEVER!', '#fef08a', 19);
+    } else if (ev.type === 'setpiece') {
+      this.shake = Math.max(this.shake, 7);
+      this.spawnPopup(this.camX, this.camY - 96, ev.title, '#fef08a', 17);
+    } else if (ev.type === 'boss_phase2') {
+      this.hitStopSec = 0.085;
+      this.shake = 15;
+      this.triggerScreenFlash(0xe4503f, 0.36);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 270, color: 0xe4503f, life: 1.1 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 92, color: 0xe4503f, life: 1.15, rot: 0.2 });
+      this.spawnBurst(ev.x, ev.y, 0xe4503f, 32);
+      this.spawnPopup(ev.x, ev.y - 36, 'PHASE II: ENRAGED!', '#ffb3a7', 18);
+    } else if (ev.type === 'blood_pact') {
+      this.shake = 11;
+      this.triggerScreenFlash(0xe4503f, 0.28);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 12, maxR: 210, color: 0xe4503f, life: 1.0 });
+      this.spawnBurst(ev.x, ev.y, 0xe4503f, 26);
+      this.spawnPopup(ev.x, ev.y - 30, `BLOOD PACT ×${ev.stacks}!`, '#ffb3a7', 16);
+    } else if (ev.type === 'greed_bell') {
+      this.shake = 10;
+      this.triggerScreenFlash(0xfde047, 0.24);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 12, maxR: 220, color: 0xfde047, life: 1.0 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 26);
+      this.spawnPopup(
+        ev.x,
+        ev.y - 30,
+        ev.active ? 'GREED FRENZY: SURVIVE 16s!' : 'GREED REWARDED!',
+        '#fef08a',
+        16,
+      );
+    } else if (ev.type === 'realm_conquered') {
+      this.hitStopSec = 0.09;
+      this.shake = 16;
+      this.triggerScreenFlash(0xfde047, 0.38);
+      this.spawnPopup(this.camX, this.camY - 60, `${ev.realmName.toUpperCase()} CONQUERED!`, '#fef08a', 20);
     } else if (ev.type === 'enemy_cleansed') {
       this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 36 : 11);
       this.shockwaves.push({
@@ -1115,10 +1149,15 @@ export class PixiStageRenderer {
     for (const obj of state.mapObjects) {
       if (obj.kind === 'shrine' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
         drawEdgeBeacon(obj.x, obj.y, 0x34d399);
+      } else if (obj.kind === 'blood_altar' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
+        drawEdgeBeacon(obj.x, obj.y, 0xe4503f);
+      } else if (obj.kind === 'greed_bell' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
+        drawEdgeBeacon(obj.x, obj.y, 0xfbbf24);
       }
     }
     for (const en of state.enemies) {
       if (en.kind === 'boss') drawEdgeBeacon(en.x, en.y, 0xf43f5e);
+      else if (en.kind === 'thief') drawEdgeBeacon(en.x, en.y, 0xfde047);
     }
 
     if (stick.active && state.phase === 'playing') {

@@ -20,6 +20,7 @@ import { CodexModal } from './ui/CodexModal';
 import { LevelUpDraft } from './ui/LevelUpDraft';
 import { MainMenu } from './ui/MainMenu';
 import { PauseModal } from './ui/PauseModal';
+import { RealmVictoryModal } from './ui/RealmVictoryModal';
 import { RelicChestModal } from './ui/RelicChestModal';
 import { RunHud } from './ui/RunHud';
 import { RunSummary } from './ui/RunSummary';
@@ -99,7 +100,12 @@ export function App() {
       },
     });
     const detachPhaseSync = engine.events.onAny((ev) => {
-      if (ev.type === 'level_up' || ev.type === 'chest_opened' || ev.type === 'run_over') {
+      if (
+        ev.type === 'level_up' ||
+        ev.type === 'chest_opened' ||
+        ev.type === 'realm_conquered' ||
+        ev.type === 'run_over'
+      ) {
         stickRef.current.active = false;
         stickRef.current.dx = 0;
         stickRef.current.dy = 0;
@@ -406,7 +412,8 @@ export function App() {
         {(runSnap.phase === 'playing' ||
           runSnap.phase === 'paused' ||
           runSnap.phase === 'draft' ||
-          runSnap.phase === 'chest') && (
+          runSnap.phase === 'chest' ||
+          runSnap.phase === 'victory') && (
           <RunHud
             run={runSnap}
             muted={muted}
@@ -456,6 +463,24 @@ export function App() {
               synth.unlock();
               engine.dismissChest();
               synth.note(7, 0.1, 0.5);
+              syncUi();
+            }}
+          />
+        )}
+
+        {runSnap.phase === 'victory' && (
+          <RealmVictoryModal
+            run={runSnap}
+            onExtract={() => {
+              synth.unlock();
+              engine.extractVictory();
+              synth.chord([0, 2, 4, 6, 8], 0.13);
+              syncUi();
+            }}
+            onEndless={() => {
+              synth.unlock();
+              engine.continueEndless();
+              synth.chord([2, 4, 6, 9], 0.12);
               syncUi();
             }}
           />

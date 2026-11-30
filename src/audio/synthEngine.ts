@@ -199,6 +199,16 @@ export class SynthEngine {
       } else if (ev.type === 'fever_start') {
         this.ripple(0.14);
         this.chord([0, 2, 4, 7, 9], 0.15);
+      } else if (ev.type === 'setpiece') {
+        this.ripple(0.1);
+      } else if (ev.type === 'boss_phase2') {
+        this.chord([0, 1, 4, 7], 0.14);
+      } else if (ev.type === 'blood_pact') {
+        this.chord([0, 1, 3, 6], 0.13);
+      } else if (ev.type === 'greed_bell') {
+        this.templeBell(0.16);
+      } else if (ev.type === 'realm_conquered') {
+        this.chord([0, 2, 4, 5, 7, 9], 0.16);
       } else if (ev.type === 'crit_hit') {
         this.glass(8 + (this.step++ % 2), 0.055);
       } else if (ev.type === 'chest_opened') {

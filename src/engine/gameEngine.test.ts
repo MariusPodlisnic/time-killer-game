@@ -604,4 +604,106 @@ describe('LumenWeaveEngine unique character kits', () => {
     engine.tick(0.05, { active: true, dx: 1, dy: 0 });
     expect(run.feverSec).toBeGreaterThan(9);
   });
+
+  it('runs Stage 2 setpieces, Blood Pact & Greed Bell deals, Boss Phase 2 enrage, and 5:00 Realm Victory', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const run = engine.startRun('kori');
+    run.enemies = [];
+
+    // 1. Choreographed Wave Setpieces
+    engine.triggerSetpiece('encirclement');
+    expect(run.enemies.length).toBe(16);
+
+    run.enemies = [];
+    engine.triggerSetpiece('stampede');
+    expect(run.enemies.length).toBe(9);
+    expect(run.enemies.every((e) => e.kind === 'crow' && e.aiState === 'telegraph')).toBe(true);
+
+    run.enemies = [];
+    engine.triggerSetpiece('thief');
+    const thief = run.enemies.find((e) => e.kind === 'thief')!;
+    expect(thief).toBeDefined();
+    // Kill thief via close Kori Katana / direct tick (chest either lies on floor or opens immediately!)
+    run.player.heading = 0;
+    thief.x = run.player.x + 35;
+    thief.y = run.player.y;
+    thief.hp = 1;
+    thief.speed = 0;
+    for (let i = 0; i < 35; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    const gotThiefChest =
+      run.chests.some((c) => c.bossName === 'Golden Silk Thief') ||
+      run.pendingChestReward?.bossName === 'Golden Silk Thief';
+    expect(gotThiefChest).toBe(true);
+    if (run.phase === 'chest') engine.dismissChest();
+
+    // 2. Risk-Reward Blood Pact Altar & Bell of Greed
+    const blood = run.mapObjects.find((o) => o.kind === 'blood_altar')!;
+    expect(blood).toBeDefined();
+    run.player.x = blood.x;
+    run.player.y = blood.y;
+    run.player.hp = 100;
+    run.enemies = [];
+    for (let i = 0; i < 40; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(blood.activated).toBe(true);
+    expect(run.bloodPactStacks).toBe(1);
+    expect(run.player.hp).toBeLessThan(80);
+
+    const bell = run.mapObjects.find((o) => o.kind === 'greed_bell')!;
+    expect(bell).toBeDefined();
+    run.player.x = bell.x;
+    run.player.y = bell.y;
+    run.enemies = [];
+    for (let i = 0; i < 30; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(bell.activated).toBe(true);
+    expect(run.greedFrenzySec).toBeGreaterThan(10);
+    // Survive the last tick of Greed Frenzy -> guaranteed Spirit Relic Chest!
+    run.greedFrenzySec = 0.02;
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(run.chests.some((c) => c.bossName === 'Bell of Greed')).toBe(true);
+    run.chests = [];
+
+    // 3. 5:00 Realm Guardian Finale + Phase 2 Enrage + Victory -> Endless Abyss!
+    run.enemies = [];
+    run.runSec = 300;
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    const guardian = run.enemies.find((e) => e.kind === 'boss' && e.isFinalBoss)!;
+    expect(guardian).toBeDefined();
+    expect(guardian.bossPhase).toBe(1);
+
+    let sawPhase2 = false;
+    engine.events.on('boss_phase2', () => {
+      sawPhase2 = true;
+    });
+    // Drop Guardian below 50% HP via melee hit near player
+    run.player.heading = 0;
+    guardian.x = run.player.x + 36;
+    guardian.y = run.player.y;
+    guardian.speed = 0;
+    guardian.hp = guardian.maxHp * 0.49;
+    run.player.hp = 999;
+    run.player.maxHp = 999;
+    for (let i = 0; i < 35 && !sawPhase2; i++) {
+      if (run.phase === 'draft' && run.draftChoices.length > 0) engine.pickDraftChoice(run.draftChoices[0].skillId);
+      if (run.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(sawPhase2).toBe(true);
+    expect(guardian.bossPhase).toBe(2);
+
+    // Finish off Guardian -> enters 'victory' phase!
+    guardian.x = run.player.x + 36;
+    guardian.y = run.player.y;
+    guardian.hp = 1;
+    for (let i = 0; i < 35 && run.phase !== 'victory'; i++) {
+      if (run.phase === 'draft' && run.draftChoices.length > 0) engine.pickDraftChoice(run.draftChoices[0].skillId);
+      if (run.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(run.phase).toBe('victory');
+
+    // Choose Endless Abyss -> resumes playing with endlessMode enabled!
+    engine.continueEndless();
+    expect(run.phase).toBe('playing');
+    expect(run.endlessMode).toBe(true);
+  });
 });
