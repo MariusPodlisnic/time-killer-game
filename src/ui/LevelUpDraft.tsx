@@ -35,7 +35,7 @@ export function LevelUpDraft({ run, hasRemoveAds, onPick, onReroll }: LevelUpDra
           <div className="mt-1 flex items-center gap-1.5">
             <HankoSeal size={16} />
             <span className="font-mono text-[9.5px] font-black tracking-[0.22em] text-[#7a1b12] uppercase">
-              Spirit Ascension · {spirit.classRole}
+              Spirit Ascension · {spirit.name}
             </span>
           </div>
           <h2 className="font-display mt-0.5 text-[23px] leading-tight font-black text-[#1c161f]">

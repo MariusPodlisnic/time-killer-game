@@ -21,6 +21,16 @@ export interface PainterlyAtlas {
   destroy: () => void;
 }
 
+export interface PreviewArtCache {
+  floors: Record<MapId, HTMLCanvasElement>;
+  decals: Record<DecalKind, HTMLCanvasElement>;
+  spirits: Record<SpiritId, HTMLCanvasElement>;
+  enemies: Record<EnemySpriteKey, HTMLCanvasElement>;
+  summons: Record<SummonKind, HTMLCanvasElement>;
+}
+
+let sharedPreviewCache: PreviewArtCache | null = null;
+
 /** Deterministic PRNG so painted textures are rich, organic, and identical across reloads */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -76,7 +86,7 @@ function addPainterlyTooth(ctx: CanvasRenderingContext2D, size: number, seed: nu
 // 1. FIVE SEAMLESS 512x512 HAND-PAINTED BIOME FLOOR TEXTURES
 // ============================================================================
 
-function paintWhisperingGroveFloor(): Texture {
+function paintWhisperingGroveFloor(): HTMLCanvasElement {
   const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   const rand = mulberry32(101);
@@ -188,10 +198,10 @@ function paintWhisperingGroveFloor(): Texture {
   }
 
   addPainterlyTooth(ctx, S, 102, 13);
-  return Texture.from(c);
+  return c;
 }
 
-function paintSakuraShrineFloor(): Texture {
+function paintSakuraShrineFloor(): HTMLCanvasElement {
   const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   const rand = mulberry32(202);
@@ -280,10 +290,10 @@ function paintSakuraShrineFloor(): Texture {
   }
 
   addPainterlyTooth(ctx, S, 203, 14);
-  return Texture.from(c);
+  return c;
 }
 
-function paintSunkenSanctumFloor(): Texture {
+function paintSunkenSanctumFloor(): HTMLCanvasElement {
   const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   const rand = mulberry32(303);
@@ -337,10 +347,10 @@ function paintSunkenSanctumFloor(): Texture {
   ctx.setLineDash([]);
 
   addPainterlyTooth(ctx, S, 304, 12);
-  return Texture.from(c);
+  return c;
 }
 
-function paintSolarCitadelFloor(): Texture {
+function paintSolarCitadelFloor(): HTMLCanvasElement {
   const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   const rand = mulberry32(404);
@@ -417,10 +427,10 @@ function paintSolarCitadelFloor(): Texture {
   }
 
   addPainterlyTooth(ctx, S, 405, 16);
-  return Texture.from(c);
+  return c;
 }
 
-function paintAstralNebulaFloor(): Texture {
+function paintAstralNebulaFloor(): HTMLCanvasElement {
   const S = 512;
   const [c, ctx] = makeCanvas(S, S);
   const rand = mulberry32(505);
@@ -483,7 +493,7 @@ function paintAstralNebulaFloor(): Texture {
   }
 
   addPainterlyTooth(ctx, S, 506, 12);
-  return Texture.from(c);
+  return c;
 }
 
 // ============================================================================
@@ -592,7 +602,7 @@ function paintOverlay(mapId: MapId): Texture {
 // 3. PERSISTENT COMBAT GROUND DECALS (CRATERS, SCORCH MARKS, FROST, INK)
 // ============================================================================
 
-function paintDecal(kind: DecalKind): Texture {
+function paintDecal(kind: DecalKind): HTMLCanvasElement {
   const S = 160;
   const cx = S / 2;
   const cy = S / 2;
@@ -695,14 +705,14 @@ function paintDecal(kind: DecalKind): Texture {
     }
   }
 
-  return Texture.from(c);
+  return c;
 }
 
 // ============================================================================
 // 4. HIGH-RES (192x192) SHADED & INKED SPIRIT ANIMAL HERO SPRITES (+ CLASS GEAR!)
 // ============================================================================
 
-function paintSpiritSprite(id: SpiritId): Texture {
+function paintSpiritSprite(id: SpiritId): HTMLCanvasElement {
   const S = 192;
   const cx = S / 2;
   const cy = S / 2;
@@ -1288,14 +1298,14 @@ function paintSpiritSprite(id: SpiritId): Texture {
   }
 
   ctx.restore();
-  return Texture.from(c);
+  return c;
 }
 
 // ============================================================================
 // 5. HIGH-RES SHADED & INKED ENEMY & BOSS SPRITES (NO MORE FLAT POLYGONS!)
 // ============================================================================
 
-function paintEnemySprite(key: EnemySpriteKey): Texture {
+function paintEnemySprite(key: EnemySpriteKey): HTMLCanvasElement {
   const isBoss = key.startsWith('boss_');
   const S = isBoss ? 192 : 112;
   const cx = S / 2;
@@ -1733,14 +1743,14 @@ function paintEnemySprite(key: EnemySpriteKey): Texture {
   }
 
   ctx.restore();
-  return Texture.from(c);
+  return c;
 }
 
 // ============================================================================
 // 6. HIGH-RES SHADED & INKED BATTLEFIELD SUMMON SPRITES (BALLISTA, MORTAR, GOLEM...)
 // ============================================================================
 
-function paintSummonSprite(kind: SummonKind): Texture {
+function paintSummonSprite(kind: SummonKind): HTMLCanvasElement {
   const S = 128;
   const cx = S / 2;
   const cy = S / 2;
@@ -1956,7 +1966,7 @@ function paintSummonSprite(kind: SummonKind): Texture {
   }
 
   ctx.restore();
-  return Texture.from(c);
+  return c;
 }
 
 // ============================================================================
@@ -2017,11 +2027,13 @@ function paintSoftGlow(): Texture {
 }
 
 /**
- * Bakes all seamless painted biome floors, parallax overlays, persistent ground decals,
- * and high-DPI shaded/inked character, enemy, boss & summon sprites once on mount.
+ * Returns the cached pure Canvas2D painted sprites, biome floors, decals & summons.
+ * Shared zero-cost between the PixiJS WebGL atlas and the live Classes Skill Demo Player!
  */
-export function buildPainterlyAtlas(): PainterlyAtlas {
-  const floors: Record<MapId, Texture> = {
+export function getPreviewArtCache(): PreviewArtCache {
+  if (sharedPreviewCache) return sharedPreviewCache;
+
+  const floors: Record<MapId, HTMLCanvasElement> = {
     whispering_grove: paintWhisperingGroveFloor(),
     sakura_shrine: paintSakuraShrineFloor(),
     sunken_sanctum: paintSunkenSanctumFloor(),
@@ -2029,22 +2041,14 @@ export function buildPainterlyAtlas(): PainterlyAtlas {
     astral_nebula: paintAstralNebulaFloor(),
   };
 
-  const overlays: Record<MapId, Texture> = {
-    whispering_grove: paintOverlay('whispering_grove'),
-    sakura_shrine: paintOverlay('sakura_shrine'),
-    sunken_sanctum: paintOverlay('sunken_sanctum'),
-    solar_citadel: paintOverlay('solar_citadel'),
-    astral_nebula: paintOverlay('astral_nebula'),
-  };
-
-  const decals: Record<DecalKind, Texture> = {
+  const decals: Record<DecalKind, HTMLCanvasElement> = {
     crater: paintDecal('crater'),
     scorch: paintDecal('scorch'),
     frost: paintDecal('frost'),
     ink: paintDecal('ink'),
   };
 
-  const spirits: Record<SpiritId, Texture> = {
+  const spirits: Record<SpiritId, HTMLCanvasElement> = {
     kori: paintSpiritSprite('kori'),
     mizu: paintSpiritSprite('mizu'),
     volt: paintSpiritSprite('volt'),
@@ -2071,7 +2075,7 @@ export function buildPainterlyAtlas(): PainterlyAtlas {
     'boss_boar',
     'boss_mantis',
   ];
-  const enemies = {} as Record<EnemySpriteKey, Texture>;
+  const enemies = {} as Record<EnemySpriteKey, HTMLCanvasElement>;
   for (const k of enemyKeys) {
     enemies[k] = paintEnemySprite(k);
   }
@@ -2085,9 +2089,62 @@ export function buildPainterlyAtlas(): PainterlyAtlas {
     'sigil',
     'banner',
   ];
-  const summons = {} as Record<SummonKind, Texture>;
+  const summons = {} as Record<SummonKind, HTMLCanvasElement>;
   for (const k of summonKeys) {
     summons[k] = paintSummonSprite(k);
+  }
+
+  sharedPreviewCache = { floors, decals, spirits, enemies, summons };
+  return sharedPreviewCache;
+}
+
+/**
+ * Bakes all seamless painted biome floors, parallax overlays, persistent ground decals,
+ * and high-DPI shaded/inked character, enemy, boss & summon sprites once on mount.
+ */
+export function buildPainterlyAtlas(): PainterlyAtlas {
+  const cache = getPreviewArtCache();
+
+  const floors: Record<MapId, Texture> = {
+    whispering_grove: Texture.from(cache.floors.whispering_grove),
+    sakura_shrine: Texture.from(cache.floors.sakura_shrine),
+    sunken_sanctum: Texture.from(cache.floors.sunken_sanctum),
+    solar_citadel: Texture.from(cache.floors.solar_citadel),
+    astral_nebula: Texture.from(cache.floors.astral_nebula),
+  };
+
+  const overlays: Record<MapId, Texture> = {
+    whispering_grove: paintOverlay('whispering_grove'),
+    sakura_shrine: paintOverlay('sakura_shrine'),
+    sunken_sanctum: paintOverlay('sunken_sanctum'),
+    solar_citadel: paintOverlay('solar_citadel'),
+    astral_nebula: paintOverlay('astral_nebula'),
+  };
+
+  const decals: Record<DecalKind, Texture> = {
+    crater: Texture.from(cache.decals.crater),
+    scorch: Texture.from(cache.decals.scorch),
+    frost: Texture.from(cache.decals.frost),
+    ink: Texture.from(cache.decals.ink),
+  };
+
+  const spirits: Record<SpiritId, Texture> = {
+    kori: Texture.from(cache.spirits.kori),
+    mizu: Texture.from(cache.spirits.mizu),
+    volt: Texture.from(cache.spirits.volt),
+    noctis: Texture.from(cache.spirits.noctis),
+    sylva: Texture.from(cache.spirits.sylva),
+    aurelia: Texture.from(cache.spirits.aurelia),
+  };
+
+  const enemies = {} as Record<EnemySpriteKey, Texture>;
+  for (const k of Object.keys(cache.enemies) as EnemySpriteKey[]) {
+    enemies[k] = Texture.from(cache.enemies[k]);
+  }
+
+  const summons = {} as Record<SummonKind, Texture>;
+  for (const k of Object.keys(cache.summons) as SummonKind[]) {
+    summons[k] = Texture.from(cache.summons[k]);
   }
 
   const paperGrain = paintPaperGrain();

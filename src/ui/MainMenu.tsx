@@ -103,7 +103,7 @@ export function MainMenu({
                 className="truncate text-[8.5px] font-bold tracking-wider uppercase"
                 style={{ color: spirit.hexPrimary }}
               >
-                {spirit.classRole}
+                Change
               </div>
             </div>
           </button>
