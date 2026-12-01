@@ -14,6 +14,7 @@ import { drawBiomeBackdrop, drawBiomeGround } from './biomeRenderer';
 import { drawEnemy } from './enemyRenderer';
 import { drawMapObjects, drawMapTerrain } from './mapFeatureRenderer';
 import { drawSpiritAnimal } from './spiritRenderer';
+import { LumenAtmosphereFilter } from './shaders';
 import { buildPainterlyAtlas, type DecalKind, type PainterlyAtlas } from './textureAtlas';
 
 interface StarFlareFx {
@@ -146,6 +147,8 @@ export class PixiStageRenderer {
   private vignetteSprite: Sprite | null = null;
   private activeFloorMapId: MapId = 'whispering_grove';
 
+  private sceneLayer = new Container();
+  private atmosphereFilter: LumenAtmosphereFilter | null = null;
   private worldLayer = new Container();
   private decalLayer = new Container();
   private glowLayer = new Container();
@@ -246,10 +249,10 @@ export class PixiStageRenderer {
     this.vignetteSprite.height = sh;
     this.vignetteSprite.alpha = 0.82;
 
-    // 1. Hand-painted seamless biome floor + subtle atmospheric sky/landmark detail
-    app.stage.addChild(this.floorTile);
-    app.stage.addChild(this.bgGraphics);
-    app.stage.addChild(this.gridGraphics);
+    // 1. Hand-painted seamless biome floor + subtle atmospheric sky/landmark detail inside sceneLayer
+    this.sceneLayer.addChild(this.floorTile);
+    this.sceneLayer.addChild(this.bgGraphics);
+    this.sceneLayer.addChild(this.gridGraphics);
 
     // 2. World space: persistent combat decals -> zones -> ribbon ink/silk -> articulated entities -> painted sprites -> FX -> popups
     this.worldLayer.addChild(
@@ -263,7 +266,19 @@ export class PixiStageRenderer {
       this.fxGraphics,
       this.popupLayer,
     );
-    app.stage.addChild(this.worldLayer);
+    this.sceneLayer.addChild(this.worldLayer);
+    this.sceneLayer.addChild(this.overlayTile);
+    app.stage.addChild(this.sceneLayer);
+
+    // Single-pass WebGL 2 GLSL Atmospheric Shader (shockwaves, selective bloom, biome refraction, chromatic impact)
+    try {
+      this.atmosphereFilter = new LumenAtmosphereFilter();
+      this.sceneLayer.filterArea = app.screen;
+      this.sceneLayer.filters = [this.atmosphereFilter];
+    } catch {
+      this.atmosphereFilter = null;
+      this.sceneLayer.filters = [];
+    }
 
     // Reusable floating Live Loop-Snap Preview headcount text (zero allocations per frame!)
     this.loopPreviewText = new Text({
@@ -280,8 +295,7 @@ export class PixiStageRenderer {
     this.loopPreviewText.visible = false;
     this.popupLayer.addChild(this.loopPreviewText);
 
-    // 3. Foreground diorama depth: canopy shadows / caustics -> washi paper grain -> cinematic vignette -> joystick/beacons
-    app.stage.addChild(this.overlayTile);
+    // 3. Foreground UI-safe overlays: washi paper grain -> cinematic vignette -> joystick/beacons
     app.stage.addChild(this.grainTile);
     app.stage.addChild(this.vignetteSprite);
     app.stage.addChild(this.stickGraphics);
@@ -401,6 +415,9 @@ export class PixiStageRenderer {
     this.loopPreviewText = null;
     for (const d of this.decals) d.sprite.destroy();
     this.decals = [];
+    this.sceneLayer.filters = [];
+    this.atmosphereFilter?.destroy();
+    this.atmosphereFilter = null;
     this.atlas?.destroy();
     this.atlas = null;
     if (this.app) {
@@ -462,9 +479,11 @@ export class PixiStageRenderer {
       this.spawnBurst(ev.x, ev.y, 0xfde68a, Math.min(34, 14 + ev.hits * 2));
       this.spawnBurst(ev.x, ev.y, ev.color, Math.min(18, 6 + ev.hits));
       this.shake = Math.min(13, 4.5 + ev.hits * 0.85);
+      this.triggerShaderShock(ev.x, ev.y, Math.min(1.05, 0.55 + ev.hits * 0.06), big ? 0.72 : 0.48, 1.45);
       if (big) {
         this.hitStopSec = 0.045;
         this.triggerScreenFlash(ev.color, 0.22);
+        this.triggerShaderChromatic(0.55);
       }
       const comboSuffix = ev.combo > 1 ? `  FLOW ×${ev.combo}` : '';
       this.spawnPopup(ev.x, ev.y - 16, `${ev.finisher.toUpperCase()} ×${ev.hits}${comboSuffix}`, '#fde68a', 15);
@@ -472,6 +491,8 @@ export class PixiStageRenderer {
       this.shake = 15;
       this.hitStopSec = 0.065;
       this.triggerScreenFlash(ev.color, 0.34);
+      this.triggerShaderShock(ev.x, ev.y, 1.15, 0.86, 1.25);
+      this.triggerShaderChromatic(0.85);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 250, color: ev.color, life: 1.05 });
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 150, color: 0xfde047, life: 0.95 });
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 96, color: ev.color, life: 1.15, rot: 0 });
@@ -486,6 +507,8 @@ export class PixiStageRenderer {
       this.hitStopSec = 0.11;
       this.shake = 10;
       this.triggerScreenFlash(0xfde047, 0.28);
+      this.triggerShaderShock(ev.x, ev.y, 0.95, 0.68, 1.5);
+      this.triggerShaderChromatic(0.75);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 135, color: 0xfde047, life: 1.0 });
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 6, maxR: 85, color: 0xe4503f, life: 0.9 });
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 58, color: 0xfde047, life: 1.05, rot: 0.3 });
@@ -495,6 +518,8 @@ export class PixiStageRenderer {
       this.hitStopSec = 0.06;
       this.shake = 13;
       this.triggerScreenFlash(0xfde047, 0.34);
+      this.triggerShaderShock(ev.x, ev.y, 1.1, 0.88, 1.3);
+      this.triggerShaderChromatic(0.7);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 14, maxR: 260, color: 0xfde047, life: 1.1 });
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 170, color: 0xe4503f, life: 0.95 });
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 88, color: 0xfde047, life: 1.15, rot: 0 });
@@ -507,6 +532,8 @@ export class PixiStageRenderer {
       this.hitStopSec = 0.085;
       this.shake = 15;
       this.triggerScreenFlash(0xe4503f, 0.36);
+      this.triggerShaderShock(ev.x, ev.y, 1.18, 0.88, 1.2);
+      this.triggerShaderChromatic(0.92);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 270, color: 0xe4503f, life: 1.1 });
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 92, color: 0xe4503f, life: 1.15, rot: 0.2 });
       this.spawnBurst(ev.x, ev.y, 0xe4503f, 32);
@@ -514,12 +541,16 @@ export class PixiStageRenderer {
     } else if (ev.type === 'blood_pact') {
       this.shake = 11;
       this.triggerScreenFlash(0xe4503f, 0.28);
+      this.triggerShaderShock(ev.x, ev.y, 0.9, 0.65, 1.35);
+      this.triggerShaderChromatic(0.65);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 12, maxR: 210, color: 0xe4503f, life: 1.0 });
       this.spawnBurst(ev.x, ev.y, 0xe4503f, 26);
       this.spawnPopup(ev.x, ev.y - 30, `BLOOD PACT ×${ev.stacks}!`, '#ffb3a7', 16);
     } else if (ev.type === 'greed_bell') {
       this.shake = 10;
       this.triggerScreenFlash(0xfde047, 0.24);
+      this.triggerShaderShock(ev.x, ev.y, 0.85, 0.68, 1.3);
+      this.triggerShaderChromatic(0.45);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 12, maxR: 220, color: 0xfde047, life: 1.0 });
       this.spawnBurst(ev.x, ev.y, 0xfde047, 26);
       this.spawnPopup(
@@ -533,6 +564,8 @@ export class PixiStageRenderer {
       this.hitStopSec = 0.09;
       this.shake = 16;
       this.triggerScreenFlash(0xfde047, 0.38);
+      this.triggerShaderShock(this.camX, this.camY, 1.2, 0.92, 1.15);
+      this.triggerShaderChromatic(0.7);
       this.spawnPopup(this.camX, this.camY - 60, `${ev.realmName.toUpperCase()} CONQUERED!`, '#fef08a', 20);
     } else if (ev.type === 'enemy_cleansed') {
       this.spawnBurst(ev.x, ev.y, ev.color, ev.isBoss ? 36 : 11);
@@ -549,6 +582,8 @@ export class PixiStageRenderer {
         this.shake = 15;
         this.hitStopSec = 0.06;
         this.triggerScreenFlash(0xfde047, 0.3);
+        this.triggerShaderShock(ev.x, ev.y, 1.15, 0.85, 1.2);
+        this.triggerShaderChromatic(0.85);
         this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 135, color: 0xffffff, life: 0.9 });
         this.starFlares.push({ x: ev.x, y: ev.y, maxR: 92, color: 0xfde047, life: 1.2, rot: 0.4 });
         this.spawnPopup(ev.x, ev.y - 24, 'BOSS CLEANSED!', '#fde68a', 18);
@@ -568,6 +603,8 @@ export class PixiStageRenderer {
     } else if (ev.type === 'player_hit') {
       this.shake = 7;
       this.triggerScreenFlash(0xfb7185, 0.22);
+      this.triggerShaderShock(ev.x, ev.y, 0.52, 0.36, 1.7);
+      this.triggerShaderChromatic(0.68);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: 62, color: 0xfb7185, life: 0.9 });
     } else if (ev.type === 'biome_shift') {
       this.spawnPopup(this.camX, this.camY - 90, `✦ ${ev.biomeName.toUpperCase()} ✦`, '#bae6fd', 16);
@@ -576,6 +613,7 @@ export class PixiStageRenderer {
     } else if (ev.type === 'shrine_activated') {
       this.shake = 11;
       this.triggerScreenFlash(ev.color, 0.24);
+      this.triggerShaderShock(ev.x, ev.y, 0.85, 0.66, 1.35);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 16, maxR: 240, color: ev.color, life: 1 });
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 145, color: 0xfde047, life: 0.9 });
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 78, color: 0xfde047, life: 1.1, rot: 0.2 });
@@ -593,11 +631,27 @@ export class PixiStageRenderer {
       this.shake = 13;
       this.hitStopSec = 0.05;
       this.triggerScreenFlash(0xfde047, 0.28);
+      this.triggerShaderShock(ev.x, ev.y, 1.0, 0.78, 1.3);
+      this.triggerShaderChromatic(0.55);
       this.shockwaves.push({ x: ev.x, y: ev.y, r: 18, maxR: 310, color: 0xfde047, life: 1.1 });
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 94, color: 0xfde047, life: 1.2, rot: 0 });
       this.spawnBurst(ev.x, ev.y, 0xfde047, 36);
       this.spawnPopup(ev.x, ev.y - 34, `★ ${ev.title.toUpperCase()} ★`, '#fde047', 18);
     }
+  }
+
+  private triggerShaderShock(wx: number, wy: number, strength: number, maxRadius = 0.62, speed = 1.35): void {
+    if (this.reducedMotion || !this.atmosphereFilter || !this.app) return;
+    const w = Math.max(1, this.app.screen.width);
+    const h = Math.max(1, this.app.screen.height);
+    const sx = w / 2 + (wx - this.camX) * this.camZoom;
+    const sy = h / 2 + (wy - this.camY) * this.camZoom;
+    this.atmosphereFilter.triggerShockwave(sx / w, sy / h, strength, maxRadius, speed);
+  }
+
+  private triggerShaderChromatic(amount: number): void {
+    if (this.reducedMotion || !this.atmosphereFilter) return;
+    this.atmosphereFilter.triggerChromatic(amount);
   }
 
   private triggerScreenFlash(color: number, alpha: number): void {
@@ -652,6 +706,21 @@ export class PixiStageRenderer {
     const biome = getMapDefinition(state.mapId);
     this.currentBgColor = lerpColor(this.currentBgColor, biome.bgEdge, Math.min(1, dt * 1.6));
     this.app.renderer.background.color = this.currentBgColor;
+
+    // Keep single-pass WebGL 2 Atmospheric GLSL Shader synced with live viewport & gameplay drama
+    if (this.atmosphereFilter) {
+      this.sceneLayer.filterArea = this.app.screen;
+      const hpRatio = state.phase === 'menu' ? 1 : state.player.hp / Math.max(1, state.player.maxHp);
+      this.atmosphereFilter.update({
+        dt,
+        time: this.time,
+        mapId: state.mapId,
+        aspect: w / Math.max(1, h),
+        feverActive: state.phase !== 'menu' && state.feverSec > 0,
+        hpRatio,
+        reducedMotion: this.reducedMotion,
+      });
+    }
 
     // Keep full-screen painterly TilingSprites & vignette sized to live viewport + synced to biome!
     if (this.atlas && this.floorTile && this.overlayTile && this.grainTile && this.vignetteSprite) {

@@ -706,4 +706,73 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(run.phase).toBe('playing');
     expect(run.endlessMode).toBe(true);
   });
+
+  it('emits distinct class combat foley sfx events (slash, ballista, slam, explosion, ice, electric)', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const heard = new Set<string>();
+    const detach = engine.events.on('sfx', (ev) => {
+      heard.add(ev.kind);
+    });
+
+    // Kori -> katana 'slash'
+    const kori = engine.startRun('kori');
+    kori.player.hp = 999;
+    kori.player.maxHp = 999;
+    kori.enemies[0].x = 50;
+    kori.enemies[0].y = 0;
+    for (let i = 0; i < 30; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(heard.has('slash')).toBe(true);
+
+    // Noctis -> Ballista 'ballista'
+    const noctis = engine.startRun('noctis');
+    noctis.player.hp = 999;
+    noctis.player.maxHp = 999;
+    noctis.enemies[0].x = 100;
+    noctis.enemies[0].y = 0;
+    noctis.enemies[0].hp = 400;
+    for (let i = 0; i < 30; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(heard.has('ballista')).toBe(true);
+
+    // Sylva -> Earth Crater 'slam'
+    const sylva = engine.startRun('sylva');
+    sylva.player.hp = 999;
+    sylva.player.maxHp = 999;
+    sylva.skills.sylva_shockwave = 2;
+    sylva.enemies[0].x = 70;
+    sylva.enemies[0].y = 0;
+    for (let i = 0; i < 45; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(heard.has('slam')).toBe(true);
+
+    // Aurelia -> Meteor/Fireball 'explosion'
+    const aurelia = engine.startRun('aurelia');
+    aurelia.player.hp = 999;
+    aurelia.player.maxHp = 999;
+    aurelia.skills.aurelia_pillars = 2;
+    aurelia.enemies[0].x = 120;
+    aurelia.enemies[0].y = 0;
+    for (let i = 0; i < 55; i++) {
+      if (aurelia.phase === 'draft' && aurelia.draftChoices.length > 0) engine.pickDraftChoice(aurelia.draftChoices[0].skillId);
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(heard.has('explosion')).toBe(true);
+
+    // Mizu -> Cryo 'ice' & Volt -> Railgun/EMP 'electric'
+    const mizu = engine.startRun('mizu');
+    mizu.player.hp = 999;
+    mizu.player.maxHp = 999;
+    mizu.ultimateCharge = 1;
+    engine.triggerUltimate();
+    expect(heard.has('ice')).toBe(true);
+
+    const volt = engine.startRun('volt');
+    volt.player.hp = 999;
+    volt.player.maxHp = 999;
+    volt.skills.volt_railgun = 2;
+    volt.enemies[0].x = 110;
+    volt.enemies[0].y = 0;
+    for (let i = 0; i < 40; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(heard.has('electric')).toBe(true);
+
+    detach();
+  });
 });

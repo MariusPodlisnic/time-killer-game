@@ -142,7 +142,9 @@ export function App() {
             playing: r.phase === 'playing',
             flowCombo: r.flowCombo,
             bossActive: r.enemies.some((e) => e.kind === 'boss'),
+            bossPhase2: r.enemies.some((e) => e.kind === 'boss' && e.bossPhase === 2),
             feverActive: r.feverSec > 0,
+            mapId: r.mapId,
           });
           if (r.phase === 'playing') {
             setRunSnap({ ...r });

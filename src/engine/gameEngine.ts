@@ -1167,6 +1167,17 @@ export class LumenWeaveEngine {
       life: duration,
       maxLife: duration,
     });
+    if (kind === 'melee_arc' || kind === 'x_slash' || kind === 'falling_sword') {
+      this.events.emit({ type: 'sfx', kind: 'slash' });
+    } else if (kind === 'earth_crater') {
+      this.events.emit({ type: 'sfx', kind: 'slam' });
+    } else if (kind === 'ice_shatter') {
+      this.events.emit({ type: 'sfx', kind: 'ice' });
+    } else if (kind === 'meteor_drop' || kind === 'fire_blast') {
+      this.events.emit({ type: 'sfx', kind: 'explosion' });
+    } else if (kind === 'rail_beam' || kind === 'emp_grid') {
+      this.events.emit({ type: 'sfx', kind: 'electric' });
+    }
   }
 
   private spawnSummon(
@@ -1320,6 +1331,7 @@ export class LumenWeaveEngine {
           if (s.cd <= 0) {
             s.cd = (s.evolved ? 0.45 : 0.72) * cdr;
             s.recoil = 1;
+            this.events.emit({ type: 'sfx', kind: 'ballista' });
             const shots = s.evolved || s.overchargedSec > 0 ? [-0.09, 0.09] : [0];
             for (const off of shots) {
               const a = s.aimAngle + off;
@@ -1349,6 +1361,7 @@ export class LumenWeaveEngine {
         if (target && s.cd <= 0) {
           s.cd = (s.evolved ? 1.05 : 1.65) * cdr;
           s.recoil = 1;
+          this.events.emit({ type: 'sfx', kind: 'ballista' });
           const a = Math.atan2(target.y - s.y, target.x - s.x);
           s.aimAngle = a;
           this.run.projectiles.push({

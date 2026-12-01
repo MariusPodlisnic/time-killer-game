@@ -678,7 +678,10 @@ export interface RunState {
   draftChoices: DraftChoice[];
 }
 
+export type CombatSfxKind = 'slash' | 'ballista' | 'explosion' | 'ice' | 'electric' | 'slam';
+
 export type GameEvent =
+  | { type: 'sfx'; kind: CombatSfxKind }
   | { type: 'loop_snap'; x: number; y: number; poly: Vec2[]; hits: number; combo: number; color: number; finisher: string }
   | { type: 'ultimate_cast'; x: number; y: number; name: string; color: number }
   | { type: 'dash'; x: number; y: number; dirX: number; dirY: number; color: number }
