@@ -444,7 +444,13 @@ export class SynthEngine {
         this.templeBell(0.14);
         this.chord([0, 2, 4, 6, 8, 9], 0.14);
       } else if (ev.type === 'gem_pickup') {
-        this.gemCascade(ev.kind === 'essence');
+        this.gemCascade(ev.kind === 'essence' || ev.kind === 'shard');
+      } else if (ev.type === 'ward_block') {
+        if (ev.kind === 'smoke') {
+          this.silkWhoosh(0.13);
+        } else {
+          this.templeBell(0.14);
+        }
       } else if (ev.type === 'player_hit') {
         this.playPlayerHit();
       } else if (ev.type === 'boss_spawn') {

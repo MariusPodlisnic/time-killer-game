@@ -1,132 +1,251 @@
 import type { SkillDefinition, SkillId, SpiritId } from '../core/types';
 
 export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
-  // ======================== 1. KORI — BLADE DANCER (9) ========================
-  kori_pounce: {
-    id: 'kori_pounce',
+  // ======================== 1. KORI — ASSASSIN (15 SKILLS · 3 PILLARS) ========================
+  // --- PILLAR 1: MELEE SLASH WEAPONS ---
+  kori_twinfang: {
+    id: 'kori_twinfang',
     spiritId: 'kori',
-    name: 'Crescent Katana',
+    category: 'Melee',
+    name: 'Twin-Fang Slash',
     tag: 'MELEE',
     color: '#38bdf8',
     maxLevel: 5,
-    evolutionName: 'Twin Moon Iaido',
-    evolutionDesc: 'Awakened: Sweeps colossal twin 200° steel-aurora katana arcs branding every foe!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Sweeps a wide 145° melee katana arc around Kori with crisp sword-smear & Shadow Marks.'
-        : `Wider, faster katana cleave arcs with heavier melee steel impact (Lv.${lv + 1}).`,
+    evolutionName: 'Eclipse Fang',
+    evolutionDesc: 'Awakened: 6-slash front & back flurry; every strike applies a Shadow Mark!',
+    describe: (lv) => {
+      if (lv === 0) return 'Every 0.9s, unleashes a rapid 2-hit crescent slash ahead. Final hit applies 1 Shadow Mark.';
+      if (lv === 1) return 'Adds backward slash on hit 2 + wider crescent arc.';
+      if (lv === 2) return '3-slash front & back flurry with heavier steel damage.';
+      if (lv === 3) return '4-slash rapid flurry + extended cleave reach.';
+      return 'Full 5-slash sweeping flurry applying Shadow Marks on combo finisher.';
+    },
   },
-  kori_foxfire: {
-    id: 'kori_foxfire',
+  kori_flicker: {
+    id: 'kori_flicker',
     spiritId: 'kori',
-    name: 'Phantom Kunai',
-    tag: 'DAGGER',
-    color: '#67e8f9',
-    maxLevel: 5,
-    evolutionName: 'Nine-Blade Storm',
-    evolutionDesc: 'Awakened: 6 spectral blades orbit Kori & fire relentless homing kunai that brand targets!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Orbiting spectral blades circle Kori and fire rapid homing kunai that apply Shadow Mark.'
-        : `+1 orbiting blade (${lv + 2} total) with faster kunai volleys & bleed burn.`,
-  },
-  kori_mirage: {
-    id: 'kori_mirage',
-    spiritId: 'kori',
-    name: 'Shadow Clone',
-    tag: 'CLONE',
-    color: '#f472b6',
-    maxLevel: 5,
-    evolutionName: 'Phantom Pack',
-    evolutionDesc: 'Awakened: Drops shadow fox decoys every 1.5s that lure waves & detonate in shuriken blasts!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Leaves a glowing decoy Fox Clone that lures shadows inward, then explodes in blades.'
-        : `Faster Shadow Clones with huge starburst detonation radius (Lv.${lv + 1}).`,
-  },
-  kori_blink: {
-    id: 'kori_blink',
-    spiritId: 'kori',
-    name: 'Iaijutsu Flash-Cut',
+    category: 'Melee',
+    name: 'Shadow Flicker',
     tag: 'BLITZ',
     color: '#e879f9',
     maxLevel: 5,
-    evolutionName: 'Nine-Step Execution',
-    evolutionDesc: 'Awakened: Chains 10 anime diagonal X-slashes across the battlefield detonating all Marks!',
+    evolutionName: 'Phantom Tempest',
+    evolutionDesc: 'Awakened: Blinks across 12 marked foes with instant Mark detonation on every kill!',
     describe: (lv) =>
       lv === 0
-        ? 'Flashes between enemies carving glowing diagonal X-cuts & detonating Shadow Marks.'
-        : `+1 Flash-Cut chain target (${lv + 4} foes) with heavier execution damage.`,
+        ? 'Every 2.5s, shadow-blinks across the 3 nearest foes (prioritizing Marked targets).'
+        : `Up to ${Math.min(10, 3 + (lv + 1) * 2 - 1)} blinks, faster CD, refreshes bounces on Marked kill.`,
   },
-  kori_chakram: {
-    id: 'kori_chakram',
+  kori_vortex: {
+    id: 'kori_vortex',
     spiritId: 'kori',
-    name: 'Twin Shuriken',
+    category: 'Melee',
+    name: 'Blade Vortex',
+    tag: 'AURA',
+    color: '#f43f5e',
+    maxLevel: 5,
+    evolutionName: 'Crimson Waltz',
+    evolutionDesc: 'Awakened: Twin counter-rotating blade rings shredding enemies, bullets & armor nonstop!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Spinning ring of spectral slashes shreds foes in melee range every 0.3s.'
+        : `Wider vortex, faster tick rate, pushes foes back & strips armor (+20% dmg taken) (Lv.${lv + 1}).`,
+  },
+  kori_guillotine: {
+    id: 'kori_guillotine',
+    spiritId: 'kori',
+    category: 'Melee',
+    name: 'Guillotine Crescent',
+    tag: 'WAVE',
+    color: '#c084fc',
+    maxLevel: 5,
+    evolutionName: "Reaper's Verdict",
+    evolutionDesc: 'Awakened: Twin colossal shadow waves dealing +75% per Mark & cleaving bosses!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 3s, fires a huge vertical shadow-wave at the highest-HP enemy (+50% dmg per Mark & detonates).'
+        : `Wider crescent wave with heavier +50%/Mark execution scaling & faster CD (Lv.${lv + 1}).`,
+  },
+
+  // --- PILLAR 2: KUNAI WEAPONS (4) ---
+  kori_kunai: {
+    id: 'kori_kunai',
+    spiritId: 'kori',
+    category: 'Kunai',
+    name: 'Razor Kunai',
+    tag: 'DAGGER',
+    color: '#67e8f9',
+    maxLevel: 5,
+    evolutionName: 'Thousand Needles',
+    evolutionDesc: 'Awakened: Relentless 10-kunai razor stream with +35% crit & piercing Shadow Marks!',
+    describe: (lv) => {
+      const counts = [1, 2, 4, 6, 8];
+      const next = counts[Math.min(4, lv)];
+      return lv === 0
+        ? 'Fires a continuous stream of high-velocity kunai straight ahead.'
+        : `Fires ${next} fanning kunai with +2 pierce & +25% crit chance.`;
+    },
+  },
+  kori_ricochet: {
+    id: 'kori_ricochet',
+    spiritId: 'kori',
+    category: 'Kunai',
+    name: 'Ricochet Kunai',
+    tag: 'BOUNCE',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Pinball Executioner',
+    evolutionDesc: 'Awakened: Launches 3 heavy kunai with 16 bounces & +15% damage per bounce!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Heavy kunai bounces between Marked foes & screen edges, gaining +10% dmg per bounce.'
+        : `Up to ${Math.min(12, 4 + (lv + 1) * 2)} bounces prioritizing Marked targets (+10% dmg/bounce).`,
+  },
+  kori_yoyo: {
+    id: 'kori_yoyo',
+    spiritId: 'kori',
+    category: 'Kunai',
+    name: 'Spiral Return',
     tag: 'BOOMERANG',
     color: '#a5f3fc',
     maxLevel: 5,
-    evolutionName: 'Eclipse Shurikens',
-    evolutionDesc: 'Awakened: Throws 4 oversized spinning aurora shurikens boomerang-slicing crowds twice!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Hurls spinning 4-blade shurikens that pierce outward & whip back through flocks.'
-        : `Extra returning shurikens with wider spinning blades (Lv.${lv + 1}).`,
+    evolutionName: 'Venom Gyre',
+    evolutionDesc: 'Awakened: 20 returning kunai pulling waves inward & branding everything twice!',
+    describe: (lv) => {
+      const ring = [6, 8, 10, 13, 16][Math.min(4, lv)];
+      return lv === 0
+        ? 'Every 2.2s, fires 6 kunai in a circle that pause & snap back to you, piercing twice.'
+        : `Fires ${ring} kunai, pulls small foes inward on return & Marks foes pierced twice.`;
+    },
   },
-  kori_starfall: {
-    id: 'kori_starfall',
+  kori_caltrops: {
+    id: 'kori_caltrops',
     spiritId: 'kori',
-    name: 'Moon Execution',
-    tag: 'EXECUTE',
-    color: '#fde047',
+    category: 'Kunai',
+    name: 'Caltrop Scatter',
+    tag: 'TRAP',
+    color: '#f472b6',
     maxLevel: 5,
-    evolutionName: 'Heavenly Guillotine',
-    evolutionDesc: 'Awakened: Plunges 3 colossal spectral falling greatswords straight into elites & bosses!',
+    evolutionName: 'Shadow Minefield',
+    evolutionDesc: 'Awakened: Massive razor fields slowing 55% & auto-detonating Shadow Marks!',
     describe: (lv) =>
       lv === 0
-        ? 'Calls down a giant vertical spectral sword straight into the toughest nearby enemy!'
-        : `Heavier execution greatsword strikes with massive boss-melting impact (Lv.${lv + 1}).`,
+        ? 'Drops spiked shadow-kunai behind you as you run, slowing foes 40% & applying Marks.'
+        : `Larger caltrop clusters, longer ground duration & faster Mark ticks (Lv.${lv + 1}).`,
   },
-  kori_whirl: {
-    id: 'kori_whirl',
+
+  // --- PILLAR 3: SHADOW MARK ENGINE & CLONES (4) ---
+  kori_unseen: {
+    id: 'kori_unseen',
     spiritId: 'kori',
-    name: 'Bladestorm Dash',
-    tag: 'SPIN',
-    color: '#bae6fd',
+    category: 'Marks',
+    name: 'Mark of the Unseen',
+    tag: 'CURSE',
+    color: '#a855f7',
     maxLevel: 5,
-    evolutionName: 'Tempest Katana',
-    evolutionDesc: 'Awakened: Unleashes rapid 360° dual-ring katana spins shredding everything around Kori!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Periodically erupts in a full 360° spinning katana cyclone slicing nearby shadows.'
-        : `Larger, faster 360° Bladestorm spins with bonus crit chance (Lv.${lv + 1}).`,
+    evolutionName: 'Eclipsed Sight',
+    evolutionDesc: 'Awakened: Brands 16 foes, slows 30% & amplifies critical damage by +55%!',
+    describe: (lv) => {
+      const targets = [3, 5, 7, 10, 12][Math.min(4, lv)];
+      return lv === 0
+        ? 'Every 1.5s, brands the 3 closest unmarked foes (elites/bosses first) for 5s.'
+        : `Brands ${targets} foes at once, slows them 20% & adds +30% crit damage taken.`;
+    },
   },
-  kori_fan: {
-    id: 'kori_fan',
+  kori_detonation: {
+    id: 'kori_detonation',
     spiritId: 'kori',
-    name: 'Kunai Barrage',
-    tag: 'VOLLEY',
-    color: '#f9a8d4',
+    category: 'Marks',
+    name: 'Umbral Detonation',
+    tag: 'EXPLODE',
+    color: '#e4503f',
     maxLevel: 5,
-    evolutionName: 'Thousand Needles',
-    evolutionDesc: 'Awakened: Fires a sweeping 9-kunai fan piercing entire lines & applying Shadow Marks!',
+    evolutionName: 'Chain Cataclysm',
+    evolutionDesc: 'Awakened: Colossal shadow blasts spreading 4 fresh Marks across entire waves!',
     describe: (lv) =>
       lv === 0
-        ? 'Throws a razor cone of aurora kunai straight ahead piercing through shadows.'
-        : `+1 Kunai dagger per fan with faster volley recharge (Lv.${lv + 1}).`,
+        ? 'Marked foes explode on death or after 5 hits, blasting nearby enemies.'
+        : `Bigger explosion radius & spreads fresh Shadow Marks to ${lv >= 3 ? 3 : 2} survivors (Lv.${lv + 1}).`,
   },
-  kori_flare: {
-    id: 'kori_flare',
+  kori_mimic: {
+    id: 'kori_mimic',
     spiritId: 'kori',
-    name: 'Nine-Tail Execution',
-    tag: 'LOOP',
-    color: '#fde047',
+    category: 'Marks',
+    name: 'Shadow Mimic',
+    tag: 'CLONE',
+    color: '#d946ef',
     maxLevel: 5,
-    evolutionName: 'Supernova Kitsune',
-    evolutionDesc: 'Awakened: Every Loop-Snap detonates all Marks in X-cuts, fires 10 kunai & heals +12 HP!',
+    evolutionName: 'Legion of Four',
+    evolutionDesc: 'Awakened: Up to 4 Shadow Clones copying slashes & kunai at 75% power & exploding!',
     describe: (lv) =>
       lv === 0
-        ? 'Loop-Snaps detonate every Shadow Mark on screen, launch homing kunai & heal +5 HP.'
-        : `Longer ribbon, deadlier Mark detonations & +2 kunai per snap (Lv.${lv + 1}).`,
+        ? 'Every 6s, spawns an untargetable Shadow Clone for 4s that copies your slashes & kunai at 50% dmg.'
+        : `Up to ${lv >= 3 ? 3 : 2} active clones, longer duration & clones explode when expiring (Lv.${lv + 1}).`,
+  },
+  kori_chains: {
+    id: 'kori_chains',
+    spiritId: 'kori',
+    category: 'Marks',
+    name: 'Chain of Shadows',
+    tag: 'TETHER',
+    color: '#818cf8',
+    maxLevel: 5,
+    evolutionName: 'Soul Web',
+    evolutionDesc: 'Awakened: Links 14 Marked foes sharing 55% damage with lethal shadow burn!',
+    describe: (lv) => {
+      const maxLinks = [4, 5, 7, 8, 10][Math.min(4, lv)];
+      return lv === 0
+        ? 'Links up to 4 Marked enemies; damage to one is shared at 40% to all linked foes.'
+        : `Links up to ${maxLinks} Marked foes, adds continuous shadow DoT & slows tethered enemies.`;
+    },
+  },
+  // --- PILLAR 4: DEFENSIVE & SUSTAIN TECHNIQUES (3) ---
+  kori_smoke: {
+    id: 'kori_smoke',
+    spiritId: 'kori',
+    category: 'Defense',
+    name: 'Smoke Bomb Veil',
+    tag: 'CLOAK',
+    color: '#94a3b8',
+    maxLevel: 5,
+    evolutionName: 'Phantom Vanish',
+    evolutionDesc: 'Awakened: Drops huge blinding smoke clouds every 2.8s with 2.2s phase-cloak & +12 HP heal!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Drops a blinding smoke cloud when crowded, wiping bullets, slowing foes 55% & granting 1s phase-cloak.'
+        : `Larger smoke cloud, faster recharge, longer phase-cloak (${(1.0 + lv * 0.2).toFixed(1)}s) & escape speed burst.`,
+  },
+  kori_ward: {
+    id: 'kori_ward',
+    spiritId: 'kori',
+    category: 'Defense',
+    name: 'Phantom Substitution',
+    tag: 'SHIELD',
+    color: '#34d399',
+    maxLevel: 5,
+    evolutionName: 'Shadow Aegis',
+    evolutionDesc: 'Awakened: Up to 4 orbiting Substitution shields, +22% dodge & heals +10 HP on block!',
+    describe: (lv) => {
+      const charges = lv >= 3 ? 3 : lv >= 1 ? 2 : 1;
+      return lv === 0
+        ? 'Orbiting Shadow Substitute blocks 1 incoming hit completely, knocking foes back & wiping bullets.'
+        : `Up to ${charges} block charges, faster regen, +${6 + lv * 3}% passive dodge & heals on block.`;
+    },
+  },
+  kori_siphon: {
+    id: 'kori_siphon',
+    spiritId: 'kori',
+    category: 'Defense',
+    name: 'Soul Siphon Brand',
+    tag: 'SIPHON',
+    color: '#fbbf24',
+    maxLevel: 5,
+    evolutionName: 'Crimson Harvest',
+    evolutionDesc: 'Awakened: 45% Shadow Shard drop rate, up to 8 speed/haste stacks & huge XP pull!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Marked foes have 15% chance on hit to drop Shadow Shards healing 1–2 HP & pulling XP gems.'
+        : `Higher drop rate (${15 + lv * 5}%) & stacking move + attack speed buff per shard picked up.`,
   },
 
   // ======================== 2. SYLVA — WARDEN WARRIOR (9) ========================

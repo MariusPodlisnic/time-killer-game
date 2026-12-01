@@ -54,16 +54,22 @@ export interface MilestoneDefinition {
 }
 
 export type SkillId =
-  // Kori — Blade Dancer / Assassin (9)
-  | 'kori_foxfire'
-  | 'kori_mirage'
-  | 'kori_pounce'
-  | 'kori_flare'
-  | 'kori_starfall'
-  | 'kori_blink'
-  | 'kori_chakram'
-  | 'kori_whirl'
-  | 'kori_fan'
+  // Kori — Assassin (15: 4 Melee · 4 Kunai · 4 Shadow Marks · 3 Defense)
+  | 'kori_twinfang'
+  | 'kori_flicker'
+  | 'kori_vortex'
+  | 'kori_guillotine'
+  | 'kori_kunai'
+  | 'kori_ricochet'
+  | 'kori_yoyo'
+  | 'kori_caltrops'
+  | 'kori_unseen'
+  | 'kori_detonation'
+  | 'kori_mimic'
+  | 'kori_chains'
+  | 'kori_smoke'
+  | 'kori_ward'
+  | 'kori_siphon'
   // Mizu — Cryomancer / Tide Mage (9)
   | 'mizu_tidal'
   | 'mizu_lotus'
@@ -185,6 +191,8 @@ export interface SkillDefinition {
   id: SkillId;
   /** If set, this ability belongs exclusively to that Spirit Animal */
   spiritId?: SpiritId;
+  /** Optional class kit pillar category (e.g. 'Melee', 'Kunai', 'Marks') */
+  category?: string;
   name: string;
   tag: string;
   color: string;
@@ -342,8 +350,12 @@ export interface EnemyEntity {
   soakedSec: number;
   burnSec: number;
   burnDps: number;
-  /** Kori Blade-Dancer Shadow Mark duration */
+  /** Kori Assassin Shadow Mark duration, stacks (1..5), hit counter & debuffs */
   markSec?: number;
+  markStacks?: number;
+  markHits?: number;
+  armorShredSec?: number;
+  markSlowSec?: number;
   /** Volt Storm-Artificer Static Charge stacks (pops at 3!) */
   staticStacks?: number;
   xpValue: number;
@@ -389,13 +401,29 @@ export interface ProjectileEntity {
   explodeR?: number;
   frostShatter?: boolean;
   appliesMark?: boolean;
+  /** Extra crit chance on this projectile (e.g. Razor Kunai +25%) */
+  critBonus?: number;
+  /** Bounces off viewport boundaries and prioritizes Marked foes (Ricochet Kunai) */
+  screenBounce?: boolean;
+  bounceDmgStep?: number;
+  /** Spiral Return / Yo-Yo Kunai state machine */
+  yoyoPhase?: 'out' | 'pause' | 'return';
+  yoyoTimer?: number;
+  yoyoPull?: boolean;
+  yoyoHitIds?: number[];
+  /** Guillotine Crescent: +50% dmg per Shadow Mark & instant detonation */
+  guillotineBonus?: boolean;
+  /** Homing Needle Swarm: hunts Marked foes, splits & extends mark duration */
+  targetMarkedOnly?: boolean;
+  splitOnHit?: boolean;
+  extendMarkSec?: number;
 }
 
 export interface GemEntity {
   id: number;
   x: number;
   y: number;
-  kind: 'xp' | 'essence';
+  kind: 'xp' | 'essence' | 'shard';
   value: number;
   magnetized: boolean;
 }
@@ -478,7 +506,7 @@ export interface StarTotem {
 
 export interface ActiveZone {
   id: number;
-  kind: 'vortex' | 'thunderCage' | 'garden' | 'gravity' | 'fireVortex' | 'blizzard';
+  kind: 'vortex' | 'thunderCage' | 'garden' | 'gravity' | 'fireVortex' | 'blizzard' | 'caltrops' | 'smoke';
   x: number;
   y: number;
   vx?: number;
@@ -671,11 +699,17 @@ export interface RunState {
   summons: SummonEntity[];
   spellFx: SpellFxEntity[];
   arcs: LightningArc[];
+  shadowLinks: Array<{ x1: number; y1: number; x2: number; y2: number; life: number }>;
   skyBolts: SkyBoltFx[];
   beams: RotatingBeam[];
   furyGauge: number; // 0..1 Warrior Fury / Class meter
   arcaneCastCount: number;
   commandTargetId: number | null;
+  shadowShardStacks: number; // Kori Soul Siphon Brand stacking move/attack speed buff
+  shadowShardSec: number;
+  wardCharges: number; // Kori Phantom Substitution active damage-blocking charges
+  wardMaxCharges: number;
+  smokeCloakSec: number; // Kori Smoke Bomb Veil brief phase-cloak invulnerability + speed
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
   orbitAngle: number;
@@ -702,8 +736,9 @@ export type GameEvent =
   | { type: 'chest_opened'; x: number; y: number }
   | { type: 'shockwave'; x: number; y: number; maxR: number; color: number }
   | { type: 'burst'; x: number; y: number; color: number; count: number }
+  | { type: 'ward_block'; x: number; y: number; kind: 'substitute' | 'smoke' | 'evade' }
   | { type: 'player_hit'; x: number; y: number }
-  | { type: 'gem_pickup'; kind: 'xp' | 'essence' }
+  | { type: 'gem_pickup'; kind: 'xp' | 'essence' | 'shard' }
   | { type: 'level_up'; level: number }
   | { type: 'biome_shift'; biomeName: string }
   | { type: 'boss_spawn'; name: string }

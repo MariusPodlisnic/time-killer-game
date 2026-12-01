@@ -43,15 +43,21 @@ export interface JoystickInput {
 
 function createZeroSkills(): Record<SkillId, number> {
   return {
-    kori_foxfire: 0,
-    kori_mirage: 0,
-    kori_pounce: 0,
-    kori_flare: 0,
-    kori_starfall: 0,
-    kori_blink: 0,
-    kori_chakram: 0,
-    kori_whirl: 0,
-    kori_fan: 0,
+    kori_twinfang: 0,
+    kori_flicker: 0,
+    kori_vortex: 0,
+    kori_guillotine: 0,
+    kori_kunai: 0,
+    kori_ricochet: 0,
+    kori_yoyo: 0,
+    kori_caltrops: 0,
+    kori_unseen: 0,
+    kori_detonation: 0,
+    kori_mimic: 0,
+    kori_chains: 0,
+    kori_smoke: 0,
+    kori_ward: 0,
+    kori_siphon: 0,
     mizu_tidal: 0,
     mizu_lotus: 0,
     mizu_dragon: 0,
@@ -153,6 +159,26 @@ export class LumenWeaveEngine {
   private cdUltTick = 0;
   private perfectDodgeUsedThisDash = false;
   private previewTickAccum = 0;
+
+  // Dedicated Kori Assassin 15-skill timers & Shadow Mark engine state
+  private cdKoriTwinFang = 0.25;
+  private cdKoriFlicker = 1.6;
+  private cdKoriVortex = 0.2;
+  private cdKoriGuillotine = 2.0;
+  private cdKoriSmoke = 0;
+  private cdKoriWardRegen = 0;
+  private cdKoriKunai = 0.45;
+  private cdKoriRicochet = 1.2;
+  private cdKoriYoyo = 1.5;
+  private cdKoriUnseen = 0.9;
+  private cdKoriMimic = 3.2;
+  private cdKoriChains = 0.35;
+  private caltropDistAccum = 0;
+  private lastCaltropX = 0;
+  private lastCaltropY = 0;
+  private koriComboQueue: Array<{ delay: number; back: boolean; applyMark: boolean; rad: number; arc: number; dmg: number; color: number }> = [];
+  private linkedMarkedIds = new Set<number>();
+  private markChainDepth = 0;
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -315,6 +341,24 @@ export class LumenWeaveEngine {
     this.cdUltTick = 0;
     this.perfectDodgeUsedThisDash = false;
     this.previewTickAccum = 0;
+    this.cdKoriTwinFang = 0.22;
+    this.cdKoriFlicker = 1.5;
+    this.cdKoriVortex = 0.2;
+    this.cdKoriGuillotine = 1.9;
+    this.cdKoriSmoke = 0;
+    this.cdKoriWardRegen = 0;
+    this.cdKoriKunai = 0.42;
+    this.cdKoriRicochet = 1.1;
+    this.cdKoriYoyo = 1.4;
+    this.cdKoriUnseen = 0.8;
+    this.cdKoriMimic = 2.8;
+    this.cdKoriChains = 0.3;
+    this.caltropDistAccum = 0;
+    this.lastCaltropX = 0;
+    this.lastCaltropY = 0;
+    this.koriComboQueue = [];
+    this.linkedMarkedIds.clear();
+    this.markChainDepth = 0;
 
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
@@ -757,8 +801,17 @@ export class LumenWeaveEngine {
       if (this.run.flowTimerSec <= 0) this.run.flowCombo = 1;
     }
 
-    // Tick Silk Dash cooldown, Silk Fever Overdrive, Chest Alert banner, and Bell of Greed challenge
+    // Tick Silk Dash cooldown, Silk Fever Overdrive, Chest Alert banner, Shadow Shard haste, Smoke Cloak & Bell of Greed
     if (this.run.chestAlertSec > 0) this.run.chestAlertSec = Math.max(0, this.run.chestAlertSec - dt);
+    if (this.run.smokeCloakSec > 0) this.run.smokeCloakSec = Math.max(0, this.run.smokeCloakSec - dt);
+    if (this.run.shadowShardSec > 0) {
+      this.run.shadowShardSec = Math.max(0, this.run.shadowShardSec - dt);
+      if (this.run.shadowShardSec <= 0) this.run.shadowShardStacks = 0;
+    }
+    for (let i = this.run.shadowLinks.length - 1; i >= 0; i--) {
+      this.run.shadowLinks[i].life -= dt;
+      if (this.run.shadowLinks[i].life <= 0) this.run.shadowLinks.splice(i, 1);
+    }
     if (this.run.dashCd > 0) this.run.dashCd = Math.max(0, this.run.dashCd - dt);
     if (this.run.feverSec > 0) {
       this.run.feverSec = Math.max(0, this.run.feverSec - dt);
@@ -809,11 +862,15 @@ export class LumenWeaveEngine {
           ? 1.7
           : 1.55
         : 1;
+    const shardSpdMult = 1 + this.run.shadowShardStacks * 0.06;
+    const smokeSpdMult = this.run.smokeCloakSec > 0 ? 1.3 : 1;
     const maxSpeed =
       spirit.baseSpeed *
       dailyOverclock *
       hasteMult *
       feverSpdMult *
+      shardSpdMult *
+      smokeSpdMult *
       slipBoost *
       (1 + this.run.skills.swiftHarmony * 0.1);
 
@@ -861,7 +918,7 @@ export class LumenWeaveEngine {
 
     // Sample Aurora Silk Ribbon & check Loop-Snap!
     const loopBonusSkill =
-      this.run.skills.kori_flare +
+      this.run.skills.kori_detonation +
       this.run.skills.mizu_whirlpool +
       this.run.skills.volt_cage +
       this.run.skills.noctis_barrage +
@@ -1007,11 +1064,17 @@ export class LumenWeaveEngine {
       summons: [],
       spellFx: [],
       arcs: [],
+      shadowLinks: [],
       skyBolts: [],
       beams: [],
       furyGauge: 0,
       arcaneCastCount: 0,
       commandTargetId: null,
+      shadowShardStacks: 0,
+      shadowShardSec: 0,
+      wardCharges: 0,
+      wardMaxCharges: 0,
+      smokeCloakSec: 0,
       skills,
       evolvedSkills: [],
       orbitAngle: 0,
@@ -1113,7 +1176,8 @@ export class LumenWeaveEngine {
 
   private cdrMult(): number {
     const feverCdr = this.run.feverSec > 0 ? 0.68 : 1;
-    return Math.max(0.36, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr);
+    const shardCdr = Math.max(0.62, 1 - this.run.shadowShardStacks * 0.06);
+    return Math.max(0.32, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr);
   }
 
   private aoeMult(): number {
@@ -1344,7 +1408,7 @@ export class LumenWeaveEngine {
       }
       hits += 1;
       if (applyMark) {
-        en.markSec = 5.0;
+        this.applyShadowMark(en, 5.0, 1);
         this.addSpellFx('x_slash', en.x, en.y, en.r + 12, color, 0.24, Math.atan2(dy, dx));
       } else {
         this.events.emit({ type: 'burst', x: en.x, y: en.y, color, count: 4 });
@@ -1361,15 +1425,142 @@ export class LumenWeaveEngine {
     return hits;
   }
 
+  /** Brand an enemy with a Kori Shadow Mark (stacks up to 5, applies Mark of the Unseen slow if owned) */
+  private applyShadowMark(en: EnemyEntity, duration = 5.0, stacksToAdd = 1): void {
+    if (en.hp <= 0) return;
+    en.markSec = Math.max(en.markSec ?? 0, duration);
+    en.markStacks = Math.min(5, Math.max(1, (en.markStacks ?? 0) + stacksToAdd));
+    if (this.run.skills.kori_unseen > 0) {
+      en.markSlowSec = Math.max(en.markSlowSec ?? 0, duration);
+    }
+  }
+
+  /** Automatic Shadow Mark Chain-Reaction Engine: pops on enemy death OR after 5 hits! */
+  private triggerShadowMarkPayoff(en: EnemyEntity, onKill: boolean): void {
+    if (this.markChainDepth >= 2) return;
+    this.markChainDepth += 1;
+    try {
+      const mult = this.damageMultiplier();
+      const aoe = this.aoeMult();
+      const detLv = this.run.skills.kori_detonation;
+      const detEvolved = this.run.evolvedSkills.includes('kori_detonation');
+      const stacks = Math.max(1, en.markStacks ?? 1);
+
+      this.addSpellFx('x_slash', en.x, en.y, en.r + 18, 0xf472b6, 0.32, Math.random() * Math.PI);
+
+      // Base Assassin chain payoff: launch a homing shadow needle from the popped target onto the toughest/nearest foe!
+      if (this.run.projectiles.length < 95) {
+        const candidates = this.enemyHash
+          .queryRadius(en.x, en.y, 320)
+          .filter((cand) => cand.hp > 0 && cand.id !== en.id);
+        if (candidates.length > 0) {
+          // Prioritize elites / bosses / highest HP so weak mobs chain onto tanky elites!
+          candidates.sort((a, b) => b.maxHp - a.maxHp);
+          const next = candidates[0];
+          const ang = Math.atan2(next.y - en.y, next.x - en.x);
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: en.x,
+            y: en.y,
+            vx: Math.cos(ang) * 390,
+            vy: Math.sin(ang) * 390,
+            r: 5,
+            dmg: (11 + stacks * 4) * mult,
+            color: 0xf472b6,
+            life: 1.4,
+            homing: true,
+            friendly: true,
+            pierce: 0,
+            appliesMark: true,
+            style: 'kunai',
+            heading: ang,
+          });
+        }
+      }
+
+      // Umbral Detonation: dark-crimson AoE burst that spreads fresh Shadow Marks to survivors!
+      if (detLv > 0 || !onKill) {
+        const blastR = (detEvolved ? 165 : detLv > 0 ? 82 + detLv * 14 : 62) * aoe;
+        const blastDmg = (detEvolved ? 46 : detLv > 0 ? 18 + detLv * 6.5 : 10) * (1 + (stacks - 1) * 0.25) * mult;
+        this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: blastR, color: 0xe4503f });
+        this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 10 });
+        if (detLv > 0) {
+          this.addSpellFx('fire_blast', en.x, en.y, blastR * 0.85, 0xe4503f, 0.34, 0);
+        }
+        const spreadLimit = detEvolved ? 4 : detLv >= 4 ? 3 : detLv > 0 ? 2 : 0;
+        let spreadCount = 0;
+        for (const other of this.enemyHash.queryRadius(en.x, en.y, blastR)) {
+          if (other.id === en.id || other.hp <= 0) continue;
+          this.damageEnemy(other, blastDmg, { skipMarkHitCount: true });
+          if (other.hp > 0 && spreadCount < spreadLimit && (other.markSec ?? 0) <= 0) {
+            this.applyShadowMark(other, 5.0, 1);
+            spreadCount += 1;
+          }
+        }
+      }
+    } finally {
+      this.markChainDepth -= 1;
+    }
+  }
+
+  /** Smoke Bomb Veil: drops a blinding smoke cloud wiping enemy bullets, slowing foes 55% & granting phase-cloak! */
+  private triggerSmokeBomb(): boolean {
+    const smokeLv = this.run.skills.kori_smoke;
+    if (this.run.spiritId !== 'kori' || smokeLv <= 0 || this.cdKoriSmoke > 0) return false;
+    const evolved = this.run.evolvedSkills.includes('kori_smoke');
+    const cds = [7.5, 6.4, 5.4, 4.5, 3.6];
+    this.cdKoriSmoke = (evolved ? 2.8 : cds[Math.min(4, smokeLv - 1)]) * this.cdrMult();
+
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const rad = (evolved ? 155 : 95 + smokeLv * 11) * this.aoeMult();
+    const cloakSec = evolved ? 2.2 : 1.0 + (smokeLv - 1) * 0.2;
+    this.run.smokeCloakSec = Math.max(this.run.smokeCloakSec, cloakSec);
+    this.run.player.invulnSec = Math.max(this.run.player.invulnSec, cloakSec);
+    if (evolved) {
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 12);
+    }
+
+    // Wipe hostile bullets inside the smoke burst & blind/mark nearby foes!
+    this.clearEnemyBulletsInRadius(px, py, rad + 20, 0x94a3b8);
+    for (const en of this.enemyHash.queryRadius(px, py, rad)) {
+      en.markSlowSec = Math.max(en.markSlowSec ?? 0, 2.5);
+      en.shootCd = Math.max(en.shootCd, 2.0);
+      this.applyShadowMark(en, 5.0, 1);
+    }
+
+    const dur = evolved ? 6.8 : 3.8 + smokeLv * 0.55;
+    this.run.zones.push({
+      id: this.nextId++,
+      kind: 'smoke',
+      x: px,
+      y: py,
+      r: rad,
+      poly: [],
+      life: dur,
+      maxLife: dur,
+      tickCd: 0.3,
+      dmg: 0,
+      color: 0x94a3b8,
+    });
+    this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'smoke' });
+    this.events.emit({ type: 'shockwave', x: px, y: py, maxR: rad, color: 0x94a3b8 });
+    return true;
+  }
+
   private detonateShadowMarks(dmg: number): number {
     let popped = 0;
     for (const en of this.run.enemies) {
       if (en.hp > 0 && (en.markSec ?? 0) > 0) {
+        const stacks = Math.max(1, en.markStacks ?? 1);
         en.markSec = 0;
+        en.markStacks = 0;
+        en.markHits = 0;
         popped += 1;
         this.addSpellFx('x_slash', en.x, en.y, en.r + 18, 0xf472b6, 0.34, Math.random() * Math.PI);
         this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 7 });
-        this.damageEnemy(en, dmg);
+        this.damageEnemy(en, dmg * (1 + (stacks - 1) * 0.35), { ignoreDetonate: true });
+        this.triggerShadowMarkPayoff(en, en.hp <= 0);
       }
     }
     return popped;
@@ -1649,196 +1840,113 @@ export class LumenWeaveEngine {
     }
   }
 
-  // ===================== 1. KORI — BLADE DANCER / ASSASSIN KIT =====================
+  // ===================== 1. KORI — ASSASSIN KIT (15 SKILLS · 3 PILLARS) =====================
   private updateKoriKit(dt: number): void {
     const mult = this.damageMultiplier();
     const cdr = this.cdrMult();
     const aoe = this.aoeMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const heading = this.run.player.heading;
+    const mimicEvolved = this.run.evolvedSkills.includes('kori_mimic');
+    const mimicDmgMult = mimicEvolved ? 0.75 : 0.5;
 
-    // Skill 1 (Starter): Crescent Katana (sweeping melee steel-aurora cleave + Shadow Mark!)
-    const pounceLv = this.run.skills.kori_pounce;
-    if (pounceLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_pounce');
-      this.cdTertiary -= dt;
-      if (this.cdTertiary <= 0) {
-        this.cdTertiary = (evolved ? 0.52 : Math.max(0.75, 1.35 - pounceLv * 0.12)) * cdr;
-        const rad = evolved ? 128 : 88 + pounceLv * 9;
-        const dmg = (evolved ? 32 : 13 + pounceLv * 4.5) * mult;
-        const arc = evolved ? Math.PI * 0.62 : Math.PI * 0.46;
-        this.triggerMeleeCleave(
-          this.run.player.x,
-          this.run.player.y,
-          this.run.player.heading,
-          rad,
-          arc,
-          dmg,
-          0x38bdf8,
-          75,
-          true,
-        );
-        if (evolved || this.consumeSpellEcho()) {
+    // Advance staggered Twin-Fang combo slashes!
+    for (let i = this.koriComboQueue.length - 1; i >= 0; i--) {
+      const step = this.koriComboQueue[i];
+      step.delay -= dt;
+      if (step.delay <= 0) {
+        const ang = step.back ? heading + Math.PI : heading;
+        this.triggerMeleeCleave(px, py, ang, step.rad, step.arc, step.dmg, step.color, 65, step.applyMark);
+        // Active Shadow Mimic clones automatically mirror Kori's melee slashes!
+        for (const cl of this.run.clones) {
           this.triggerMeleeCleave(
-            this.run.player.x,
-            this.run.player.y,
-            this.run.player.heading + Math.PI,
-            rad * 0.9,
-            arc,
-            dmg * 0.85,
-            0xf472b6,
-            65,
-            true,
+            cl.x,
+            cl.y,
+            step.back ? cl.heading + Math.PI : cl.heading,
+            step.rad * 0.86,
+            step.arc,
+            step.dmg * mimicDmgMult,
+            0xd946ef,
+            40,
+            step.applyMark,
           );
         }
+        this.koriComboQueue.splice(i, 1);
       }
     }
 
-    // Skill 2: Phantom Kunai (orbiting spectral blades + homing kunai applying Shadow Marks!)
-    const foxLv = this.run.skills.kori_foxfire;
-    if (foxLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_foxfire');
-      const count = evolved ? 6 : foxLv + 1;
-      const orbitR = (evolved ? 66 : 52 + foxLv * 3) * aoe;
-      this.run.orbitAngle += (evolved ? 4.4 : 2.9 + foxLv * 0.3) * dt;
-      const orbDmg = (evolved ? 13 : 4 + foxLv * 1.8) * mult * dt * 10;
+    // ==================== PILLAR 1: MELEE SLASH WEAPONS ====================
 
-      for (let i = 0; i < count; i++) {
-        const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
-        const ox = this.run.player.x + Math.cos(a) * orbitR;
-        const oy = this.run.player.y + Math.sin(a) * orbitR;
-        for (const en of this.enemyHash.queryRadius(ox, oy, 26)) {
-          if (Math.hypot(ox - en.x, oy - en.y) < en.r + 12) {
-            en.markSec = 4.5;
-            this.damageEnemy(en, orbDmg);
-          }
-        }
-      }
-
-      this.cdPrimary -= dt;
-      if (this.cdPrimary <= 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 280);
-        if (near.length > 0) {
-          this.cdPrimary = (evolved ? 0.42 : Math.max(0.62, 1.25 - foxLv * 0.12)) * cdr;
-          const shots = (evolved ? 3 : foxLv >= 3 ? 2 : 1) + (this.consumeSpellEcho() ? 1 : 0);
-          for (let s = 0; s < shots; s++) {
-            const t = near[s % near.length];
-            const ang = Math.atan2(t.y - this.run.player.y, t.x - this.run.player.x);
-            this.run.projectiles.push({
-              id: this.nextId++,
-              x: this.run.player.x,
-              y: this.run.player.y,
-              vx: Math.cos(ang) * 345,
-              vy: Math.sin(ang) * 345,
-              r: evolved ? 7 : 5.5,
-              dmg: (evolved ? 20 : 9 + foxLv * 3) * mult,
-              color: 0x67e8f9,
-              life: 1.7,
-              homing: true,
-              friendly: true,
-              pierce: 0,
-              appliesMark: true,
-              style: 'kunai',
-              heading: ang,
-            });
-          }
+    // 1. Twin-Fang Slash (Starter — facing crescent combo flurry up to 5-6 hits, back-slash at Lv2+, Mark on final hit!)
+    const twinLv = this.run.skills.kori_twinfang;
+    if (twinLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_twinfang');
+      this.cdKoriTwinFang -= dt;
+      if (this.cdKoriTwinFang <= 0) {
+        this.cdKoriTwinFang = (evolved ? 0.66 : Math.max(0.72, 0.96 - twinLv * 0.04)) * cdr;
+        const totalHits = evolved ? 6 : Math.min(5, twinLv === 1 ? 2 : twinLv === 2 ? 2 : twinLv);
+        const rad = evolved ? 122 : 84 + twinLv * 7.5;
+        const arc = evolved ? Math.PI * 0.62 : Math.PI * (0.42 + twinLv * 0.035);
+        const dmg = (evolved ? 26 : 11 + twinLv * 3.5) * mult;
+        for (let h = 0; h < totalHits; h++) {
+          const isBack = twinLv >= 2 && h % 2 === 1;
+          const isFinal = h === totalHits - 1;
+          this.koriComboQueue.push({
+            delay: h * 0.085,
+            back: isBack,
+            applyMark: evolved || isFinal,
+            rad: isFinal ? rad * 1.12 : rad,
+            arc,
+            dmg: isFinal ? dmg * 1.25 : dmg,
+            color: isBack ? 0xf472b6 : 0x38bdf8,
+          });
         }
       }
     }
 
-    // Skill 3: Shadow Clone (decoy Fox Mirage luring flocks & exploding in blades!)
-    const mirLv = this.run.skills.kori_mirage;
-    if (mirLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_mirage');
-      this.cdSecondary -= dt;
-      if (this.cdSecondary <= 0) {
-        this.cdSecondary = (evolved ? 1.5 : Math.max(2.2, 4.1 - mirLv * 0.38)) * cdr;
-        this.run.clones.push({
-          id: this.nextId++,
-          x: this.run.player.x,
-          y: this.run.player.y,
-          heading: this.run.player.heading,
-          life: 1.45,
-          maxLife: 1.45,
-          blastR: (evolved ? 155 : 92 + mirLv * 14) * aoe,
-          dmg: (evolved ? 38 : 14 + mirLv * 6) * mult,
-          color: 0xf472b6,
-        });
-      }
-    }
-
-    for (let i = this.run.clones.length - 1; i >= 0; i--) {
-      const c = this.run.clones[i];
-      c.life -= dt;
-      for (const en of this.enemyHash.queryRadius(c.x, c.y, c.blastR + 40)) {
-        if (en.kind !== 'boss') {
-          const ang = Math.atan2(c.y - en.y, c.x - en.x);
-          en.x += Math.cos(ang) * 36 * dt;
-          en.y += Math.sin(ang) * 36 * dt;
-        }
-      }
-      if (c.life <= 0) {
-        this.addSpellFx('melee_arc', c.x, c.y, c.blastR, c.color, 0.32, c.heading);
-        this.events.emit({ type: 'burst', x: c.x, y: c.y, color: 0xfde68a, count: 14 });
-        for (const en of this.enemyHash.queryRadius(c.x, c.y, c.blastR)) {
-          en.markSec = 4.5;
-          this.addSpellFx('x_slash', en.x, en.y, en.r + 14, 0xf472b6, 0.25, Math.random() * Math.PI);
-          this.damageEnemy(en, c.dmg);
-        }
-        this.run.clones.splice(i, 1);
-      }
-    }
-
-    // Skill 4: Moon Execution (plunging giant vertical spectral greatsword into highest-HP foe!)
-    const starLv = this.run.skills.kori_starfall;
-    if (starLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_starfall');
-      this.cdAux1 -= dt;
-      if (this.cdAux1 <= 0 && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 310);
-        if (near.length > 0) {
-          near.sort((a, b) => b.hp - a.hp);
-          this.cdAux1 = (evolved ? 1.35 : Math.max(1.85, 3.2 - starLv * 0.26)) * cdr;
-          const count = evolved ? 3 : starLv >= 4 ? 2 : 1;
-          const rad = (evolved ? 95 : 68 + starLv * 6) * aoe;
-          const dmg = (evolved ? 54 : 24 + starLv * 8) * mult;
-          for (let k = 0; k < count; k++) {
-            const t = near[k % near.length];
-            this.addSpellFx('falling_sword', t.x, t.y, rad, 0xfde047, 0.45, 0);
-            this.addSpellFx('x_slash', t.x, t.y, t.r + 22, 0x38bdf8, 0.36, 0.78);
-            for (const en of this.enemyHash.queryRadius(t.x, t.y, rad)) {
-              this.damageEnemy(en, en.id === t.id ? dmg : dmg * 0.55);
-            }
-          }
-        }
-      }
-    }
-
-    // Skill 5: Iaijutsu Flash-Cut (anime diagonal X-slashes chaining & detonating Shadow Marks!)
-    const blinkLv = this.run.skills.kori_blink;
-    if (blinkLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_blink');
-      this.cdAux2 -= dt;
-      if (this.cdAux2 <= 0) {
-        const startTargets = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 260);
-        if (startTargets.length > 0) {
-          this.cdAux2 = (evolved ? 1.45 : Math.max(1.9, 3.3 - blinkLv * 0.26)) * cdr;
-          const jumps = evolved ? 10 : blinkLv + 3;
-          const dmg = (evolved ? 32 : 14 + blinkLv * 4.5) * mult;
-          let cx = this.run.player.x;
-          let cy = this.run.player.y;
+    // 2. Shadow Flicker (Auto-teleport shadow-blink slash prioritizing Marked foes & refreshing bounces on Marked kill!)
+    const flickerLv = this.run.skills.kori_flicker;
+    if (flickerLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_flicker');
+      this.cdKoriFlicker -= dt;
+      if (this.cdKoriFlicker <= 0) {
+        const start = this.enemyHash.queryRadius(px, py, 290);
+        if (start.length > 0) {
+          this.cdKoriFlicker = (evolved ? 1.35 : Math.max(1.5, 2.5 - (flickerLv - 1) * 0.24)) * cdr;
+          let remaining = evolved ? 12 : Math.min(10, 3 + (flickerLv - 1) * 2);
+          const maxCap = evolved ? 20 : 14;
+          let stepsDone = 0;
+          const dmg = (evolved ? 34 : 15 + flickerLv * 4.5) * mult;
+          let cx = px;
+          let cy = py;
           const seen = new Set<number>();
-          for (let j = 0; j < jumps; j++) {
+
+          while (remaining > 0 && stepsDone < maxCap) {
             const cands = this.enemyHash
-              .queryRadius(cx, cy, 200)
+              .queryRadius(cx, cy, 230)
               .filter((e) => e.hp > 0 && !seen.has(e.id));
             if (cands.length === 0) break;
+            // Prioritize Marked targets first, then nearest!
+            cands.sort((a, b) => {
+              const am = (a.markSec ?? 0) > 0 ? 1 : 0;
+              const bm = (b.markSec ?? 0) > 0 ? 1 : 0;
+              if (am !== bm) return bm - am;
+              return Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy);
+            });
             const target = cands[0];
             seen.add(target.id);
+            const wasMarked = (target.markSec ?? 0) > 0;
             const cutAng = Math.atan2(target.y - cy, target.x - cx);
-            this.addSpellFx('x_slash', target.x, target.y, target.r + 18, j % 2 === 0 ? 0xe879f9 : 0x38bdf8, 0.38, cutAng);
-            this.run.arcs.push({ x1: cx, y1: cy, x2: target.x, y2: target.y, color: 0xf472b6, life: 0.7, width: 2.2 });
-            const markBonus = (target.markSec ?? 0) > 0 ? 1.65 : 1;
-            target.markSec = 0;
-            this.damageEnemy(target, dmg * markBonus);
+            this.addSpellFx('x_slash', target.x, target.y, target.r + 18, stepsDone % 2 === 0 ? 0xe879f9 : 0x38bdf8, 0.34, cutAng);
+            this.run.arcs.push({ x1: cx, y1: cy, x2: target.x, y2: target.y, color: 0xe879f9, life: 0.65, width: 2.3 });
+            this.damageEnemy(target, dmg * (wasMarked ? 1.35 : 1));
+            if (wasMarked && target.hp <= 0) {
+              // Killing a Marked foe refreshes bonus flicker bounces!
+              remaining += 2;
+            }
+            remaining -= 1;
+            stepsDone += 1;
             cx = target.x;
             cy = target.y;
           }
@@ -1846,32 +1954,215 @@ export class LumenWeaveEngine {
       }
     }
 
-    // Skill 6: Twin Shuriken (spinning boomerang chakrams!)
-    const chakLv = this.run.skills.kori_chakram;
-    if (chakLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_chakram');
-      this.cdAux3 -= dt;
-      if (this.cdAux3 <= 0) {
-        this.cdAux3 = (evolved ? 1.3 : Math.max(1.7, 2.8 - chakLv * 0.22)) * cdr;
-        const count = evolved ? 4 : chakLv >= 3 ? 2 : 1;
-        for (let k = 0; k < count; k++) {
-          const ang = this.run.player.heading + (Math.PI * 2 * k) / count;
+    // 3. Blade Vortex / Crimson Waltz (Continuous spinning melee slash aura shredding foes, pushing back & stripping armor!)
+    const vortexLv = this.run.skills.kori_vortex;
+    if (vortexLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_vortex');
+      this.run.orbitAngle += (evolved ? 7.8 : 5.2 + vortexLv * 0.45) * dt;
+      this.cdKoriVortex -= dt;
+      if (this.cdKoriVortex <= 0) {
+        this.cdKoriVortex = (evolved ? 0.14 : Math.max(0.16, 0.3 - (vortexLv - 1) * 0.03)) * cdr;
+        const rad = (evolved ? 132 : 68 + vortexLv * 10) * aoe;
+        const dmg = (evolved ? 14 : 5.5 + vortexLv * 2.2) * mult;
+        this.clearEnemyBulletsInRadius(px, py, rad, 0xf43f5e);
+        for (const en of this.enemyHash.queryRadius(px, py, rad + 10)) {
+          const dx = en.x - px;
+          const dy = en.y - py;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d <= rad + en.r) {
+            en.armorShredSec = 4.0;
+            if (en.kind !== 'boss') {
+              en.kbVx += (dx / d) * (evolved ? 65 : 38);
+              en.kbVy += (dy / d) * (evolved ? 65 : 38);
+            }
+            this.damageEnemy(en, dmg);
+          }
+        }
+      }
+    }
+
+    // 4. Guillotine Crescent (Massive piercing vertical shadow-wave toward highest-HP foe; +50%/Mark & detonates!)
+    const guilLv = this.run.skills.kori_guillotine;
+    if (guilLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_guillotine');
+      this.cdKoriGuillotine -= dt;
+      if (this.cdKoriGuillotine <= 0 && this.run.enemies.length > 0) {
+        const near = this.enemyHash.queryRadius(px, py, 380);
+        if (near.length > 0) {
+          near.sort((a, b) => b.hp - a.hp);
+          const bossOrTank = near[0];
+          this.cdKoriGuillotine = (evolved ? 1.8 : Math.max(2.0, 3.0 - (guilLv - 1) * 0.22)) * cdr;
+          const ang = Math.atan2(bossOrTank.y - py, bossOrTank.x - px);
+          const waves = evolved ? [-0.14, 0.14] : [0];
+          for (const off of waves) {
+            const a = ang + off;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: px + Math.cos(a) * 18,
+              y: py + Math.sin(a) * 18,
+              vx: Math.cos(a) * 355,
+              vy: Math.sin(a) * 355,
+              r: (evolved ? 38 : 24 + guilLv * 3) * aoe,
+              dmg: (evolved ? 52 : 24 + guilLv * 7.5) * mult,
+              color: 0xc084fc,
+              life: 1.5,
+              homing: false,
+              friendly: true,
+              pierce: 99,
+              guillotineBonus: true,
+              style: 'slash',
+              heading: a,
+            });
+          }
+          this.events.emit({ type: 'sfx', kind: 'slash' });
+        }
+      }
+    }
+
+    // ==================== PILLAR 4: DEFENSIVE TECHNIQUES ====================
+
+    // Smoke Bomb Veil (Drops blinding bullet-clearing smoke cloud & grants phase-cloak when crowded!)
+    if (this.cdKoriSmoke > 0) this.cdKoriSmoke = Math.max(0, this.cdKoriSmoke - dt);
+    if (this.run.skills.kori_smoke > 0 && this.cdKoriSmoke <= 0) {
+      const crowded = this.enemyHash.queryRadius(px, py, this.run.player.r + 36).some(
+        (en) => en.hp > 0 && Math.hypot(en.x - px, en.y - py) < this.run.player.r + en.r + 22,
+      );
+      if (crowded) this.triggerSmokeBomb();
+    }
+
+    // Phantom Substitution (Orbiting shadow shields blocking incoming hits completely + passive dodge!)
+    const wardLv = this.run.skills.kori_ward;
+    if (wardLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_ward');
+      const maxCharges = evolved ? 4 : wardLv >= 4 ? 3 : wardLv >= 2 ? 2 : 1;
+      const prevMax = this.run.wardMaxCharges;
+      this.run.wardMaxCharges = maxCharges;
+      if (maxCharges > prevMax) {
+        // Grant the newly unlocked shield charge immediately on level-up!
+        this.run.wardCharges = Math.min(maxCharges, this.run.wardCharges + (maxCharges - prevMax));
+      }
+      if (this.run.wardCharges < maxCharges) {
+        const regenSec = (evolved ? 3.5 : Math.max(4.5, 10.0 - (wardLv - 1) * 1.35)) * cdr;
+        this.cdKoriWardRegen -= dt;
+        if (this.cdKoriWardRegen <= 0) {
+          this.cdKoriWardRegen = regenSec;
+          this.run.wardCharges += 1;
+          this.events.emit({ type: 'burst', x: px, y: py, color: 0x34d399, count: 6 });
+        }
+      }
+    }
+
+    // ==================== PILLAR 2: KUNAI WEAPONS ====================
+
+    // 6. Razor Kunai (Continuous high-velocity stream in facing direction: 1 -> 8 fanning kunai, +2 pierce, +25% crit!)
+    const kunaiLv = this.run.skills.kori_kunai;
+    if (kunaiLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_kunai');
+      this.cdKoriKunai -= dt;
+      if (this.cdKoriKunai <= 0) {
+        this.cdKoriKunai = (evolved ? 0.36 : Math.max(0.42, 0.68 - (kunaiLv - 1) * 0.06)) * cdr;
+        const counts = [1, 2, 4, 6, 8];
+        const count = evolved ? 10 : counts[Math.min(4, kunaiLv - 1)];
+        const dmg = (evolved ? 17 : 8 + kunaiLv * 2.5) * mult;
+        const fireStream = (ox: number, oy: number, dir: number, dmgScale: number) => {
+          const spread = count <= 2 ? 0.14 : Math.min(0.92, 0.16 + count * 0.08);
+          for (let k = 0; k < count; k++) {
+            const frac = count > 1 ? k / (count - 1) - 0.5 : 0;
+            const ang = dir + frac * spread;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: ox + Math.cos(ang) * 12,
+              y: oy + Math.sin(ang) * 12,
+              vx: Math.cos(ang) * 440,
+              vy: Math.sin(ang) * 440,
+              r: 5.5,
+              dmg: dmg * dmgScale,
+              color: 0x67e8f9,
+              life: 0.95,
+              homing: false,
+              friendly: true,
+              pierce: evolved ? 4 : kunaiLv >= 2 ? 2 : 1,
+              critBonus: evolved ? 0.35 : 0.25,
+              style: 'kunai',
+              heading: ang,
+            });
+          }
+        };
+        fireStream(px, py, heading, 1);
+        for (const cl of this.run.clones) {
+          fireStream(cl.x, cl.y, cl.heading, mimicDmgMult);
+        }
+      }
+    }
+
+    // 7. Ricochet Kunai (Bounces between Marked foes & off screen edges, +10% dmg per bounce, up to 12-16 bounces!)
+    const ricoLv = this.run.skills.kori_ricochet;
+    if (ricoLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_ricochet');
+      this.cdKoriRicochet -= dt;
+      if (this.cdKoriRicochet <= 0) {
+        this.cdKoriRicochet = (evolved ? 1.15 : Math.max(1.3, 2.0 - (ricoLv - 1) * 0.16)) * cdr;
+        const near = this.enemyHash.queryRadius(px, py, 320);
+        const shots = evolved ? 3 : ricoLv >= 4 ? 2 : 1;
+        const maxBounces = evolved ? 16 : Math.min(12, 4 + (ricoLv - 1) * 2);
+        for (let s = 0; s < shots; s++) {
+          const marked = near.filter((e) => (e.markSec ?? 0) > 0);
+          const pool = marked.length > 0 ? marked : near;
+          const t = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+          const ang = t ? Math.atan2(t.y - py, t.x - px) : heading + (s - 0.5) * 0.6;
           this.run.projectiles.push({
             id: this.nextId++,
-            x: this.run.player.x,
-            y: this.run.player.y,
-            vx: Math.cos(ang) * 320,
-            vy: Math.sin(ang) * 320,
-            r: (evolved ? 17 : 12 + chakLv) * aoe,
-            dmg: (evolved ? 26 : 12 + chakLv * 3.8) * mult,
-            color: 0xa5f3fc,
-            life: 1.8,
-            maxLife: 1.8,
+            x: px,
+            y: py,
+            vx: Math.cos(ang) * 380,
+            vy: Math.sin(ang) * 380,
+            r: 7,
+            dmg: (evolved ? 22 : 11 + ricoLv * 3.2) * mult,
+            color: 0x38bdf8,
+            life: 3.4,
             homing: false,
-            boomerang: true,
+            friendly: true,
+            pierce: 0,
+            bounces: maxBounces,
+            screenBounce: true,
+            bounceDmgStep: evolved ? 0.15 : 0.1,
+            style: 'kunai',
+            heading: ang,
+          });
+        }
+      }
+    }
+
+    // 8. Spiral Return / Yo-Yo Kunai (Radial ring 6->16 outward, pauses briefly, snaps back to player, Marks on double pierce!)
+    const yoyoLv = this.run.skills.kori_yoyo;
+    if (yoyoLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_yoyo');
+      this.cdKoriYoyo -= dt;
+      if (this.cdKoriYoyo <= 0) {
+        this.cdKoriYoyo = (evolved ? 1.65 : Math.max(1.75, 2.2 - (yoyoLv - 1) * 0.1)) * cdr;
+        const ringCounts = [6, 8, 10, 13, 16];
+        const count = evolved ? 20 : ringCounts[Math.min(4, yoyoLv - 1)];
+        const dmg = (evolved ? 20 : 10 + yoyoLv * 2.8) * mult;
+        for (let k = 0; k < count; k++) {
+          const ang = (Math.PI * 2 * k) / count + this.run.runSec;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px,
+            y: py,
+            vx: Math.cos(ang) * 340,
+            vy: Math.sin(ang) * 340,
+            r: (evolved ? 10 : 7.5) * aoe,
+            dmg,
+            color: 0xa5f3fc,
+            life: 2.2,
+            maxLife: 2.2,
+            homing: false,
             friendly: true,
             pierce: 99,
-            appliesMark: true,
+            yoyoPhase: 'out',
+            yoyoTimer: 0.42,
+            yoyoPull: yoyoLv >= 2 || evolved,
+            yoyoHitIds: [],
             style: 'chakram',
             heading: ang,
           });
@@ -1879,48 +2170,133 @@ export class LumenWeaveEngine {
       }
     }
 
-    // Skill 7 (NEW): Bladestorm Dash (360° dual-katana spinning whirlwind!)
-    const whirlLv = this.run.skills.kori_whirl;
-    if (whirlLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_whirl');
-      this.cdAux4 -= dt;
-      if (this.cdAux4 <= 0) {
-        this.cdAux4 = (evolved ? 1.15 : Math.max(1.55, 2.7 - whirlLv * 0.22)) * cdr;
-        const rad = evolved ? 120 : 84 + whirlLv * 8;
-        const dmg = (evolved ? 34 : 15 + whirlLv * 4.5) * mult;
-        this.triggerMeleeCleave(this.run.player.x, this.run.player.y, this.run.runSec * 8, rad, Math.PI, dmg, 0xbae6fd, 85, true);
+    // 9. Caltrop Scatter (Drops spiked shadow-kunai hazards behind Kori as she moves: slows 40% & Marks every sec!)
+    const calLv = this.run.skills.kori_caltrops;
+    if (calLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_caltrops');
+      const moved = Math.hypot(px - this.lastCaltropX, py - this.lastCaltropY);
+      this.caltropDistAccum += moved;
+      this.lastCaltropX = px;
+      this.lastCaltropY = py;
+      const dropSpacing = evolved ? 54 : Math.max(60, 88 - calLv * 6);
+      if (this.caltropDistAccum >= dropSpacing) {
+        this.caltropDistAccum = 0;
+        if (this.run.zones.filter((z) => z.kind === 'caltrops').length < (evolved ? 14 : 9)) {
+          const dur = evolved ? 10 : 5 + calLv * 0.9;
+          this.run.zones.push({
+            id: this.nextId++,
+            kind: 'caltrops',
+            x: px,
+            y: py,
+            r: (evolved ? 56 : 34 + calLv * 4.5) * aoe,
+            poly: [],
+            life: dur,
+            maxLife: dur,
+            tickCd: 0.2,
+            dmg: (evolved ? 14 : 6 + calLv * 2.2) * mult,
+            color: 0xf472b6,
+          });
+        }
       }
     }
 
-    // Skill 8 (NEW): Kunai Barrage (wide razor fan of 5-9 piercing kunai!)
-    const fanLv = this.run.skills.kori_fan;
-    if (fanLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('kori_fan');
-      this.cdAux5 -= dt;
-      if (this.cdAux5 <= 0) {
-        this.cdAux5 = (evolved ? 0.85 : Math.max(1.15, 2.0 - fanLv * 0.16)) * cdr;
-        const count = evolved ? 9 : 3 + fanLv;
-        const spread = 1.05;
-        for (let k = 0; k < count; k++) {
-          const frac = count > 1 ? k / (count - 1) - 0.5 : 0;
-          const ang = this.run.player.heading + frac * spread;
-          this.run.projectiles.push({
-            id: this.nextId++,
-            x: this.run.player.x,
-            y: this.run.player.y,
-            vx: Math.cos(ang) * 370,
-            vy: Math.sin(ang) * 370,
-            r: 5.5,
-            dmg: (evolved ? 22 : 10 + fanLv * 3.2) * mult,
-            color: 0xf9a8d4,
-            life: 0.9,
-            homing: false,
-            friendly: true,
-            pierce: evolved ? 4 : 2,
-            appliesMark: true,
-            style: 'kunai',
-            heading: ang,
-          });
+    // ==================== PILLAR 3: SHADOW MARK ENGINE & CLONES ====================
+
+    // 11. Mark of the Unseen (Auto-curse aura branding 3->12 closest unmarked foes, elites/bosses first!)
+    const unseenLv = this.run.skills.kori_unseen;
+    if (unseenLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_unseen');
+      this.cdKoriUnseen -= dt;
+      if (this.cdKoriUnseen <= 0) {
+        this.cdKoriUnseen = (evolved ? 1.1 : 1.5) * cdr;
+        const maxBrand = evolved ? 16 : [3, 5, 7, 10, 12][Math.min(4, unseenLv - 1)];
+        const cands = this.enemyHash
+          .queryRadius(px, py, 340)
+          .filter((e) => e.hp > 0 && (e.markSec ?? 0) <= 0.5);
+        // Prioritize bosses & elites first, then closest!
+        cands.sort((a, b) => {
+          const ap = a.kind === 'boss' ? 2 : a.maxHp >= 35 ? 1 : 0;
+          const bp = b.kind === 'boss' ? 2 : b.maxHp >= 35 ? 1 : 0;
+          if (ap !== bp) return bp - ap;
+          return Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py);
+        });
+        for (const t of cands.slice(0, maxBrand)) {
+          this.applyShadowMark(t, 5.0, 1);
+          this.run.arcs.push({ x1: px, y1: py, x2: t.x, y2: t.y, color: 0xa855f7, life: 0.45, width: 1.6 });
+        }
+      }
+    }
+
+    // 13. Shadow Mimic (Spawns untargetable Shadow Clones mirroring slashes & kunai and exploding on expiry!)
+    const mimicLv = this.run.skills.kori_mimic;
+    if (mimicLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_mimic');
+      this.cdKoriMimic -= dt;
+      const maxClones = evolved ? 4 : mimicLv >= 4 ? 3 : mimicLv >= 2 ? 2 : 1;
+      if (this.cdKoriMimic <= 0) {
+        this.cdKoriMimic = (evolved ? 4.2 : Math.max(4.6, 6.0 - (mimicLv - 1) * 0.35)) * cdr;
+        if (this.run.clones.length >= maxClones) this.run.clones.shift();
+        const dur = evolved ? 8.0 : 4.0 + (mimicLv - 1) * 0.75;
+        this.run.clones.push({
+          id: this.nextId++,
+          x: px,
+          y: py,
+          heading,
+          life: dur,
+          maxLife: dur,
+          blastR: (evolved ? 145 : 88 + mimicLv * 12) * aoe,
+          dmg: (evolved ? 42 : 18 + mimicLv * 6) * mult,
+          color: 0xd946ef,
+        });
+      }
+    }
+
+    for (let i = this.run.clones.length - 1; i >= 0; i--) {
+      const c = this.run.clones[i];
+      c.life -= dt;
+      c.heading = heading;
+      if (c.life <= 0) {
+        if (mimicLv >= 2 || mimicEvolved) {
+          this.addSpellFx('melee_arc', c.x, c.y, c.blastR, c.color, 0.32, c.heading);
+          this.events.emit({ type: 'shockwave', x: c.x, y: c.y, maxR: c.blastR, color: 0xd946ef });
+          this.events.emit({ type: 'burst', x: c.x, y: c.y, color: 0xf472b6, count: 12 });
+          for (const en of this.enemyHash.queryRadius(c.x, c.y, c.blastR)) {
+            this.applyShadowMark(en, 5.0, 1);
+            this.damageEnemy(en, c.dmg);
+          }
+        }
+        this.run.clones.splice(i, 1);
+      }
+    }
+
+    // 14. Chain of Shadows (Tether links up to 4->10 Marked enemies sharing 40% dmg + continuous shadow DoT + slow!)
+    const chainLv = this.run.skills.kori_chains;
+    this.linkedMarkedIds.clear();
+    if (chainLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('kori_chains');
+      const maxLinks = evolved ? 14 : [4, 5, 7, 8, 10][Math.min(4, chainLv - 1)];
+      const marked = this.enemyHash
+        .queryRadius(px, py, 380)
+        .filter((e) => e.hp > 0 && (e.markSec ?? 0) > 0)
+        .slice(0, maxLinks);
+      for (const m of marked) this.linkedMarkedIds.add(m.id);
+
+      this.cdKoriChains -= dt;
+      if (this.cdKoriChains <= 0 && marked.length >= 2) {
+        this.cdKoriChains = 0.45;
+        const dotDmg = (evolved ? 14 : 4 + chainLv * 2) * mult;
+        for (let k = 0; k < marked.length - 1; k++) {
+          const a = marked[k];
+          const b = marked[k + 1];
+          if (Math.hypot(a.x - b.x, a.y - b.y) <= 280) {
+            this.run.shadowLinks.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, life: 0.48 });
+            a.markSlowSec = Math.max(a.markSlowSec ?? 0, 0.7);
+            b.markSlowSec = Math.max(b.markSlowSec ?? 0, 0.7);
+            if (chainLv >= 2 || evolved) {
+              this.damageEnemy(a, dotDmg, { skipChainShare: true, skipMarkHitCount: true });
+              this.damageEnemy(b, dotDmg, { skipChainShare: true, skipMarkHitCount: true });
+            }
+          }
         }
       }
     }
@@ -3093,7 +3469,7 @@ export class LumenWeaveEngine {
     const spirit = SPIRIT_REGISTRY[this.run.spiritId];
     const center = polygonCentroid(poly);
     const loopSkillLv =
-      this.run.skills.kori_flare +
+      this.run.skills.kori_detonation +
       this.run.skills.mizu_whirlpool +
       this.run.skills.volt_cage +
       this.run.skills.noctis_barrage +
@@ -3188,26 +3564,23 @@ export class LumenWeaveEngine {
 
       // Character-Unique Epic Loop-Snap Finishers!
       if (this.run.spiritId === 'kori') {
-        const evolved = this.run.evolvedSkills.includes('kori_flare');
-        const flareLv = this.run.skills.kori_flare;
-        this.detonateShadowMarks((22 + flareLv * 8) * this.damageMultiplier());
+        const detLv = this.run.skills.kori_detonation;
+        const evolved = this.run.evolvedSkills.includes('kori_detonation');
+        this.detonateShadowMarks((22 + detLv * 8) * this.damageMultiplier());
         for (const g of this.run.gems) {
           if (Math.hypot(g.x - center.x, g.y - center.y) < center.radius + 190) g.magnetized = true;
         }
-        if (flareLv > 0 || evolved) {
-          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (evolved ? 12 : 5));
-        }
-        const flares = evolved ? 10 : 3 + flareLv * 2;
+        const flares = evolved ? 10 : 4 + detLv * 2;
         for (let k = 0; k < flares; k++) {
           const ang = (Math.PI * 2 * k) / flares;
           this.run.projectiles.push({
             id: this.nextId++,
             x: center.x,
             y: center.y,
-            vx: Math.cos(ang) * 320,
-            vy: Math.sin(ang) * 320,
+            vx: Math.cos(ang) * 340,
+            vy: Math.sin(ang) * 340,
             r: 6,
-            dmg: (12 + flareLv * 4) * this.damageMultiplier(),
+            dmg: (12 + detLv * 4) * this.damageMultiplier(),
             color: 0xfde047,
             life: 2.0,
             homing: true,
@@ -3378,15 +3751,28 @@ export class LumenWeaveEngine {
       }
 
       if (z.tickCd <= 0) {
-        z.tickCd = 0.26;
-        // Defensive AoE zones (Blizzard, Vortex, Fire Cyclone, Thunder Cage, Gravity) dissolve enemy bullets!
+        z.tickCd = z.kind === 'caltrops' ? 0.5 : 0.26;
+        // Defensive AoE zones (Blizzard, Vortex, Fire Cyclone, Thunder Cage, Gravity, Caltrops) dissolve enemy bullets!
         if (z.kind !== 'garden') {
           this.clearEnemyBulletsInRadius(z.x, z.y, z.r, z.color);
         }
         const affected = this.enemyHash.queryRadius(z.x, z.y, z.r);
         for (const en of affected) {
+          if (z.kind === 'smoke') {
+            // Smoke Bomb Veil blinds & heavily slows foes inside the cloud, stalling ranged casts!
+            en.markSlowSec = Math.max(en.markSlowSec ?? 0, 1.2);
+            en.shootCd = Math.max(en.shootCd, 1.0);
+            if ((en.markSec ?? 0) <= 4.0) this.applyShadowMark(en, 5.0, 1);
+            continue;
+          }
           this.damageEnemy(en, z.dmg);
-          if (z.kind === 'fireVortex') {
+          if (z.kind === 'caltrops') {
+            // Caltrop Scatter slows enemies by 40% & applies Shadow Marks!
+            en.markSlowSec = Math.max(en.markSlowSec ?? 0, 1.1);
+            if ((en.markSec ?? 0) <= 4.1) {
+              this.applyShadowMark(en, 5.0, 1);
+            }
+          } else if (z.kind === 'fireVortex') {
             en.burnSec = 3.0;
             en.burnDps = Math.max(en.burnDps, z.dmg * 0.65);
           } else if (z.kind === 'blizzard') {
@@ -3423,7 +3809,33 @@ export class LumenWeaveEngine {
       const p = this.run.projectiles[i];
       p.life -= dt;
 
-      if (p.boomerang && p.maxLife) {
+      if (p.yoyoPhase) {
+        // Spiral Return / Yo-Yo Kunai: flies outward -> pauses briefly -> snaps swiftly back to player!
+        p.yoyoTimer = (p.yoyoTimer ?? 0) - dt;
+        if (p.yoyoPhase === 'out') {
+          p.vx *= Math.pow(0.24, dt);
+          p.vy *= Math.pow(0.24, dt);
+          if (p.yoyoTimer <= 0) {
+            p.yoyoPhase = 'pause';
+            p.yoyoTimer = 0.2;
+            p.vx = 0;
+            p.vy = 0;
+            p.lastHitId = undefined;
+          }
+        } else if (p.yoyoPhase === 'pause') {
+          if (p.yoyoTimer <= 0) {
+            p.yoyoPhase = 'return';
+          }
+        } else {
+          const toPlayer = Math.atan2(this.run.player.y - p.y, this.run.player.x - p.x);
+          p.vx = Math.cos(toPlayer) * 460;
+          p.vy = Math.sin(toPlayer) * 460;
+          if (Math.hypot(this.run.player.x - p.x, this.run.player.y - p.y) < 22) {
+            p.life = 0;
+          }
+        }
+        p.heading += dt * 16;
+      } else if (p.boomerang && p.maxLife) {
         // Boomerang Chakram: flies outward first half, whips swiftly back to player second half!
         const frac = p.life / p.maxLife;
         if (frac < 0.52) {
@@ -3439,16 +3851,24 @@ export class LumenWeaveEngine {
         }
         p.heading += dt * 14;
       } else if (p.friendly && p.homing && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(p.x, p.y, 280);
-        const target = near.length > 0 ? near[0] : this.run.enemies[0];
+        const near = this.enemyHash.queryRadius(p.x, p.y, 340);
+        let target: EnemyEntity | undefined;
+        if (p.targetMarkedOnly) {
+          target =
+            near.find((e) => e.hp > 0 && (e.markSec ?? 0) > 0) ??
+            this.run.enemies.find((e) => e.hp > 0 && (e.markSec ?? 0) > 0);
+        } else {
+          target = near.length > 0 ? near[0] : this.run.enemies[0];
+        }
         if (target) {
           const ang = Math.atan2(target.y - p.y, target.x - p.x);
-          p.vx += Math.cos(ang) * 620 * dt;
-          p.vy += Math.sin(ang) * 620 * dt;
+          p.vx += Math.cos(ang) * 680 * dt;
+          p.vy += Math.sin(ang) * 680 * dt;
           const spd = Math.hypot(p.vx, p.vy);
-          if (spd > 315) {
-            p.vx = (p.vx / spd) * 315;
-            p.vy = (p.vy / spd) * 315;
+          const capSpd = p.targetMarkedOnly ? 390 : 315;
+          if (spd > capSpd) {
+            p.vx = (p.vx / spd) * capSpd;
+            p.vy = (p.vy / spd) * capSpd;
           }
           p.heading = Math.atan2(p.vy, p.vx);
         }
@@ -3456,6 +3876,34 @@ export class LumenWeaveEngine {
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
+
+      // Ricochet Kunai bounces off viewport boundaries around the player & gains +10% dmg per bounce!
+      if (p.screenBounce && p.bounces && p.bounces > 0) {
+        const halfW = 225;
+        const halfH = 385;
+        let bouncedEdge = false;
+        if (p.x < this.run.player.x - halfW && p.vx < 0) {
+          p.vx = Math.abs(p.vx);
+          bouncedEdge = true;
+        } else if (p.x > this.run.player.x + halfW && p.vx > 0) {
+          p.vx = -Math.abs(p.vx);
+          bouncedEdge = true;
+        }
+        if (p.y < this.run.player.y - halfH && p.vy < 0) {
+          p.vy = Math.abs(p.vy);
+          bouncedEdge = true;
+        } else if (p.y > this.run.player.y + halfH && p.vy > 0) {
+          p.vy = -Math.abs(p.vy);
+          bouncedEdge = true;
+        }
+        if (bouncedEdge) {
+          p.bounces -= 1;
+          p.lastHitId = undefined;
+          p.dmg *= 1 + (p.bounceDmgStep ?? 0.1);
+          p.heading = Math.atan2(p.vy, p.vx);
+          this.events.emit({ type: 'burst', x: p.x, y: p.y, color: 0x38bdf8, count: 4 });
+        }
+      }
 
       // Special: Volt's Ball Lightning continuously radiates radial arcs!
       if (p.style === 'plasma') {
@@ -3489,11 +3937,70 @@ export class LumenWeaveEngine {
         for (const en of hits) {
           if (en.id === p.lastHitId) continue;
           if (en.hp > 0 && Math.hypot(p.x - en.x, p.y - en.y) < en.r + p.r + 3) {
-            this.damageEnemy(en, p.dmg);
-            p.lastHitId = en.id;
-            if (p.appliesMark || p.style === 'kunai') {
-              en.markSec = 5.0;
+            let hitDmg = p.dmg;
+            // Guillotine Crescent: +50% (+75% evolved) damage per Shadow Mark stack & detonates instantly!
+            const wasGuillotineMarked = Boolean(p.guillotineBonus && (en.markSec ?? 0) > 0);
+            if (wasGuillotineMarked) {
+              const stacks = Math.max(1, en.markStacks ?? 1);
+              const perStack = this.run.evolvedSkills.includes('kori_guillotine') ? 0.75 : 0.5;
+              hitDmg *= 1 + stacks * perStack;
             }
+            this.damageEnemy(en, hitDmg, { critBonus: p.critBonus, ignoreDetonate: wasGuillotineMarked });
+            p.lastHitId = en.id;
+
+            if (wasGuillotineMarked) {
+              en.markSec = 0;
+              en.markStacks = 0;
+              en.markHits = 0;
+              this.triggerShadowMarkPayoff(en, en.hp <= 0);
+            }
+
+            // Spiral Return Yo-Yo Kunai: pull small foes inward on return & Mark any enemy pierced twice!
+            if (p.yoyoPhase) {
+              if (p.yoyoHitIds) {
+                if (p.yoyoHitIds.includes(en.id)) {
+                  this.applyShadowMark(en, 5.0, 1);
+                } else {
+                  p.yoyoHitIds.push(en.id);
+                }
+              }
+              if (p.yoyoPhase === 'return' && p.yoyoPull && en.kind !== 'boss') {
+                const pa = Math.atan2(this.run.player.y - en.y, this.run.player.x - en.x);
+                en.kbVx += Math.cos(pa) * 90;
+                en.kbVy += Math.sin(pa) * 90;
+              }
+            } else if (p.appliesMark) {
+              this.applyShadowMark(en, 5.0, 1);
+            }
+
+            // Homing Needle Swarm: extend Mark duration & split into 2 mini-kunai on impact!
+            if (p.extendMarkSec && (en.markSec ?? 0) > 0) {
+              en.markSec = (en.markSec ?? 0) + p.extendMarkSec;
+            }
+            if (p.splitOnHit && this.run.projectiles.length < 105) {
+              for (const off of [-0.45, 0.45]) {
+                const sa = p.heading + off;
+                this.run.projectiles.push({
+                  id: this.nextId++,
+                  x: en.x,
+                  y: en.y,
+                  vx: Math.cos(sa) * 340,
+                  vy: Math.sin(sa) * 340,
+                  r: 4,
+                  dmg: p.dmg * 0.55,
+                  color: 0xf9a8d4,
+                  life: 0.75,
+                  homing: true,
+                  targetMarkedOnly: true,
+                  friendly: true,
+                  pierce: 0,
+                  lastHitId: en.id,
+                  style: 'kunai',
+                  heading: sa,
+                });
+              }
+            }
+
             if (p.explodeR && p.explodeR > 0) {
               // Explosive Pyroblast Fireball / Celestial Mortar Shell!
               this.addSpellFx(
@@ -3519,28 +4026,37 @@ export class LumenWeaveEngine {
               this.addSpellFx('ice_shatter', en.x, en.y, 44 * this.aoeMult(), 0x67e8f9, 0.32, p.heading);
             } else if (p.style === 'foxfire' || p.style === 'ember' || p.style === 'fireball' || (p.style === 'chakram' && this.run.spiritId === 'aurelia')) {
               en.burnSec = 2.6;
-              en.burnDps = Math.max(en.burnDps, 6 * this.damageMultiplier());
-            } else if (p.style === 'pearl' || p.style === 'needle') {
+              en.burnDps = Math.max(6 * this.damageMultiplier(), en.burnDps);
+            } else if (p.style === 'pearl' || (p.style === 'needle' && this.run.spiritId === 'mizu')) {
               en.soakedSec = 3.5;
             } else if (p.style === 'butterfly') {
               this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 6 });
             }
             if (p.bounces && p.bounces > 0) {
-              // Celestial Pearl Pinball Ricochet!
+              // Ricochet Kunai / Celestial Pearl Pinball Ricochet!
               p.bounces -= 1;
-              this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 48, color: 0x2dd4bf });
+              if (p.bounceDmgStep) p.dmg *= 1 + p.bounceDmgStep;
+              this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 44, color: p.color });
               this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde68a, count: 6 });
               const nextTargets = this.enemyHash
-                .queryRadius(p.x, p.y, 240)
+                .queryRadius(p.x, p.y, 280)
                 .filter((cand) => cand.hp > 0 && cand.id !== en.id);
+              if (p.screenBounce) {
+                // Ricochet Kunai prioritizes Marked targets first!
+                nextTargets.sort((a, b) => {
+                  const am = (a.markSec ?? 0) > 0 ? 1 : 0;
+                  const bm = (b.markSec ?? 0) > 0 ? 1 : 0;
+                  return bm - am;
+                });
+              }
               if (nextTargets.length > 0) {
                 const nt = nextTargets[0];
                 const na = Math.atan2(nt.y - p.y, nt.x - p.x);
-                const spd = Math.hypot(p.vx, p.vy) || 350;
+                const spd = Math.hypot(p.vx, p.vy) || 370;
                 p.vx = Math.cos(na) * spd;
                 p.vy = Math.sin(na) * spd;
                 p.heading = na;
-              } else {
+              } else if (!p.screenBounce) {
                 remove = true;
               }
               break;
@@ -3911,7 +4427,15 @@ export class LumenWeaveEngine {
 
       en.hitFlash = Math.max(0, en.hitFlash - dt * 7);
       if (en.soakedSec > 0) en.soakedSec = Math.max(0, en.soakedSec - dt);
-      if (en.markSec && en.markSec > 0) en.markSec = Math.max(0, en.markSec - dt);
+      if (en.markSec && en.markSec > 0) {
+        en.markSec = Math.max(0, en.markSec - dt);
+        if (en.markSec <= 0) {
+          en.markStacks = 0;
+          en.markHits = 0;
+        }
+      }
+      if (en.armorShredSec && en.armorShredSec > 0) en.armorShredSec = Math.max(0, en.armorShredSec - dt);
+      if (en.markSlowSec && en.markSlowSec > 0) en.markSlowSec = Math.max(0, en.markSlowSec - dt);
       if (en.burnSec > 0) {
         en.burnSec = Math.max(0, en.burnSec - dt);
         this.damageEnemy(en, en.burnDps * dt);
@@ -3929,6 +4453,18 @@ export class LumenWeaveEngine {
 
       const grace = 1;
       const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
+      const markSlow =
+        (en.markSlowSec ?? 0) > 0
+          ? this.run.skills.kori_smoke > 0
+            ? 0.45
+            : this.run.skills.kori_caltrops > 0
+              ? this.run.evolvedSkills.includes('kori_caltrops')
+                ? 0.45
+                : 0.6
+              : this.run.evolvedSkills.includes('kori_unseen')
+                ? 0.7
+                : 0.8
+          : 1;
       const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
       let springSlow = 1;
       for (const obj of this.run.mapObjects) {
@@ -3937,7 +4473,7 @@ export class LumenWeaveEngine {
           break;
         }
       }
-      const moveMult = soakSlow * timeSlow * springSlow;
+      const moveMult = soakSlow * markSlow * timeSlow * springSlow;
 
       // Smooth elastic knockback decay on every enemy
       if (Math.abs(en.kbVx) > 0.5 || Math.abs(en.kbVy) > 0.5) {
@@ -4403,6 +4939,20 @@ export class LumenWeaveEngine {
         this.events.emit({ type: 'gem_pickup', kind: g.kind });
         if (g.kind === 'essence') {
           this.run.runEssence += g.value;
+        } else if (g.kind === 'shard') {
+          // Soul Siphon Brand Shadow Shard: heals 1-2 HP, pulls nearby XP gems closer, grants Move + Attack Speed stacks!
+          const siphonLv = this.run.skills.kori_siphon;
+          const evolved = this.run.evolvedSkills.includes('kori_siphon');
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (siphonLv >= 3 || evolved ? 2 : 1));
+          const maxStacks = evolved ? 8 : Math.min(5, 1 + siphonLv);
+          this.run.shadowShardStacks = Math.min(maxStacks, this.run.shadowShardStacks + 1);
+          this.run.shadowShardSec = 6.0;
+          const xpPullR = evolved ? 420 : 185 + siphonLv * 24;
+          for (const otherGem of this.run.gems) {
+            if (otherGem.kind === 'xp' && Math.hypot(otherGem.x - this.run.player.x, otherGem.y - this.run.player.y) < xpPullR) {
+              otherGem.magnetized = true;
+            }
+          }
         } else {
           this.run.xp += g.value;
           if (this.run.xp >= this.run.xpNeed) {
@@ -4498,18 +5048,79 @@ export class LumenWeaveEngine {
     this.events.emit({ type: 'chest_opened', x, y });
   }
 
-  private damageEnemy(en: EnemyEntity, amount: number): void {
+  private damageEnemy(
+    en: EnemyEntity,
+    amount: number,
+    opts?: { critBonus?: number; skipChainShare?: boolean; skipMarkHitCount?: boolean; ignoreDetonate?: boolean },
+  ): void {
     if (en.hp <= 0) return;
     const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
+    const armorShredBonus = (en.armorShredSec ?? 0) > 0 ? 1.2 : 1;
+    const isMarked = (en.markSec ?? 0) > 0;
     const critChance =
       this.save.upgrades.critResonance * 0.07 +
       this.run.skills.reaperCrit * 0.12 +
-      this.run.bloodPactStacks * 0.15;
-    const critMult = 2 + this.run.skills.reaperCrit * 0.3 + this.run.bloodPactStacks * 0.4;
+      this.run.bloodPactStacks * 0.15 +
+      (this.run.spiritId === 'kori' ? 0.08 : 0) +
+      (opts?.critBonus ?? 0);
+    const unseenCritBonus =
+      isMarked && this.run.skills.kori_unseen > 0
+        ? this.run.evolvedSkills.includes('kori_unseen')
+          ? 0.55
+          : 0.3
+        : 0;
+    const critMult = 2 + this.run.skills.reaperCrit * 0.3 + this.run.bloodPactStacks * 0.4 + unseenCritBonus;
     const isCrit = critChance > 0 && Math.random() < critChance;
-    const finalDmg = amount * soakBonus * (isCrit ? critMult : 1);
+    const finalDmg = amount * soakBonus * armorShredBonus * (isCrit ? critMult : 1);
     en.hp -= finalDmg;
     en.hitFlash = 1;
+
+    // Kori Assassin Passive: Critical hits automatically apply a Shadow Mark!
+    if (isCrit && this.run.spiritId === 'kori' && en.hp > 0) {
+      this.applyShadowMark(en, 5.0, 1);
+    }
+
+    // Soul Siphon Brand: Marked enemies have a chance on hit to drop a Shadow Shard!
+    const siphonLv = this.run.skills.kori_siphon;
+    if (isMarked && siphonLv > 0 && !opts?.skipChainShare && this.run.gems.length < 180) {
+      const chance = this.run.evolvedSkills.includes('kori_siphon') ? 0.45 : 0.15 + (siphonLv - 1) * 0.05;
+      if (Math.random() < chance) {
+        this.run.gems.push({
+          id: this.nextId++,
+          x: en.x + (Math.random() - 0.5) * 18,
+          y: en.y + (Math.random() - 0.5) * 18,
+          kind: 'shard',
+          value: 1,
+          magnetized: false,
+        });
+      }
+    }
+
+    // Chain of Shadows: share 40% (55% evolved) damage dealt to any linked Marked enemy across the web!
+    if (
+      !opts?.skipChainShare &&
+      this.run.skills.kori_chains > 0 &&
+      this.linkedMarkedIds.has(en.id) &&
+      this.linkedMarkedIds.size >= 2
+    ) {
+      const shareRatio = this.run.evolvedSkills.includes('kori_chains') ? 0.55 : 0.4;
+      const sharedDmg = finalDmg * shareRatio;
+      for (const other of this.run.enemies) {
+        if (other.id !== en.id && other.hp > 0 && this.linkedMarkedIds.has(other.id)) {
+          this.damageEnemy(other, sharedDmg, { skipChainShare: true, skipMarkHitCount: true });
+        }
+      }
+    }
+
+    // Marked 5-hit Threshold Detonation Payoff!
+    if (isMarked && en.hp > 0 && !opts?.skipMarkHitCount && !opts?.ignoreDetonate) {
+      en.markHits = (en.markHits ?? 0) + 1;
+      if (en.markHits >= 5) {
+        en.markHits = 0;
+        this.triggerShadowMarkPayoff(en, false);
+      }
+    }
+
     // Elastic knockback impulse away from Spirit (armored Beetles & Bosses resist knockback!)
     if (en.kind !== 'boss') {
       const kbDx = en.x - this.run.player.x;
@@ -4538,6 +5149,14 @@ export class LumenWeaveEngine {
     this.run.kills += 1;
     this.save.totalKills += 1;
     this.addUltimateCharge(en.kind === 'boss' ? 0.35 : 0.018);
+
+    // Kori Assassin Core Passive: Killing a Marked enemy triggers automatic Shadow Mark chain detonation!
+    if (isMarked && !opts?.ignoreDetonate) {
+      en.markSec = 0;
+      en.markStacks = 0;
+      en.markHits = 0;
+      this.triggerShadowMarkPayoff(en, true);
+    }
 
     // Mizu Cryomancer Class Passive: Chilled enemies SHATTER on death into flying hexagonal ice splinters!
     if (this.run.spiritId === 'mizu' && en.soakedSec > 0 && this.run.projectiles.length < 75) {
@@ -4661,9 +5280,56 @@ export class LumenWeaveEngine {
   }
 
   private hurtPlayer(dmg: number): void {
+    // 1. Smoke Bomb Veil phase-cloak ignores incoming damage cleanly!
+    if (this.run.smokeCloakSec > 0) return;
+
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+
+    // 2. Phantom Substitution Shield: negates 100% of incoming damage, wipes bullets & knocks attackers back!
+    if (this.run.wardCharges > 0) {
+      this.run.wardCharges -= 1;
+      const wardLv = this.run.skills.kori_ward;
+      const evolved = this.run.evolvedSkills.includes('kori_ward');
+      this.cdKoriWardRegen = (evolved ? 3.5 : Math.max(4.5, 10.0 - Math.max(0, wardLv - 1) * 1.35)) * this.cdrMult();
+      this.run.player.invulnSec = 0.72;
+      this.clearEnemyBulletsInRadius(px, py, 160, 0x34d399);
+      for (const en of this.enemyHash.queryRadius(px, py, 145)) {
+        if (en.kind !== 'boss') {
+          const dx = en.x - px;
+          const dy = en.y - py;
+          const d = Math.hypot(dx, dy) || 1;
+          en.kbVx = (dx / d) * 210;
+          en.kbVy = (dy / d) * 210;
+        }
+        this.applyShadowMark(en, 5.0, 1);
+      }
+      if (wardLv >= 3 || evolved) {
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (evolved ? 10 : 6));
+      }
+      this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'substitute' });
+      this.events.emit({ type: 'shockwave', x: px, y: py, maxR: 150, color: 0x34d399 });
+      return;
+    }
+
+    // 3. Phantom Substitution Passive Dodge chance (+6% -> +18%, +22% evolved)
+    const wardLv = this.run.skills.kori_ward;
+    if (wardLv > 0) {
+      const dodgeChance = this.run.evolvedSkills.includes('kori_ward') ? 0.22 : 0.06 + (wardLv - 1) * 0.03;
+      if (Math.random() < dodgeChance) {
+        this.run.player.invulnSec = 0.35;
+        this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'evade' });
+        return;
+      }
+    }
+
     this.run.player.hp = Math.max(0, this.run.player.hp - dmg);
     this.run.player.invulnSec = 0.48;
-    this.events.emit({ type: 'player_hit', x: this.run.player.x, y: this.run.player.y });
+    this.events.emit({ type: 'player_hit', x: px, y: py });
+    // Reactive Smoke Bomb Veil escape cloud when struck!
+    if (this.run.player.hp > 0) {
+      this.triggerSmokeBomb();
+    }
     if (this.run.player.hp <= 0) {
       this.bankRunStats(1);
       this.run.phase = 'gameover';

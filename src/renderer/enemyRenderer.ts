@@ -68,11 +68,24 @@ export function drawEnemy(
     fx.poly(hPts).stroke({ color: 0x67e8f9, width: 1.5, alpha: 0.65 });
   }
   if ((en.markSec ?? 0) > 0) {
-    // Kori Blade Dancer: glowing crimson-pink Shadow Mark brand above target!
-    const my = en.y - en.r - 12;
-    fx.poly([en.x, my - 5, en.x + 4.5, my, en.x, my + 5, en.x - 4.5, my])
-      .fill({ color: 0xf472b6, alpha: 0.9 })
-      .stroke({ color: 0xffffff, width: 1.1 });
+    // Kori Assassin: glowing crimson-violet Shadow Mark icon + stack pips above target!
+    const my = en.y - en.r - 13;
+    const stacks = Math.max(1, en.markStacks ?? 1);
+    const pulse = 1 + Math.sin(time * 10) * 0.12;
+    const mr = 5.2 * pulse;
+    fx.poly([en.x, my - mr, en.x + mr * 0.85, my, en.x, my + mr, en.x - mr * 0.85, my])
+      .fill({ color: 0xf43f5e, alpha: 0.94 })
+      .stroke({ color: 0xffffff, width: 1.2 });
+    if (stacks > 1) {
+      for (let s = 0; s < Math.min(5, stacks); s++) {
+        const px = en.x + (s - (Math.min(5, stacks) - 1) / 2) * 5.2;
+        fx.circle(px, my - 9, 1.8).fill({ color: 0xe879f9, alpha: 0.95 });
+      }
+    }
+  }
+  if ((en.armorShredSec ?? 0) > 0) {
+    // Blade Vortex armor-strip crimson crack ring
+    g.circle(en.x, en.y, en.r + 3.5).stroke({ color: 0xf43f5e, width: 1.4, alpha: 0.6 });
   }
   if ((en.staticStacks ?? 0) > 0) {
     // Volt Storm Artificer: orbiting cyan static pips showing EMP prime count!

@@ -255,6 +255,39 @@ export function drawAbilityZones(
         const sy = z.y + Math.sin(ang + time * 2) * z.r * (0.4 + (arm % 3) * 0.18);
         fxG.poly([sx, sy - 4, sx + 3, sy, sx, sy + 4, sx - 3, sy]).fill({ color: 0xffffff, alpha: a * 0.85 });
       }
+    } else if (z.kind === 'caltrops') {
+      // Kori's Caltrop Scatter: spiked shadow-kunai cluster slowing & branding enemies!
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x3b0764, alpha: a * 0.16 })
+        .stroke({ color: 0xf472b6, width: 1.5, alpha: a * 0.52 });
+      const spikeCount = Math.min(9, Math.max(5, Math.round(z.r / 7)));
+      for (let k = 0; k < spikeCount; k++) {
+        const ang = (Math.PI * 2 * k) / spikeCount + (z.id % 7) * 0.5;
+        const rad = z.r * (0.28 + ((k * 37) % 10) * 0.055);
+        const cx = z.x + Math.cos(ang) * rad;
+        const cy = z.y + Math.sin(ang) * rad;
+        zoneG
+          .poly([cx, cy - 5, cx + 4.5, cy + 3.5, cx - 4.5, cy + 3.5])
+          .fill({ color: 0x1e1b2e, alpha: a * 0.92 })
+          .stroke({ color: 0xf472b6, width: 1.2, alpha: a * 0.85 });
+        fxG.circle(cx, cy - 3.5, 1.3).fill({ color: 0xfde047, alpha: a * 0.8 });
+      }
+    } else if (z.kind === 'smoke') {
+      // Kori's Smoke Bomb Veil: billowing layered sumi-ink & indigo smoke puffs blinding foes & wiping bullets!
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x0f172a, alpha: a * 0.42 })
+        .stroke({ color: 0x94a3b8, width: 1.8, alpha: a * 0.55 });
+      for (let p = 0; p < 7; p++) {
+        const ang = time * 0.5 + (Math.PI * 2 * p) / 7;
+        const dist = z.r * (0.28 + (p % 3) * 0.16);
+        const px = z.x + Math.cos(ang) * dist;
+        const py = z.y + Math.sin(ang) * dist;
+        const puffR = z.r * (0.34 + Math.sin(time * 2 + p) * 0.05);
+        zoneG.circle(px, py, puffR).fill({ color: p % 2 === 0 ? 0x1e293b : 0x334155, alpha: a * 0.34 });
+      }
+      fxG.circle(z.x, z.y, z.r * 0.72).stroke({ color: 0xcbd5e1, width: 1.2, alpha: a * 0.25 });
     } else if (z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
@@ -434,28 +467,81 @@ export function drawAbilitySummons(
     entityG.circle(e2x, e2y, 1.8).fill({ color: 0x0f172a });
   }
 
-  // Kori's Orbiting Foxfire Wisps with Curved Comet Trails!
-  if (state.spiritId === 'kori' && state.skills.kori_foxfire > 0) {
-    const evolved = state.evolvedSkills.includes('kori_foxfire');
-    const count = evolved ? 6 : state.skills.kori_foxfire + 1;
-    const orbitR = evolved ? 66 : 52 + state.skills.kori_foxfire * 3;
-    const col = evolved ? 0xfde047 : 0x38bdf8;
-    for (let i = 0; i < count; i++) {
-      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-      const ox = state.player.x + Math.cos(a) * orbitR;
-      const oy = state.player.y + Math.sin(a) * orbitR;
-      // Curved comet tail arc trailing behind each wisp
-      for (let t = 0; t <= 6; t++) {
-        const ta = a - t * 0.085;
-        const tx = state.player.x + Math.cos(ta) * orbitR;
-        const ty = state.player.y + Math.sin(ta) * orbitR;
+  // Kori's Blade Vortex / Crimson Waltz (Continuous spinning ring of spectral blade slashes!)
+  if (state.spiritId === 'kori' && state.skills.kori_vortex > 0) {
+    const evolved = state.evolvedSkills.includes('kori_vortex');
+    const aoe = 1 + state.skills.titanReach * 0.16;
+    const rad = (evolved ? 132 : 68 + state.skills.kori_vortex * 10) * aoe;
+    const bladeCount = evolved ? 6 : Math.min(5, 2 + Math.ceil(state.skills.kori_vortex / 2));
+    const col = evolved ? 0xf43f5e : 0xf472b6;
+    fxG.circle(state.player.x, state.player.y, rad).stroke({ color: col, width: 1.6, alpha: 0.34 });
+    for (let i = 0; i < bladeCount; i++) {
+      const a = state.orbitAngle + (Math.PI * 2 * i) / bladeCount;
+      for (let t = 0; t <= 7; t++) {
+        const ta = a - t * 0.095;
+        const tx = state.player.x + Math.cos(ta) * rad;
+        const ty = state.player.y + Math.sin(ta) * rad;
         if (t === 0) fxG.moveTo(tx, ty);
         else fxG.lineTo(tx, ty);
       }
-      fxG.stroke({ color: col, width: evolved ? 7.5 : 5.5, alpha: 0.42, cap: 'round' });
-      addGlow(ox, oy, evolved ? 28 : 20, col, 0.62);
-      drawStarFlare(fxG, ox, oy, evolved ? 11 : 8, col, 0.92, a);
+      fxG.stroke({ color: col, width: evolved ? 7.5 : 5.5, alpha: 0.65, cap: 'round' });
+      const bx = state.player.x + Math.cos(a) * rad;
+      const by = state.player.y + Math.sin(a) * rad;
+      fxG.circle(bx, by, 3.2).fill({ color: 0xffffff, alpha: 0.9 });
     }
+    if (evolved) {
+      // Twin counter-rotating inner ring for Awakened Crimson Waltz
+      const innerR = rad * 0.66;
+      for (let i = 0; i < 4; i++) {
+        const a = -state.orbitAngle * 1.2 + (Math.PI * 2 * i) / 4;
+        for (let t = 0; t <= 6; t++) {
+          const ta = a + t * 0.1;
+          const tx = state.player.x + Math.cos(ta) * innerR;
+          const ty = state.player.y + Math.sin(ta) * innerR;
+          if (t === 0) fxG.moveTo(tx, ty);
+          else fxG.lineTo(tx, ty);
+        }
+        fxG.stroke({ color: 0x38bdf8, width: 4.5, alpha: 0.58, cap: 'round' });
+      }
+    }
+  }
+
+  // Kori's Phantom Substitution Orbiting Shield Talismans (shows live damage-blocking charges!)
+  if (state.spiritId === 'kori' && state.wardCharges > 0) {
+    const count = state.wardCharges;
+    const shieldR = 32;
+    fxG.circle(state.player.x, state.player.y, shieldR).stroke({
+      color: 0x34d399,
+      width: 1.3,
+      alpha: 0.34,
+    });
+    for (let i = 0; i < count; i++) {
+      const a = time * 2.8 + (Math.PI * 2 * i) / count;
+      const sx = state.player.x + Math.cos(a) * shieldR;
+      const sy = state.player.y + Math.sin(a) * shieldR;
+      addGlow(sx, sy, 16, 0x34d399, 0.52);
+      entityG
+        .poly([sx, sy - 6.5, sx + 5.2, sy, sx, sy + 6.5, sx - 5.2, sy])
+        .fill({ color: 0x34d399, alpha: 0.96 })
+        .stroke({ color: 0xffffff, width: 1.4 });
+    }
+  }
+
+  // Kori's Chain of Shadows (Dark-violet glowing energy web linking Marked enemies!)
+  for (const link of state.shadowLinks) {
+    const a = Math.min(1, link.life * 2.4);
+    fxG
+      .moveTo(link.x1, link.y1)
+      .lineTo(link.x2, link.y2)
+      .stroke({ color: 0x818cf8, width: 5.5, alpha: a * 0.35, cap: 'round' });
+    fxG
+      .moveTo(link.x1, link.y1)
+      .lineTo(link.x2, link.y2)
+      .stroke({ color: 0xe879f9, width: 2.2, alpha: a * 0.88, cap: 'round' });
+    fxG.circle((link.x1 + link.x2) * 0.5, (link.y1 + link.y2) * 0.5, 3).fill({
+      color: 0xffffff,
+      alpha: a * 0.8,
+    });
   }
 
   // Sylva's Orbiting Gilded Warhammers (Warden Warrior)!

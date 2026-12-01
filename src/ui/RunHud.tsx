@@ -167,7 +167,9 @@ export function RunHud({
 
                 {run.spiritId === 'kori' && (
                   <span className="font-mono text-[8.5px] font-extrabold text-[#fda4af] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                    {markedCount > 0 ? `MARKED ${markedCount}` : 'SHADOW BLADE'}
+                    {run.wardCharges > 0 ? `WARD ${run.wardCharges} · ` : ''}
+                    {markedCount > 0 ? `MARKED ${markedCount}` : 'SHADOW MARKS'}
+                    {run.shadowShardStacks > 0 ? ` · ×${run.shadowShardStacks}` : ''}
                   </span>
                 )}
 

@@ -53,26 +53,55 @@ type DemoArchetype =
   | 'trap'
   | 'fence'
   | 'chain'
-  | 'loop';
+  | 'loop'
+  | 'guillotine'
+  | 'yoyo'
+  | 'caltrops'
+  | 'curse'
+  | 'detonate'
+  | 'mimic'
+  | 'tether'
+  | 'siphon'
+  | 'smoke'
+  | 'ward';
 
 function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
   switch (skill.id) {
-    case 'kori_pounce':
+    case 'kori_twinfang':
     case 'sylva_thorns':
       return 'melee';
-    case 'kori_whirl':
+    case 'kori_vortex':
     case 'sylva_whirl':
       return 'spin';
-    case 'kori_foxfire':
-    case 'kori_fan':
+    case 'kori_kunai':
     case 'aurelia_feathers':
     case 'mizu_monsoon':
       return 'volley';
-    case 'kori_blink':
-    case 'kori_mirage':
-    case 'kori_starfall':
+    case 'kori_flicker':
       return 'blitz';
-    case 'kori_chakram':
+    case 'kori_guillotine':
+      return 'guillotine';
+    case 'kori_ricochet':
+    case 'mizu_pearls':
+      return 'bounce';
+    case 'kori_yoyo':
+      return 'yoyo';
+    case 'kori_caltrops':
+      return 'caltrops';
+    case 'kori_unseen':
+      return 'curse';
+    case 'kori_detonation':
+      return 'detonate';
+    case 'kori_mimic':
+      return 'mimic';
+    case 'kori_chains':
+      return 'tether';
+    case 'kori_smoke':
+      return 'smoke';
+    case 'kori_ward':
+      return 'ward';
+    case 'kori_siphon':
+      return 'siphon';
     case 'aurelia_flare':
       return 'boomerang';
     case 'sylva_petals':
@@ -105,8 +134,6 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'fireball';
     case 'mizu_lance':
       return 'icicle';
-    case 'mizu_pearls':
-      return 'bounce';
     case 'aurelia_beam':
     case 'volt_railgun':
       return 'beam';
@@ -312,7 +339,10 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'hook' ||
         archetype === 'ballista' ||
         archetype === 'mortar' ||
-        archetype === 'chain';
+        archetype === 'chain' ||
+        archetype === 'guillotine' ||
+        archetype === 'mimic' ||
+        archetype === 'siphon';
 
       const coords = sideCast
         ? [
@@ -431,7 +461,10 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'hook' ||
         archetype === 'ballista' ||
         archetype === 'mortar' ||
-        archetype === 'chain';
+        archetype === 'chain' ||
+        archetype === 'guillotine' ||
+        archetype === 'mimic' ||
+        archetype === 'siphon';
 
       let heroX = sideCast ? cssW * 0.22 : cx;
       let heroY = cy + Math.sin(totalTime * 3.2) * 2.5;
@@ -699,6 +732,84 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           decalAlpha = 1;
           mobs.forEach((m, i) => triggerHit(m, cx, cy, 128 + i * 16, '#fde047', 26));
         }
+      } else if (archetype === 'guillotine') {
+        const local = (p * 1.5) % 1;
+        if (local > 0.35 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.5;
+          decalKind = 'ink';
+          decalX = cssW * 0.7;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, heroX, heroY, 134 + i * 18, '#c084fc', 26));
+        }
+      } else if (archetype === 'yoyo') {
+        const hitStep = p > 0.24 && p < 0.38 ? 1 : p > 0.68 && p < 0.85 ? 2 : -1;
+        if (hitStep > 0 && lastTriggerStep !== hitStep) {
+          lastTriggerStep = hitStep;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 46 + hitStep * 18 + i * 4, '#a5f3fc', hitStep === 2 ? -14 : 14));
+        }
+      } else if (archetype === 'caltrops') {
+        // Hero dashes left->right dropping caltrop clusters while mobs step on them
+        heroX = cssW * 0.2 + p * cssW * 0.6;
+        heroRot = 0;
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => {
+            if (Math.abs(m.x - cx) < 110) triggerHit(m, m.x, m.y + 8, 32 + i * 5, '#f472b6', 8);
+          });
+        }
+      } else if (archetype === 'curse' || archetype === 'detonate' || archetype === 'tether' || archetype === 'siphon') {
+        const step = Math.floor(p * 3);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          if (archetype === 'detonate' && step === 2) {
+            shake = 5;
+            decalKind = 'scorch';
+            decalX = cx;
+            decalY = cy;
+            decalAlpha = 0.9;
+            mobs.forEach((m, i) => triggerHit(m, cx, cy, 118 + i * 14, '#e4503f', 24));
+          } else {
+            mobs.forEach((m, i) => {
+              if (archetype === 'tether' || i % 2 === step % 2) {
+                triggerHit(m, cx, cy, 48 + i * 8, col, 12);
+              }
+            });
+          }
+        }
+      } else if (archetype === 'mimic') {
+        const step = p < 0.5 ? 0 : 1;
+        const local = (p * 2) % 1;
+        if (local > 0.25 && lastTriggerStep !== step) {
+          lastTriggerStep = step;
+          shake = 3.2;
+          mobs.forEach((m, i) => triggerHit(m, heroX + 44, heroY, 56 + i * 9, '#d946ef', 18));
+        }
+      } else if (archetype === 'smoke') {
+        // Mobs crowd Kori -> Smoke Bomb pops at p=0.22, wiping bullets, blinding mobs & phase-cloaking Kori!
+        if (p > 0.22 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 3.2;
+          spawnSparks(cx, cy, '#94a3b8', 16);
+          mobs.forEach((m) => {
+            m.kbX = (m.x - cx) * 0.25;
+            m.kbY = (m.y - cy) * 0.25;
+          });
+        }
+        if (p > 0.25) {
+          heroX = cx + ((p - 0.25) / 0.75) * 65;
+          heroRot = 0;
+        }
+      } else if (archetype === 'ward') {
+        // Incoming hostile crimson projectile hits Kori's orbiting emerald Substitute Shield -> BLOCKED!
+        if (p > 0.44 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.2;
+          spawnSparks(cx, cy, '#34d399', 18);
+          mobs.forEach((m) => triggerHit(m, cx, cy, 0, '#34d399', 30));
+        }
       }
 
       // 3. Draw Flowing Satin Silk Ribbon Behind Hero (Matches Live Game!)
@@ -877,7 +988,17 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
       ctx.arc(heroX, heroY, 34, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      drawPaintedSprite(ctx, heroImg, heroX, heroY, heroRot, 56, heroScaleX, heroScaleY, 1);
+      drawPaintedSprite(
+        ctx,
+        heroImg,
+        heroX,
+        heroY,
+        heroRot,
+        56,
+        heroScaleX,
+        heroScaleY,
+        archetype === 'smoke' && p > 0.22 ? 0.45 : 1,
+      );
 
       // 7. Dramatic Foreground Additive Spell VFX Layer!
       ctx.save();
@@ -1215,6 +1336,217 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         ctx.ellipse(cx, cy, 62 + b * 24, 48 + b * 20, 0, 0, Math.PI * 2);
         ctx.fill();
         drawStarburst(ctx, cx, cy, 48 * (1 - b), '#fde047', 1 - b, b * 3);
+      } else if (archetype === 'guillotine') {
+        // Giant vertical crescent shadow wave slicing straight across all mobs!
+        const local = (p * 1.5) % 1;
+        const wx = heroX + 20 + local * (cssW * 0.78);
+        ctx.save();
+        ctx.translate(wx, cy);
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(-28, 0, 56, -0.95, 0.95);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(-24, 0, 54, -0.82, 0.82);
+        ctx.stroke();
+        ctx.restore();
+      } else if (archetype === 'yoyo') {
+        // 10 radial kunai fly out, pause briefly, then snap directly back into Kori!
+        const dist = p < 0.36 ? (p / 0.36) * 86 : p < 0.56 ? 86 : 86 * (1 - (p - 0.56) / 0.44);
+        for (let k = 0; k < 10; k++) {
+          const a = (Math.PI * 2 * k) / 10 + 0.25;
+          const kx = cx + Math.cos(a) * dist;
+          const ky = cy + Math.sin(a) * dist * 0.72;
+          ctx.save();
+          ctx.translate(kx, ky);
+          ctx.rotate(totalTime * 16 + k);
+          ctx.strokeStyle = '#a5f3fc';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-9, -1.5, 18, 3);
+          ctx.restore();
+        }
+      } else if (archetype === 'caltrops') {
+        // Three spiked shadow caltrop hazard zones laid across the floor!
+        for (let z = 0; z < 3; z++) {
+          const zx = cssW * (0.28 + z * 0.22);
+          ctx.strokeStyle = 'rgba(244, 114, 182, 0.65)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(zx, cy + 6, 30, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let s = 0; s < 6; s++) {
+            const sa = (Math.PI * 2 * s) / 6 + z;
+            const sx2 = zx + Math.cos(sa) * 16;
+            const sy2 = cy + 6 + Math.sin(sa) * 13;
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath();
+            ctx.moveTo(sx2, sy2 - 5);
+            ctx.lineTo(sx2 + 4, sy2 + 3);
+            ctx.lineTo(sx2 - 4, sy2 + 3);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      } else if (archetype === 'curse' || archetype === 'detonate') {
+        // Dark violet curse beams branding crisp crimson Shadow Marks above every mob + chain blast!
+        mobs.forEach((m) => {
+          if (archetype === 'curse') {
+            ctx.strokeStyle = 'rgba(168, 85, 247, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+          }
+          // Glowing Shadow Mark icon hovering over mob
+          const my = m.y - 24;
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.moveTo(m.x, my - 7);
+          ctx.lineTo(m.x + 6, my);
+          ctx.lineTo(m.x, my + 7);
+          ctx.lineTo(m.x - 6, my);
+          ctx.closePath();
+          ctx.fill();
+        });
+        if (archetype === 'detonate' && p > 0.64) {
+          const b = (p - 0.64) / 0.36;
+          mobs.forEach((m) => {
+            ctx.strokeStyle = '#e4503f';
+            ctx.lineWidth = 4.5 * (1 - b);
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, 12 + b * 44, 0, Math.PI * 2);
+            ctx.stroke();
+            drawStarburst(ctx, m.x, m.y, 26 * (1 - b), '#f472b6', 1 - b, b * 3);
+          });
+        }
+      } else if (archetype === 'mimic') {
+        // Real translucent Shadow Mimic Kori clone mirroring crescent slashes right alongside Kori!
+        const cloneX = heroX + 46;
+        const cloneY = heroY - 22;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        drawPaintedSprite(ctx, heroImg, cloneX, cloneY, 0, 52, 1, 1, 0.58);
+        ctx.restore();
+        const local = (p * 2) % 1;
+        if (local > 0.16 && local < 0.56) {
+          const alpha = 1 - (local - 0.16) / 0.4;
+          for (const [ox, oy, cHex] of [
+            [heroX + 8, heroY, '#38bdf8'],
+            [cloneX + 8, cloneY, '#d946ef'],
+          ] as const) {
+            ctx.save();
+            ctx.translate(ox, oy);
+            ctx.strokeStyle = cHex;
+            ctx.lineWidth = 10 * alpha;
+            ctx.beginPath();
+            ctx.arc(0, 0, 56, -0.95, 0.95);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      } else if (archetype === 'tether') {
+        // Chain of Shadows: pulsing violet energy web linking all Marked mobs!
+        for (let i = 0; i < mobs.length; i++) {
+          const a = mobs[i];
+          const b = mobs[(i + 1) % mobs.length];
+          ctx.strokeStyle = '#818cf8';
+          ctx.lineWidth = 5;
+          ctx.globalAlpha = 0.42;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2.2;
+          ctx.globalAlpha = 0.95;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (archetype === 'siphon') {
+        // Soul Siphon Brand: glowing violet Shadow Shards pop from marked mobs & fly into Kori!
+        const f = (p * 2) % 1;
+        mobs.slice(0, 3).forEach((m, idx) => {
+          const sx2 = m.x + (heroX - m.x) * f;
+          const sy2 = m.y + (heroY - m.y) * f - Math.sin(f * Math.PI) * (16 + idx * 6);
+          drawStarburst(ctx, sx2, sy2, 9, '#e879f9', 0.95, totalTime * 8 + idx);
+        });
+      } else if (archetype === 'smoke') {
+        // Billowing dark-indigo Smoke Bomb Veil blinding mobs & wiping incoming crimson orbs!
+        if (p > 0.2) {
+          const fade = p < 0.85 ? 1 : (1 - p) / 0.15;
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          for (let s = 0; s < 8; s++) {
+            const a = (Math.PI * 2 * s) / 8 + totalTime * 0.4;
+            const px2 = cx + Math.cos(a) * (24 + (s % 3) * 14);
+            const py2 = cy + Math.sin(a) * (18 + (s % 2) * 12);
+            ctx.fillStyle = s % 2 === 0 ? `rgba(30, 41, 59, ${0.58 * fade})` : `rgba(71, 85, 105, ${0.46 * fade})`;
+            ctx.beginPath();
+            ctx.arc(px2, py2, 26 + Math.sin(totalTime * 3 + s) * 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          ctx.strokeStyle = `rgba(203, 213, 225, ${0.7 * fade})`;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 56 + (p - 0.2) * 24, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'ward') {
+        // Orbiting Emerald Phantom Substitution Shields blocking an incoming red bullet with a shockwave!
+        const charges = p < 0.44 ? 3 : 2;
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < charges; k++) {
+          const a = totalTime * 3.5 + (Math.PI * 2 * k) / charges;
+          const sx2 = cx + Math.cos(a) * 34;
+          const sy2 = cy + Math.sin(a) * 34;
+          drawStarburst(ctx, sx2, sy2, 10, '#34d399', 1, a);
+        }
+        if (p < 0.44) {
+          // Incoming crimson hostile orb racing toward Kori
+          const f = p / 0.44;
+          const ox = cssW * 0.85 - (cssW * 0.85 - (cx + 28)) * f;
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(ox, cy, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ox, cy, 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Dramatic emerald Substitution Block shockwave + "BLOCKED!" text!
+          const b = (p - 0.44) / 0.56;
+          ctx.strokeStyle = `rgba(52, 211, 153, ${1 - b})`;
+          ctx.lineWidth = 5 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24 + b * 68, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = Math.max(0, 1 - b * 1.15);
+          ctx.font = "900 12px 'JetBrains Mono', monospace";
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#141019';
+          ctx.strokeText('BLOCKED!', cx, cy - 30 - b * 18);
+          ctx.fillStyle = '#a7f3d0';
+          ctx.fillText('BLOCKED!', cx, cy - 30 - b * 18);
+          ctx.restore();
+        }
       }
 
       // Streaked glowing impact sparks!

@@ -17,7 +17,7 @@ interface SpiritSelectProps {
 }
 
 const BRIEF_SUMMARY: Record<SpiritId, string> = {
-  kori: 'Fast melee slashes, kunai & shadow marks.',
+  kori: 'Assassin — chains Shadow Marks with melee slashes, kunai & clones.',
   sylva: 'Heavy axe cleaves, earth slams & high HP.',
   noctis: 'Deploys ballistas, golems & mortars.',
   aurelia: 'Explosive fireballs, meteors & 4 draft picks.',
@@ -43,13 +43,24 @@ export function SpiritSelect({
   const exclusiveSkills = getSkillsForSpirit(sp.id).filter((s) => s.spiritId === sp.id);
 
   const [inspectedSkillId, setInspectedSkillId] = useState<SkillId>(sp.starterSkill);
+  const categories = Array.from(
+    new Set(exclusiveSkills.map((s) => s.category).filter((c): c is string => Boolean(c))),
+  );
+  const [activeCategory, setActiveCategory] = useState<string>(categories[0] ?? '');
 
   useEffect(() => {
     setInspectedSkillId(sp.starterSkill);
+    const firstCat = exclusiveSkills.find((s) => s.id === sp.starterSkill)?.category ?? categories[0] ?? '';
+    setActiveCategory(firstCat);
   }, [sp.id, sp.starterSkill]);
 
+  const visibleSkills =
+    categories.length > 0 && activeCategory
+      ? exclusiveSkills.filter((s) => s.category === activeCategory)
+      : exclusiveSkills;
+
   const inspectedSkill =
-    exclusiveSkills.find((s) => s.id === inspectedSkillId) ?? exclusiveSkills[0];
+    exclusiveSkills.find((s) => s.id === inspectedSkillId) ?? visibleSkills[0] ?? exclusiveSkills[0];
 
   const hpPct = Math.min(100, Math.round((sp.baseHp / 170) * 100));
   const spdPct = Math.min(100, Math.round((sp.baseSpeed / 196) * 100));
@@ -170,18 +181,18 @@ export function SpiritSelect({
             </div>
           </div>
 
-          {/* Interactive 9-Skill Kit — Tap any skill to watch its live looping demo! */}
+          {/* Interactive Skill Kit — Pillar Tabs (for 15-skill classes) + Live Looping Demo! */}
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-[9.5px] font-extrabold tracking-[0.16em] text-[#5a4e42] uppercase">
-                Skills — Tap to Watch Demo
+                Skills ({exclusiveSkills.length}) — Tap to Watch Demo
               </span>
               <span className="text-[9px] font-bold text-[#7a1b12]">
                 Starter: {exclusiveSkills.find((s) => s.id === sp.starterSkill)?.name}
               </span>
             </div>
 
-            {/* Live Animated Video-Style Skill Demonstration */}
+            {/* Live Real-Art Animated Skill Demonstration */}
             {inspectedSkill && (
               <SkillDemoPreview
                 skill={inspectedSkill}
@@ -190,8 +201,39 @@ export function SpiritSelect({
               />
             )}
 
+            {/* Clean Category Pillar Filter Tabs (e.g. Kori Melee / Kunai / Marks / Defense) */}
+            {categories.length > 0 && (
+              <div
+                className={`grid gap-1.5 ${
+                  categories.length >= 4 ? 'grid-cols-4' : 'grid-cols-3'
+                }`}
+              >
+                {categories.map((cat) => {
+                  const active = cat === activeCategory;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setActiveCategory(cat);
+                        const firstInCat = exclusiveSkills.find((s) => s.category === cat);
+                        if (firstInCat) setInspectedSkillId(firstInCat.id);
+                      }}
+                      className={`rounded-md py-1 text-[9.5px] font-black tracking-wider uppercase transition ${
+                        active
+                          ? 'hanko-seal'
+                          : 'border border-[#261e29]/18 bg-[#e5d7be]/75 text-[#3f362e]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-1.5">
-              {exclusiveSkills.map((sk) => {
+              {visibleSkills.map((sk) => {
                 const isInspected = sk.id === inspectedSkill?.id;
                 const isStarter = sk.id === sp.starterSkill;
                 return (

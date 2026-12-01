@@ -606,6 +606,14 @@ export class PixiStageRenderer {
       }
       this.starFlares.push({ x: ev.x, y: ev.y, maxR: 22, color: 0xfde047, life: 0.72, rot: Math.random() });
       this.spawnBurst(ev.x, ev.y, 0xfde047, 5);
+    } else if (ev.type === 'ward_block') {
+      const col = ev.kind === 'smoke' ? 0x94a3b8 : 0x34d399;
+      const label =
+        ev.kind === 'smoke' ? 'SMOKE VEIL!' : ev.kind === 'substitute' ? 'SUBSTITUTION!' : 'EVADED!';
+      this.triggerShaderShock(ev.x, ev.y, 0.65, 0.5, 1.55);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: ev.kind === 'smoke' ? 140 : 120, color: col, life: 0.9 });
+      this.spawnBurst(ev.x, ev.y, col, 16);
+      this.spawnPopup(ev.x, ev.y - 24, label, ev.kind === 'smoke' ? '#e2e8f0' : '#a7f3d0', 14);
     } else if (ev.type === 'player_hit') {
       this.shake = 7;
       this.triggerScreenFlash(0xfb7185, 0.22);
@@ -1030,15 +1038,15 @@ export class PixiStageRenderer {
     this.entityGraphics.clear();
     drawMapObjects(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
-    // XP & Essence Gems
+    // XP, Essence Gems & Kori Shadow Shards
     for (const g of state.gems) {
-      const r = g.kind === 'essence' ? 5.6 : 4.0;
-      const col = g.kind === 'essence' ? 0xfde047 : 0x5eead4;
-      if (g.kind === 'essence') this.addGlow(g.x, g.y, 20, col, 0.4);
+      const r = g.kind === 'essence' ? 5.6 : g.kind === 'shard' ? 5.2 : 4.0;
+      const col = g.kind === 'essence' ? 0xfde047 : g.kind === 'shard' ? 0xe879f9 : 0x5eead4;
+      if (g.kind === 'essence' || g.kind === 'shard') this.addGlow(g.x, g.y, 20, col, 0.44);
       this.entityGraphics
         .poly([g.x, g.y - r, g.x + r, g.y, g.x, g.y + r, g.x - r, g.y])
         .fill({ color: col, alpha: 0.96 });
-      if (g.kind === 'essence') {
+      if (g.kind === 'essence' || g.kind === 'shard') {
         this.fxGraphics.circle(g.x, g.y, 2.2).fill({ color: 0xffffff, alpha: 0.85 });
       }
     }
@@ -1131,8 +1139,8 @@ export class PixiStageRenderer {
         y: state.player.y,
         heading: state.player.heading,
         time: this.time,
-        hurt: state.player.invulnSec > 0 && state.dashActiveSec <= 0,
-        alpha: 1,
+        hurt: state.player.invulnSec > 0 && state.dashActiveSec <= 0 && state.smokeCloakSec <= 0,
+        alpha: state.smokeCloakSec > 0 ? 0.5 : 1,
         speedRatio,
         ultActive: state.ultimateActiveSec > 0 || state.feverSec > 0,
       },

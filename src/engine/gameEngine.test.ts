@@ -54,12 +54,12 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives all 6 Spirit Animals distinct 9-spell RPG class kits, Ultimates, and Aurelia 4 draft cards', () => {
+  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15 Assassin skills, 9 each for others) and Aurelia 4 draft cards', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
-    expect(Object.keys(SKILL_REGISTRY).length).toBe(60);
+    expect(Object.keys(SKILL_REGISTRY).length).toBe(66);
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
-      expect(exclusive.length).toBe(9);
+      expect(exclusive.length).toBe(id === 'kori' ? 15 : 9);
     }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
@@ -266,12 +266,12 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(run.activeEvent).toBeNull();
   });
 
-  it('executes expanded hero abilities: Chakram boomerang, Nebula Well, and Ion Railbeam', () => {
+  it('executes expanded hero abilities: Spiral Return Yo-Yo Kunai, Nebula Well, and Ion Railbeam', () => {
     const engine = new LumenWeaveEngine(createDefaultSave(1000));
     const kori = engine.startRun('kori');
-    kori.skills.kori_chakram = 3;
+    kori.skills.kori_yoyo = 3;
     for (let i = 0; i < 40; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
-    expect(kori.projectiles.some((p) => p.style === 'chakram' && p.boomerang)).toBe(true);
+    expect(kori.projectiles.some((p) => p.style === 'chakram' && Boolean(p.yoyoPhase))).toBe(true);
 
     const noctis = engine.startRun('noctis');
     noctis.skills.noctis_gravity = 2;
@@ -336,10 +336,11 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(noctis.summons.some((s) => s.kind === 'golem')).toBe(true);
     expect(noctis.summons.some((s) => s.kind === 'mortar')).toBe(true);
 
-    // 2. Kori (Blade Dancer): Crescent Katana melee arc + Shadow Mark + Fan of Kunai
+    // 2. Kori (Assassin): Twin-Fang Slash melee arc + Shadow Mark + Razor Kunai
     const kori = engine.startRun('kori');
-    kori.skills.kori_fan = 2;
-    kori.enemies[0].x = 70;
+    kori.skills.kori_kunai = 2;
+    kori.player.heading = 0;
+    kori.enemies[0].x = 65;
     kori.enemies[0].y = 0;
     kori.enemies[0].hp = 400;
     let sawKatanaArc = false;
@@ -864,5 +865,120 @@ describe('LumenWeaveEngine unique character kits', () => {
     }
     expect(run.phase).toBe('chest');
     expect(run.pendingChestReward?.upgradedSkillId).not.toBeNull();
+  });
+
+  it('runs Kori 15-skill Assassin kit including defensive Smoke Bomb Veil & Phantom Substitution shields', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const kori = engine.startRun('kori');
+    kori.player.hp = 80;
+    kori.player.maxHp = 115;
+    kori.player.heading = 0;
+    kori.skills.kori_twinfang = 3;
+    kori.skills.kori_flicker = 2;
+    kori.skills.kori_vortex = 2;
+    kori.skills.kori_guillotine = 2;
+    kori.skills.kori_ricochet = 2;
+    kori.skills.kori_caltrops = 2;
+    kori.skills.kori_unseen = 2;
+    kori.skills.kori_detonation = 2;
+    kori.skills.kori_mimic = 2;
+    kori.skills.kori_chains = 2;
+    kori.skills.kori_smoke = 2;
+    kori.skills.kori_ward = 2;
+    kori.skills.kori_siphon = 3;
+
+    // Position sturdy enemies around Kori so Marks, Vortex, Chains, Guillotine, Mimic, Smoke & Shards all fire!
+    for (let i = 0; i < kori.enemies.length; i++) {
+      const a = (Math.PI * 2 * i) / kori.enemies.length;
+      kori.enemies[i].x = Math.cos(a) * 65;
+      kori.enemies[i].y = Math.sin(a) * 65;
+      kori.enemies[i].hp = 600;
+      kori.enemies[i].maxHp = 600;
+      kori.enemies[i].speed = 0;
+    }
+
+    let sawGuillotine = false;
+    let sawRicochet = false;
+    let sawCaltrops = false;
+    let sawShadowLinks = false;
+    let sawClone = false;
+    let sawArmorShred = false;
+    let sawShard = false;
+    let sawSmoke = false;
+    let sawWardBlock = false;
+
+    const detachWard = engine.events.on('ward_block', (ev) => {
+      if (ev.kind === 'substitute') sawWardBlock = true;
+    });
+
+    for (let i = 0; i < 85; i++) {
+      if (kori.phase === 'draft' && kori.draftChoices.length > 0) engine.pickDraftChoice(kori.draftChoices[0].skillId);
+      engine.tick(0.05, { active: true, dx: 1, dy: 0 });
+      for (let eIdx = 0; eIdx < kori.enemies.length; eIdx++) {
+        const en = kori.enemies[eIdx];
+        if (Math.hypot(en.x - kori.player.x, en.y - kori.player.y) > 130) {
+          en.x = kori.player.x + 55 + (eIdx % 3) * 18;
+          en.y = kori.player.y + (eIdx - 2) * 20;
+        }
+      }
+      if (kori.projectiles.some((p) => p.guillotineBonus)) sawGuillotine = true;
+      if (kori.projectiles.some((p) => p.screenBounce)) sawRicochet = true;
+      if (kori.zones.some((z) => z.kind === 'caltrops')) sawCaltrops = true;
+      if (kori.zones.some((z) => z.kind === 'smoke')) sawSmoke = true;
+      if (kori.shadowLinks.length > 0) sawShadowLinks = true;
+      if (kori.clones.length > 0) sawClone = true;
+      if (kori.enemies.some((e) => (e.armorShredSec ?? 0) > 0)) sawArmorShred = true;
+      if (kori.gems.some((g) => g.kind === 'shard') || kori.shadowShardStacks > 0) sawShard = true;
+    }
+
+    // Verify Smoke Bomb Veil triggers cleanly when crowded!
+    kori.enemies.push({
+      id: 9501,
+      kind: 'beetle',
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: kori.player.x + 8,
+      y: kori.player.y,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 800,
+      maxHp: 800,
+      speed: 0,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 5,
+    });
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    if (kori.zones.some((z) => z.kind === 'smoke')) sawSmoke = true;
+
+    // Verify Phantom Substitution blocks 100% of an incoming hit when not phase-cloaked!
+    kori.smokeCloakSec = 0;
+    kori.player.invulnSec = 0;
+    kori.wardCharges = 2;
+    const hpBefore = kori.player.hp;
+    const attacker = kori.enemies[kori.enemies.length - 1];
+    attacker.x = kori.player.x;
+    attacker.y = kori.player.y;
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    detachWard();
+
+    expect(kori.player.hp).toBe(hpBefore);
+    expect(kori.wardCharges).toBe(1);
+    expect(sawWardBlock).toBe(true);
+    expect(sawSmoke).toBe(true);
+    expect(sawGuillotine).toBe(true);
+    expect(sawRicochet).toBe(true);
+    expect(sawCaltrops).toBe(true);
+    expect(sawShadowLinks).toBe(true);
+    expect(sawClone).toBe(true);
+    expect(sawArmorShred).toBe(true);
+    expect(sawShard).toBe(true);
   });
 });
