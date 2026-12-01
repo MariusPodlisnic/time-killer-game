@@ -100,6 +100,14 @@ export function RunHud({
                   }`}
                   style={{ width: `${hpPct}%` }}
                 />
+                {run.stoneShield > 1 && (
+                  <div
+                    className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-[1.5px] bg-gradient-to-r from-[#f59e0b]/75 to-[#fef08a]/90 transition-all duration-100"
+                    style={{
+                      width: `${Math.min(100, Math.round((run.stoneShield / Math.max(1, run.player.maxHp)) * 100))}%`,
+                    }}
+                  />
+                )}
                 <div className="pointer-events-none absolute inset-0 flex justify-evenly">
                   <span className="h-full w-[1px] bg-[#141117]/55" />
                   <span className="h-full w-[1px] bg-[#141117]/55" />
@@ -119,15 +127,40 @@ export function RunHud({
               <div className="flex items-center gap-1.5">
                 {run.spiritId === 'sylva' && (
                   <div className="flex flex-1 items-center gap-1">
-                    <span className="text-[8px] font-extrabold tracking-wider text-[#ebd08c]">
-                      FURY
-                    </span>
-                    <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
-                      <div
-                        className="h-full bg-gradient-to-r from-[#d9a441] to-[#e4503f]"
-                        style={{ width: `${furyPct}%` }}
-                      />
-                    </div>
+                    {run.rampageSec > 0 ? (
+                      <span className="animate-pulse font-mono text-[8.5px] font-black tracking-wider text-[#fb923c] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                        RAMPAGE {run.rampageSec.toFixed(1)}s
+                      </span>
+                    ) : run.gritMax > 0 ? (
+                      <>
+                        <span className="font-mono text-[8px] font-extrabold tracking-wider text-[#fde047]">
+                          GRIT
+                        </span>
+                        <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#f59e0b] to-[#fef08a] transition-all duration-100"
+                            style={{
+                              width: `${Math.min(100, Math.round((run.gritGauge / Math.max(1, run.gritMax)) * 100))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="font-mono text-[8px] font-extrabold text-[#a7f3d0]">
+                          A{run.sylvaArmor}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-mono text-[8px] font-extrabold tracking-wider text-[#a7f3d0]">
+                          ARM {run.sylvaArmor}
+                        </span>
+                        <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#34d399] to-[#f59e0b]"
+                            style={{ width: `${furyPct}%` }}
+                          />
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 

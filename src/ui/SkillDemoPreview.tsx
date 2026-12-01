@@ -63,16 +63,52 @@ type DemoArchetype =
   | 'tether'
   | 'siphon'
   | 'smoke'
-  | 'ward';
+  | 'ward'
+  | 'exec_chop'
+  | 'spiral_axes'
+  | 'rend_x'
+  | 'tectonic'
+  | 'fissure'
+  | 'leap'
+  | 'stride'
+  | 'upheaval'
+  | 'haymaker'
+  | 'bulwark'
+  | 'rampage'
+  | 'bellow';
 
 function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
   switch (skill.id) {
     case 'kori_twinfang':
-    case 'sylva_thorns':
+    case 'sylva_cleave':
       return 'melee';
     case 'kori_vortex':
-    case 'sylva_whirl':
+    case 'sylva_helix':
       return 'spin';
+    case 'sylva_guillotine':
+      return 'exec_chop';
+    case 'sylva_maelstrom':
+      return 'spiral_axes';
+    case 'sylva_rend':
+      return 'rend_x';
+    case 'sylva_tectonic':
+      return 'tectonic';
+    case 'sylva_fissure':
+      return 'fissure';
+    case 'sylva_leap':
+      return 'leap';
+    case 'sylva_stride':
+      return 'stride';
+    case 'sylva_upheaval':
+      return 'upheaval';
+    case 'sylva_haymaker':
+      return 'haymaker';
+    case 'sylva_bulwark':
+      return 'bulwark';
+    case 'sylva_juggernaut':
+      return 'rampage';
+    case 'sylva_bellow':
+      return 'bellow';
     case 'kori_kunai':
     case 'aurelia_feathers':
     case 'mizu_monsoon':
@@ -104,18 +140,11 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'siphon';
     case 'aurelia_flare':
       return 'boomerang';
-    case 'sylva_petals':
-    case 'sylva_pollen':
     case 'noctis_orbit':
     case 'volt_drones':
       return 'orbit';
-    case 'sylva_roots':
-    case 'sylva_shockwave':
     case 'mizu_geyser':
       return 'slam';
-    case 'sylva_vines':
-      return 'hook';
-    case 'sylva_spores':
     case 'noctis_gale':
     case 'noctis_constellation':
       return 'banner';
@@ -342,7 +371,11 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'chain' ||
         archetype === 'guillotine' ||
         archetype === 'mimic' ||
-        archetype === 'siphon';
+        archetype === 'siphon' ||
+        archetype === 'exec_chop' ||
+        archetype === 'rend_x' ||
+        archetype === 'fissure' ||
+        archetype === 'haymaker';
 
       const coords = sideCast
         ? [
@@ -464,7 +497,11 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'chain' ||
         archetype === 'guillotine' ||
         archetype === 'mimic' ||
-        archetype === 'siphon';
+        archetype === 'siphon' ||
+        archetype === 'exec_chop' ||
+        archetype === 'rend_x' ||
+        archetype === 'fissure' ||
+        archetype === 'haymaker';
 
       let heroX = sideCast ? cssW * 0.22 : cx;
       let heroY = cy + Math.sin(totalTime * 3.2) * 2.5;
@@ -809,6 +846,167 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           shake = 4.2;
           spawnSparks(cx, cy, '#34d399', 18);
           mobs.forEach((m) => triggerHit(m, cx, cy, 0, '#34d399', 30));
+        }
+      } else if (archetype === 'exec_chop') {
+        // Executioner's Guillotine: overhead crimson chop onto lead mob -> huge crit + fear shockwave!
+        const tgt = mobs[0];
+        if (p > 0.36 && lastTriggerStep !== 1 && tgt) {
+          lastTriggerStep = 1;
+          shake = 6;
+          decalKind = 'crater';
+          decalX = tgt.x;
+          decalY = tgt.y;
+          decalAlpha = 0.95;
+          triggerHit(tgt, heroX, heroY, 248, '#ef4444', 28);
+          mobs.slice(1).forEach((m) => {
+            m.kbX = 28;
+            m.kbY = (m.y - tgt.y) * 0.4;
+          });
+        }
+      } else if (archetype === 'spiral_axes') {
+        // Twin-Axe Maelstrom: spinning golden waraxes spiral outward & snap back slicing mobs twice!
+        const step = p > 0.25 && p < 0.4 ? 1 : p > 0.68 && p < 0.85 ? 2 : -1;
+        if (step > 0 && lastTriggerStep !== step) {
+          lastTriggerStep = step;
+          shake = 2.6;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 62 + step * 14 + i * 5, '#fde68a', 14));
+        }
+      } else if (archetype === 'rend_x') {
+        // Bloodthirster's Rend: rapid X-slash + piercing crimson wave!
+        const step = p < 0.5 ? 0 : 1;
+        const local = (p * 2) % 1;
+        if (local > 0.22 && lastTriggerStep !== step) {
+          lastTriggerStep = step;
+          shake = 3.2;
+          mobs.forEach((m, i) => triggerHit(m, heroX, heroY, 58 + i * 9, '#e4503f', 18));
+        }
+      } else if (archetype === 'tectonic') {
+        // Tectonic Slam + 1.0s concentric Aftershock eruption!
+        if (p > 0.2 && p < 0.4 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5;
+          decalKind = 'crater';
+          decalX = cx;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 74 + i * 8, '#34d399', 22));
+        } else if (p > 0.6 && lastTriggerStep !== 2) {
+          lastTriggerStep = 2;
+          shake = 6.5;
+          decalKind = 'scorch';
+          decalX = cx;
+          decalY = cy;
+          decalAlpha = 1;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 138 + i * 12, '#f97316', 28));
+        }
+      } else if (archetype === 'fissure') {
+        // Sunder Fissure: jagged traveling line of stone spikes + shrapnel!
+        const step = Math.floor(p * 4);
+        if (step >= 1 && step <= 3 && lastTriggerStep !== step) {
+          lastTriggerStep = step;
+          shake = 3.5;
+          decalKind = 'crater';
+          decalX = heroX + step * 52;
+          decalY = cy;
+          decalAlpha = 0.85;
+          mobs.forEach((m, i) => {
+            if (Math.abs(m.x - (heroX + step * 52)) < 75) {
+              triggerHit(m, heroX, cy, 68 + i * 9, '#d97706', 20);
+            }
+          });
+        }
+      } else if (archetype === 'leap') {
+        // Cataclysmic Leap: Sylva leaps airborne from left -> crashes into mob pack on right into Molten Crater!
+        const startX = cssW * 0.24;
+        const landX = cssW * 0.66;
+        if (p < 0.42) {
+          const f = p / 0.42;
+          heroX = startX + (landX - startX) * f;
+          heroY = cy - Math.sin(f * Math.PI) * 52;
+          heroScaleX = 0.92;
+          heroScaleY = 1.12;
+        } else {
+          heroX = landX;
+          if (lastTriggerStep !== 1) {
+            lastTriggerStep = 1;
+            shake = 6.5;
+            decalKind = 'crater';
+            decalX = landX;
+            decalY = cy;
+            decalAlpha = 1;
+            mobs.forEach((m, i) => triggerHit(m, landX, cy, 118 + i * 14, '#f97316', 26));
+          }
+        }
+      } else if (archetype === 'stride') {
+        // Seismic Stride: Sylva stomps left -> right firing rhythmic seismic tremors at every step!
+        heroX = cssW * 0.16 + p * cssW * 0.68;
+        heroRot = 0;
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          shake = 3.0;
+          decalKind = 'crater';
+          decalX = heroX;
+          decalY = cy;
+          decalAlpha = 0.7;
+          mobs.forEach((m, i) => {
+            if (Math.hypot(m.x - heroX, m.y - cy) < 110) {
+              triggerHit(m, heroX, cy, 48 + i * 7, '#a3e635', 22);
+            }
+          });
+        }
+      } else if (archetype === 'upheaval') {
+        // Volcanic Upheaval: 0.5s magma warnings beneath every mob -> violent fiery pillars erupting upward!
+        if (p > 0.52 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.5;
+          mobs.forEach((m, i) => triggerHit(m, m.x, m.y + 8, 96 + i * 11, '#ef4444', 20));
+        }
+      } else if (archetype === 'haymaker') {
+        // Haymaker Grit: incoming hit fills Grit -> Sylva throws colossal golden True-Damage cone punch + Stone Shield!
+        if (p > 0.44 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 6.5;
+          decalKind = 'scorch';
+          decalX = heroX + 76;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, heroX, cy, 185 + i * 15, '#fde047', 34));
+        }
+      } else if (archetype === 'bulwark') {
+        // Bulwark of Thorns: incoming strike shatters on armor -> obsidian spike burst + flying razor stone shards!
+        if (p > 0.36 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.8;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 88 + i * 10, '#10b981', 28));
+        }
+      } else if (archetype === 'rampage') {
+        // Unstoppable Juggernaut: Sylva grows 25% larger in fiery Rampage aura & bulldozes through mobs!
+        heroX = cssW * 0.16 + p * cssW * 0.68;
+        heroRot = 0;
+        heroScaleX = 1.28;
+        heroScaleY = 1.28;
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          shake = 4.2;
+          mobs.forEach((m, i) => {
+            if (Math.abs(m.x - heroX) < 62) {
+              triggerHit(m, heroX - 18, cy, 92 + i * 8, '#f97316', 32);
+            }
+          });
+        }
+      } else if (archetype === 'bellow') {
+        // Warlord's Bellow: massive sky-blue warcry pulls all mobs 25% closer -> immediate emerald axe cleave!
+        const pull = p < 0.25 ? 0 : p < 0.55 ? (p - 0.25) / 0.3 : 1 - (p - 0.55) / 0.45;
+        mobs.forEach((m) => {
+          m.x = m.baseX + (cx - m.baseX) * (pull * 0.45) + m.kbX;
+          m.y = m.baseY + (cy - m.baseY) * (pull * 0.45) + m.kbY;
+        });
+        if (p > 0.52 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.0;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 108 + i * 12, '#34d399', 26));
         }
       }
 
@@ -1546,6 +1744,262 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           ctx.fillStyle = '#a7f3d0';
           ctx.fillText('BLOCKED!', cx, cy - 30 - b * 18);
           ctx.restore();
+        }
+      } else if (archetype === 'exec_chop') {
+        // Executioner's Guillotine vertical crimson axe drop + blood-fear shockwave!
+        const tgt = mobs[0];
+        if (tgt) {
+          if (p < 0.36) {
+            const f = p / 0.36;
+            const ay = tgt.y - 68 + f * 64;
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(tgt.x, ay - 26);
+            ctx.lineTo(tgt.x, ay + 12);
+            ctx.stroke();
+            drawStarburst(ctx, tgt.x, ay + 10, 14, '#fca5a5', 0.9, totalTime * 8);
+          } else {
+            const b = (p - 0.36) / 0.64;
+            ctx.strokeStyle = `rgba(239, 68, 68, ${1 - b})`;
+            ctx.lineWidth = 6 * (1 - b);
+            ctx.beginPath();
+            ctx.arc(tgt.x, tgt.y, 16 + b * 74, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(192, 132, 252, ${0.85 * (1 - b)})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(tgt.x, tgt.y, 26 + b * 86, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'spiral_axes') {
+        // 4 Spiraling golden spectral waraxes expanding outward & snapping back!
+        const rad = Math.sin(p * Math.PI) * 86;
+        for (let k = 0; k < 4; k++) {
+          const a = p * Math.PI * 5 + (Math.PI * 2 * k) / 4;
+          const ax = cx + Math.cos(a) * rad;
+          const ay = cy + Math.sin(a) * rad * 0.68;
+          ctx.save();
+          ctx.translate(ax, ay);
+          ctx.rotate(totalTime * 16 + k);
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 11, -1.1, 1.1);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(0, 0, 11, Math.PI - 1.1, Math.PI + 1.1);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (archetype === 'rend_x') {
+        // Crimson X-pattern slash + flying crimson energy crescent wave!
+        const local = (p * 2) % 1;
+        const sx2 = heroX + 46;
+        if (local > 0.16 && local < 0.62) {
+          const a = 1 - (local - 0.16) / 0.46;
+          ctx.strokeStyle = `rgba(228, 80, 63, ${a})`;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(sx2 - 26, cy - 26);
+          ctx.lineTo(sx2 + 26, cy + 26);
+          ctx.moveTo(sx2 + 26, cy - 26);
+          ctx.lineTo(sx2 - 26, cy + 26);
+          ctx.stroke();
+        }
+        if (local > 0.22) {
+          const f = (local - 0.22) / 0.78;
+          const wx = heroX + 26 + f * (cssW * 0.64);
+          ctx.strokeStyle = `rgba(248, 113, 113, ${1 - f})`;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(wx, cy, 24, -0.9, 0.9);
+          ctx.stroke();
+        }
+      } else if (archetype === 'tectonic') {
+        // Initial emerald seismic slam -> 1s later concentric golden-orange Aftershock rings!
+        if (p > 0.2 && p < 0.65) {
+          const f = (p - 0.2) / 0.45;
+          ctx.strokeStyle = `rgba(52, 211, 153, ${1 - f})`;
+          ctx.lineWidth = 6 * (1 - f);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18 + f * 68, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (p > 0.58) {
+          const f = (p - 0.58) / 0.42;
+          for (let r = 0; r < 2; r++) {
+            const rf = Math.max(0, f - r * 0.18);
+            ctx.strokeStyle = r === 0 ? `rgba(245, 158, 11, ${1 - rf})` : `rgba(249, 115, 22, ${1 - rf})`;
+            ctx.lineWidth = 7 * (1 - rf);
+            ctx.beginPath();
+            ctx.arc(cx, cy, 24 + rf * 96, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'fissure') {
+        // Jagged erupting stone spikes tearing right + jagged rock wall spires!
+        const reach = Math.min(3, Math.floor(p * 4));
+        for (let s = 1; s <= reach; s++) {
+          const fx = heroX + s * 52;
+          ctx.fillStyle = '#44403c';
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(fx, cy - 22);
+          ctx.lineTo(fx + 14, cy + 10);
+          ctx.lineTo(fx - 14, cy + 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          drawStarburst(ctx, fx, cy - 8, 10, '#fbbf24', 0.85, s);
+        }
+      } else if (archetype === 'leap') {
+        // Airborne landing marker -> glowing bubbling Molten Crater!
+        const landX = cssW * 0.66;
+        if (p < 0.42) {
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.75)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.ellipse(landX, cy + 10, 42, 20, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const f = (p - 0.42) / 0.58;
+          ctx.fillStyle = `rgba(249, 115, 22, ${0.32 * (1 - f * 0.5)})`;
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(landX, cy + 6, 54, 28, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(254, 240, 138, ${1 - f})`;
+          ctx.lineWidth = 5 * (1 - f);
+          ctx.beginPath();
+          ctx.arc(landX, cy, 20 + f * 78, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'stride') {
+        // Walking tremor rings & stone shards behind Sylva's footsteps!
+        const stepFrac = (p * 4) % 1;
+        ctx.strokeStyle = `rgba(163, 230, 53, ${1 - stepFrac})`;
+        ctx.lineWidth = 4 * (1 - stepFrac);
+        ctx.beginPath();
+        ctx.arc(heroX, cy + 8, 14 + stepFrac * 54, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a = (Math.PI * 2 * k) / 4 + totalTime;
+          const rx = heroX + Math.cos(a) * (12 + stepFrac * 44);
+          const ry = cy + Math.sin(a) * (10 + stepFrac * 32);
+          ctx.fillStyle = '#bef264';
+          ctx.fillRect(rx - 3, ry - 3, 6, 6);
+        }
+      } else if (archetype === 'upheaval') {
+        // 0.5s warning circles beneath mobs -> erupting magma pillars!
+        mobs.forEach((m) => {
+          if (p < 0.52) {
+            const f = p / 0.52;
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y + 6, 22, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(m.x, m.y + 6, 4 + f * 18, 0, Math.PI * 2);
+            ctx.stroke();
+          } else {
+            const f = (p - 0.52) / 0.48;
+            ctx.fillStyle = `rgba(239, 68, 68, ${0.72 * (1 - f)})`;
+            ctx.fillRect(m.x - 10, m.y - 54 * (1 - f * 0.4), 20, 62);
+            drawStarburst(ctx, m.x, m.y - 12, 16 * (1 - f * 0.5), '#fde047', 1 - f, totalTime * 6);
+          }
+        });
+      } else if (archetype === 'haymaker') {
+        // Incoming hit charges golden Grit -> True-Damage golden shockwave cone punch + Stone Shield!
+        if (p < 0.44) {
+          const f = p / 0.44;
+          const ox = cssW * 0.72 - (cssW * 0.72 - (heroX + 20)) * f;
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(ox, cy, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const b = (p - 0.44) / 0.56;
+          ctx.fillStyle = `rgba(253, 224, 71, ${0.42 * (1 - b)})`;
+          ctx.beginPath();
+          ctx.moveTo(heroX, cy);
+          ctx.arc(heroX, cy, 35 + b * 165, -0.45, 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = `rgba(254, 240, 138, ${1 - b})`;
+          ctx.lineWidth = 5;
+          ctx.stroke();
+          // Golden hexagonal Stone Shield around Sylva!
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI * 2 * k) / 6;
+            const hx = heroX + Math.cos(a) * 28;
+            const hy = cy + Math.sin(a) * 28;
+            if (k === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+      } else if (archetype === 'bulwark') {
+        // Obsidian thorn eruption + 8 razor stone shards flying outward!
+        if (p < 0.36) {
+          const f = p / 0.36;
+          const ox = cssW * 0.82 - (cssW * 0.82 - (cx + 22)) * f;
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(ox, cy, 6, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const b = (p - 0.36) / 0.64;
+          ctx.strokeStyle = `rgba(16, 185, 129, ${1 - b})`;
+          ctx.lineWidth = 5 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 18 + b * 74, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8;
+            const sx2 = cx + Math.cos(a) * (18 + b * 95);
+            const sy2 = cy + Math.sin(a) * (18 + b * 72);
+            drawStarburst(ctx, sx2, sy2, 7, '#6ee7b7', 1 - b, a);
+          }
+        }
+      } else if (archetype === 'rampage') {
+        // Fiery orange bulldozer Rampage aura blazing around giant Sylva!
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(heroX, cy, 34 + Math.sin(totalTime * 18) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(heroX, cy, 26, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (archetype === 'bellow') {
+        // Sky-blue warcry shockwave pulling mobs inward -> emerald greataxe cleave!
+        if (p < 0.52) {
+          const f = p / 0.52;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${1 - f * 0.6})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 95 - f * 62, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const b = (p - 0.52) / 0.48;
+          ctx.strokeStyle = `rgba(52, 211, 153, ${1 - b})`;
+          ctx.lineWidth = 9 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 62, -1.3, 1.3);
+          ctx.stroke();
         }
       }
 

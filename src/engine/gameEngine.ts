@@ -85,15 +85,20 @@ function createZeroSkills(): Record<SkillId, number> {
     noctis_orbit: 0,
     noctis_golem: 0,
     noctis_mortar: 0,
-    sylva_petals: 0,
-    sylva_spores: 0,
-    sylva_thorns: 0,
-    sylva_sanctuary: 0,
-    sylva_vines: 0,
-    sylva_pollen: 0,
-    sylva_roots: 0,
-    sylva_shockwave: 0,
-    sylva_whirl: 0,
+    sylva_cleave: 0,
+    sylva_helix: 0,
+    sylva_guillotine: 0,
+    sylva_maelstrom: 0,
+    sylva_rend: 0,
+    sylva_tectonic: 0,
+    sylva_fissure: 0,
+    sylva_leap: 0,
+    sylva_stride: 0,
+    sylva_upheaval: 0,
+    sylva_haymaker: 0,
+    sylva_bulwark: 0,
+    sylva_juggernaut: 0,
+    sylva_bellow: 0,
     aurelia_pillars: 0,
     aurelia_corona: 0,
     aurelia_embers: 0,
@@ -179,6 +184,57 @@ export class LumenWeaveEngine {
   private koriComboQueue: Array<{ delay: number; back: boolean; applyMark: boolean; rad: number; arc: number; dmg: number; color: number }> = [];
   private linkedMarkedIds = new Set<number>();
   private markChainDepth = 0;
+
+  // Dedicated Sylva Juggernaut 14-skill timers, queues & seismic state
+  private cdSylvaCleave = 0.3;
+  private cdSylvaHelix = 1.6;
+  private cdSylvaGuillotine = 1.8;
+  private cdSylvaMaelstrom = 2.0;
+  private cdSylvaRend = 0.75;
+  private cdSylvaTectonic = 1.5;
+  private cdSylvaFissure = 1.4;
+  private cdSylvaLeap = 2.6;
+  private cdSylvaUpheaval = 1.1;
+  private cdSylvaHaymaker = 4.2;
+  private cdSylvaRampage = 3.2;
+  private cdSylvaBellow = 2.4;
+  private strideDistAccum = 0;
+  private lastStrideX = 0;
+  private lastStrideY = 0;
+  private sylvaHpBonusApplied = 0;
+  private sylvaCleaveQueue: Array<{
+    delay: number;
+    heading: number;
+    rad: number;
+    arcHalf: number;
+    dmg: number;
+    bleedDps: number;
+    color: number;
+    kb: number;
+    bowling: boolean;
+  }> = [];
+  private sylvaAftershocks: Array<{
+    delay: number;
+    x: number;
+    y: number;
+    rad: number;
+    dmg: number;
+    slowSec: number;
+    color: number;
+  }> = [];
+  private sylvaLeapState: {
+    startX: number;
+    startY: number;
+    targetX: number;
+    targetY: number;
+    elapsed: number;
+    duration: number;
+    dmg: number;
+    rad: number;
+    craterLife: number;
+    craterDmg: number;
+  } | null = null;
+  private sylvaTrampledIds = new Map<number, number>();
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -359,6 +415,27 @@ export class LumenWeaveEngine {
     this.koriComboQueue = [];
     this.linkedMarkedIds.clear();
     this.markChainDepth = 0;
+
+    this.cdSylvaCleave = 0.3;
+    this.cdSylvaHelix = 1.5;
+    this.cdSylvaGuillotine = 1.7;
+    this.cdSylvaMaelstrom = 1.9;
+    this.cdSylvaRend = 0.75;
+    this.cdSylvaTectonic = 1.4;
+    this.cdSylvaFissure = 1.3;
+    this.cdSylvaLeap = 2.5;
+    this.cdSylvaUpheaval = 1.1;
+    this.cdSylvaHaymaker = 4.0;
+    this.cdSylvaRampage = 3.0;
+    this.cdSylvaBellow = 2.2;
+    this.strideDistAccum = 0;
+    this.lastStrideX = 0;
+    this.lastStrideY = 0;
+    this.sylvaHpBonusApplied = 0;
+    this.sylvaCleaveQueue = [];
+    this.sylvaAftershocks = [];
+    this.sylvaLeapState = null;
+    this.sylvaTrampledIds.clear();
 
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
@@ -641,6 +718,10 @@ export class LumenWeaveEngine {
       }
     }
 
+    if (this.run.spiritId === 'sylva') {
+      this.syncSylvaStats();
+    }
+
     // Chain next Starting Boon draft if player bought Lv.2/Lv.3 Starting Boon!
     if (this.run.pendingStartingDrafts > 0) {
       this.run.pendingStartingDrafts -= 1;
@@ -801,9 +882,32 @@ export class LumenWeaveEngine {
       if (this.run.flowTimerSec <= 0) this.run.flowCombo = 1;
     }
 
-    // Tick Silk Dash cooldown, Silk Fever Overdrive, Chest Alert banner, Shadow Shard haste, Smoke Cloak & Bell of Greed
+    // Tick Silk Dash cooldown, Silk Fever Overdrive, Chest Alert banner, Shadow Shard haste, Smoke Cloak, Sylva Juggernaut states & Bell of Greed
     if (this.run.chestAlertSec > 0) this.run.chestAlertSec = Math.max(0, this.run.chestAlertSec - dt);
     if (this.run.smokeCloakSec > 0) this.run.smokeCloakSec = Math.max(0, this.run.smokeCloakSec - dt);
+    if (this.run.bellowArmorSec > 0) this.run.bellowArmorSec = Math.max(0, this.run.bellowArmorSec - dt);
+    if (this.run.helixSpinSec > 0) this.run.helixSpinSec = Math.max(0, this.run.helixSpinSec - dt);
+    if (this.run.stoneShield > 0) {
+      this.run.stoneShield = Math.max(0, this.run.stoneShield - this.run.player.maxHp * 0.045 * dt);
+    }
+    if (this.run.rampageSec > 0) {
+      const prevRampage = this.run.rampageSec;
+      this.run.rampageSec = Math.max(0, this.run.rampageSec - dt);
+      if (prevRampage > 0 && this.run.rampageSec <= 0) {
+        const jugLv = this.run.skills.sylva_juggernaut;
+        if (jugLv >= 3 || this.run.evolvedSkills.includes('sylva_juggernaut')) {
+          this.triggerTectonicSlam(this.run.player.x, this.run.player.y, Math.max(1, this.run.skills.sylva_tectonic));
+        }
+      }
+    }
+    for (const [eid, cd] of this.sylvaTrampledIds.entries()) {
+      const next = cd - dt;
+      if (next <= 0) this.sylvaTrampledIds.delete(eid);
+      else this.sylvaTrampledIds.set(eid, next);
+    }
+    if (this.run.spiritId === 'sylva') {
+      this.syncSylvaStats();
+    }
     if (this.run.shadowShardSec > 0) {
       this.run.shadowShardSec = Math.max(0, this.run.shadowShardSec - dt);
       if (this.run.shadowShardSec <= 0) this.run.shadowShardStacks = 0;
@@ -864,6 +968,13 @@ export class LumenWeaveEngine {
         : 1;
     const shardSpdMult = 1 + this.run.shadowShardStacks * 0.06;
     const smokeSpdMult = this.run.smokeCloakSec > 0 ? 1.3 : 1;
+    const rampageLv = this.run.skills.sylva_juggernaut;
+    const rampageSpdMult =
+      this.run.rampageSec > 0
+        ? this.run.evolvedSkills.includes('sylva_juggernaut')
+          ? 1.65
+          : 1.2 + Math.min(0.3, Math.max(0, rampageLv - 1) * 0.075)
+        : 1;
     const maxSpeed =
       spirit.baseSpeed *
       dailyOverclock *
@@ -871,15 +982,35 @@ export class LumenWeaveEngine {
       feverSpdMult *
       shardSpdMult *
       smokeSpdMult *
+      rampageSpdMult *
       slipBoost *
       (1 + this.run.skills.swiftHarmony * 0.1);
 
-    if (this.run.dashActiveSec > 0) {
+    if (this.sylvaLeapState) {
+      // Cataclysmic Leap: invulnerable airborne arc crashing directly onto the enemy clump!
+      const ls = this.sylvaLeapState;
+      ls.elapsed += dt;
+      const t = Math.min(1, ls.elapsed / ls.duration);
+      this.run.leapAirSec = Math.max(0, ls.duration - ls.elapsed);
+      const nextX = ls.startX + (ls.targetX - ls.startX) * t;
+      const nextY = ls.startY + (ls.targetY - ls.startY) * t;
+      this.run.player.vx = (nextX - this.run.player.x) / Math.max(0.001, dt);
+      this.run.player.vy = (nextY - this.run.player.y) / Math.max(0.001, dt);
+      this.run.player.x = nextX;
+      this.run.player.y = nextY;
+      if (t >= 1) {
+        this.sylvaLeapState = null;
+        this.run.leapAirSec = 0;
+        this.landCataclysmicLeap(ls);
+      }
+    } else if (this.run.dashActiveSec > 0) {
       this.run.dashActiveSec = Math.max(0, this.run.dashActiveSec - dt);
       const dashSpd = maxSpeed * 3.25;
       this.run.player.vx = this.run.dashDirX * dashSpd;
       this.run.player.vy = this.run.dashDirY * dashSpd;
       this.checkPerfectDodge();
+      this.run.player.x += this.run.player.vx * dt;
+      this.run.player.y += this.run.player.vy * dt;
     } else if (input.active) {
       this.run.player.vx += (input.dx * maxSpeed - this.run.player.vx) * Math.min(1, dt * 11);
       this.run.player.vy += (input.dy * maxSpeed - this.run.player.vy) * Math.min(1, dt * 11);
@@ -890,16 +1021,19 @@ export class LumenWeaveEngine {
         while (diff < -Math.PI) diff += Math.PI * 2;
         this.run.player.heading += diff * Math.min(1, dt * 12);
       }
+      this.run.player.x += this.run.player.vx * dt;
+      this.run.player.y += this.run.player.vy * dt;
     } else if (this.run.slipstreamSec > 0) {
       this.run.player.vx += (this.run.slipstreamDirX * maxSpeed * 0.8 - this.run.player.vx) * Math.min(1, dt * 6);
       this.run.player.vy += (this.run.slipstreamDirY * maxSpeed * 0.8 - this.run.player.vy) * Math.min(1, dt * 6);
+      this.run.player.x += this.run.player.vx * dt;
+      this.run.player.y += this.run.player.vy * dt;
     } else {
       this.run.player.vx *= Math.pow(0.06, dt);
       this.run.player.vy *= Math.pow(0.06, dt);
+      this.run.player.x += this.run.player.vx * dt;
+      this.run.player.y += this.run.player.vy * dt;
     }
-
-    this.run.player.x += this.run.player.vx * dt;
-    this.run.player.y += this.run.player.vy * dt;
 
     // Smooth sliding collision against solid biome pillars (never traps player)
     for (const obj of this.run.mapObjects) {
@@ -922,7 +1056,7 @@ export class LumenWeaveEngine {
       this.run.skills.mizu_whirlpool +
       this.run.skills.volt_cage +
       this.run.skills.noctis_barrage +
-      this.run.skills.sylva_sanctuary +
+      this.run.skills.sylva_tectonic +
       this.run.skills.aurelia_eclipse;
     const dailyRibbonMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.65 : 1;
     const maxRibbonPts = Math.round(
@@ -1075,6 +1209,14 @@ export class LumenWeaveEngine {
       wardCharges: 0,
       wardMaxCharges: 0,
       smokeCloakSec: 0,
+      gritGauge: 0,
+      gritMax: 0,
+      stoneShield: 0,
+      rampageSec: 0,
+      leapAirSec: 0,
+      bellowArmorSec: 0,
+      helixSpinSec: 0,
+      sylvaArmor: spiritId === 'sylva' ? 10 : 0,
       skills,
       evolvedSkills: [],
       orbitAngle: 0,
@@ -3047,188 +3189,1015 @@ export class LumenWeaveEngine {
     }
   }
 
-  // ===================== 5. SYLVA — WARDEN WARRIOR / JUGGERNAUT KIT =====================
+  // ===================== 5. SYLVA — JUGGERNAUT TITAN (14 SKILLS · 3 PILLARS) =====================
+
+  /** Syncs Sylva's passive Max HP (Haymaker Grit + Bulwark of Thorns), Grit Cap & live Armor */
+  private syncSylvaStats(): void {
+    const hayLv = this.run.skills.sylva_haymaker;
+    const hayEvo = this.run.evolvedSkills.includes('sylva_haymaker');
+    const bulLv = this.run.skills.sylva_bulwark;
+    const bulEvo = this.run.evolvedSkills.includes('sylva_bulwark');
+
+    const hayHpBonus = hayLv > 0 ? (hayEvo ? 460 : 100 + (hayLv - 1) * 60) : 0;
+    const bulHpBonus = bulLv > 0 ? (bulEvo ? 200 : 40 + (bulLv - 1) * 25) : 0;
+    const desiredBonus = hayHpBonus + bulHpBonus;
+
+    if (desiredBonus !== this.sylvaHpBonusApplied) {
+      const delta = desiredBonus - this.sylvaHpBonusApplied;
+      this.sylvaHpBonusApplied = desiredBonus;
+      this.run.player.maxHp = Math.max(50, this.run.player.maxHp + delta);
+      if (delta > 0) {
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + delta);
+      } else {
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp);
+      }
+    }
+
+    if (hayLv > 0) {
+      const maxPct = hayEvo ? 1.2 : Math.min(1.0, 0.5 + (hayLv - 1) * 0.125);
+      this.run.gritMax = Math.round(this.run.player.maxHp * maxPct);
+      if (this.run.gritGauge > this.run.gritMax) this.run.gritGauge = this.run.gritMax;
+    } else {
+      this.run.gritMax = 0;
+      this.run.gritGauge = 0;
+    }
+
+    this.run.sylvaArmor = Math.round(this.getSylvaArmor());
+  }
+
+  /** Total effective Armor for Sylva (Base + Bulwark + Rampage, amplified by Counter-Helix & Warlord's Bellow) */
+  private getSylvaArmor(): number {
+    const bulLv = this.run.skills.sylva_bulwark;
+    const bulEvo = this.run.evolvedSkills.includes('sylva_bulwark');
+    let armor = 10 + (bulLv > 0 ? (bulEvo ? 65 : 12 + bulLv * 8) : 0);
+    if (this.run.rampageSec > 0) armor += 20;
+    if (this.run.helixSpinSec > 0) {
+      armor *= this.run.evolvedSkills.includes('sylva_helix') ? 1.35 : 1.25;
+    }
+    if (this.run.bellowArmorSec > 0) {
+      armor *= this.run.evolvedSkills.includes('sylva_bellow') ? 1.75 : 1.5;
+    }
+    return armor;
+  }
+
+  /** Core Passive 1 — Weight of the Mountain: flat bonus damage = (3%–8% Max HP) + (50% Armor) */
+  private getSylvaMassBonus(): number {
+    const s = this.run.skills;
+    const totalSylvaLevels =
+      s.sylva_cleave +
+      s.sylva_helix +
+      s.sylva_guillotine +
+      s.sylva_maelstrom +
+      s.sylva_rend +
+      s.sylva_tectonic +
+      s.sylva_fissure +
+      s.sylva_leap +
+      s.sylva_stride +
+      s.sylva_upheaval +
+      s.sylva_haymaker +
+      s.sylva_bulwark +
+      s.sylva_juggernaut +
+      s.sylva_bellow;
+    const hpPct = 0.03 + Math.min(0.05, Math.max(0, totalSylvaLevels - 1) * 0.004);
+    return this.run.player.maxHp * hpPct + this.getSylvaArmor() * 0.5;
+  }
+
+  /** Spawns a glowing Ruptured Ground zone that any Earth Slam detonates for +75% volcanic damage + 0.5s stun */
+  private spawnRupturedGround(x: number, y: number, r: number): void {
+    // Avoid stacking duplicate ruptures right on top of each other
+    const existing = this.run.zones.find(
+      (z) => z.kind === 'rupture' && Math.hypot(z.x - x, z.y - y) < Math.max(36, r * 0.55),
+    );
+    if (existing) {
+      existing.life = Math.max(existing.life, 5.5);
+      existing.r = Math.max(existing.r, r);
+      return;
+    }
+    const ruptures = this.run.zones.filter((z) => z.kind === 'rupture');
+    if (ruptures.length >= 10) {
+      const idx = this.run.zones.findIndex((z) => z.kind === 'rupture');
+      if (idx >= 0) this.run.zones.splice(idx, 1);
+    }
+    this.run.zones.push({
+      id: this.nextId++,
+      kind: 'rupture',
+      x,
+      y,
+      r,
+      poly: [],
+      life: 5.5,
+      maxLife: 5.5,
+      tickCd: 99,
+      dmg: 0,
+      color: 0xf97316,
+    });
+  }
+
+  /**
+   * Core Passive 2 — Sweet-Spot Cleaving:
+   * - Inner handle hitbox (< 56% reach): 75% damage + massive knockback (bowls weak mobs into foes behind them!)
+   * - Outer blade edge (>= 56% reach): 200% guaranteed crit, applies Deep Bleed (3s) & heals 1% Max HP (capped/swing)
+   * - Cracks earth beneath struck enemies (Ruptured Ground) for Fault-Line Detonation!
+   */
+  private triggerSylvaAxeCleave(
+    x: number,
+    y: number,
+    heading: number,
+    radius: number,
+    arcHalfRad: number,
+    baseDmg: number,
+    color: number,
+    knockback: number,
+    opts?: { bleedDps?: number; bowling?: boolean; rupture?: boolean; healCapPct?: number },
+  ): number {
+    const scaledR = radius * this.aoeMult();
+    const totalBase = baseDmg + this.getSylvaMassBonus();
+    const bleedDps = opts?.bleedDps ?? Math.max(6, totalBase * 0.28);
+    const healPerHit = Math.max(1, Math.round(this.run.player.maxHp * 0.01));
+    const maxHealSwing = Math.max(4, Math.round(this.run.player.maxHp * (opts?.healCapPct ?? 0.06)));
+    let healedThisSwing = 0;
+    let hits = 0;
+    let ruptureSpawned = 0;
+
+    this.addSpellFx('melee_arc', x, y, scaledR, color, 0.3, heading);
+
+    for (const en of this.enemyHash.queryRadius(x, y, scaledR + 18)) {
+      if (en.hp <= 0) continue;
+      const dx = en.x - x;
+      const dy = en.y - y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > scaledR + en.r) continue;
+      if (arcHalfRad < Math.PI - 0.05) {
+        let diff = Math.atan2(dy, dx) - heading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > arcHalfRad) continue;
+      }
+
+      hits += 1;
+      const isOuterSweetSpot = d >= scaledR * 0.56;
+      if (isOuterSweetSpot) {
+        const critDmg = totalBase * 2.0;
+        en.bleedSec = Math.max(en.bleedSec ?? 0, 3.0);
+        en.bleedDps = Math.max(en.bleedDps ?? 0, bleedDps);
+        if (healedThisSwing < maxHealSwing) {
+          const gain = Math.min(healPerHit, maxHealSwing - healedThisSwing);
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + gain);
+          healedThisSwing += gain;
+        }
+        this.addSpellFx('x_slash', en.x, en.y, en.r + 14, 0xfef08a, 0.24, Math.atan2(dy, dx));
+        this.events.emit({ type: 'crit_hit', x: en.x, y: en.y, dmg: Math.round(critDmg) });
+        if (knockback > 0 && en.kind !== 'boss') {
+          en.kbVx = (dx / d) * (knockback * 0.65);
+          en.kbVy = (dy / d) * (knockback * 0.65);
+        }
+        this.damageEnemy(en, critDmg, { critBonus: -1 });
+      } else {
+        // Inner Handle: lighter damage + heavy pushback that bowls weak mobs into enemies behind them!
+        const handleDmg = totalBase * 0.75;
+        this.events.emit({ type: 'burst', x: en.x, y: en.y, color, count: 4 });
+        if (en.kind !== 'boss') {
+          const push = Math.max(175, knockback * 1.25);
+          en.kbVx = (dx / d) * push;
+          en.kbVy = (dy / d) * push;
+          if (opts?.bowling) {
+            const behindX = en.x + (dx / d) * 34;
+            const behindY = en.y + (dy / d) * 34;
+            for (const rear of this.enemyHash.queryRadius(behindX, behindY, 34)) {
+              if (rear.id !== en.id && rear.hp > 0 && rear.kind !== 'boss') {
+                rear.kbVx = (dx / d) * push * 0.85;
+                rear.kbVy = (dy / d) * push * 0.85;
+                this.damageEnemy(rear, handleDmg * 0.55);
+              }
+            }
+          }
+        }
+        this.damageEnemy(en, handleDmg);
+      }
+
+      if (opts?.rupture !== false && ruptureSpawned < 2) {
+        this.spawnRupturedGround(en.x, en.y, Math.max(48, scaledR * 0.44));
+        ruptureSpawned += 1;
+      }
+    }
+
+    // Even if swinging into open ground at the front of the arc, crack a fault-line ahead for slam setups
+    if (hits === 0 && opts?.rupture !== false && arcHalfRad < Math.PI - 0.05) {
+      this.spawnRupturedGround(
+        x + Math.cos(heading) * scaledR * 0.68,
+        y + Math.sin(heading) * scaledR * 0.68,
+        Math.max(46, scaledR * 0.4),
+      );
+    }
+
+    if (hits > 0) {
+      this.run.furyGauge = Math.min(1, this.run.furyGauge + Math.min(0.25, hits * 0.06));
+    }
+    return hits;
+  }
+
+  /**
+   * Core Passive 3 — Fault-Line Detonation:
+   * Deals Earth Slam damage (including Weight of the Mountain), stuns/slows enemies,
+   * AND detonates every Ruptured Ground zone caught in the slam for +75% volcanic aftershock + 0.5s stun!
+   */
+  private triggerEarthSlam(
+    x: number,
+    y: number,
+    radius: number,
+    baseDmg: number,
+    stunSec: number,
+    slowSec: number,
+    color = 0x34d399,
+    opts?: { shrapnelOnKill?: boolean; pullInward?: boolean; burnSec?: number; burnDps?: number; knockback?: number },
+  ): { hits: number; kills: number; detonations: number } {
+    const scaledR = radius * this.aoeMult();
+    const totalDmg = baseDmg + this.getSylvaMassBonus();
+    this.addSpellFx('earth_crater', x, y, scaledR, color, 0.48, Math.random() * Math.PI);
+
+    let hits = 0;
+    let kills = 0;
+    for (const en of this.enemyHash.queryRadius(x, y, scaledR + 14)) {
+      if (en.hp <= 0) continue;
+      if (Math.hypot(en.x - x, en.y - y) > scaledR + en.r) continue;
+      hits += 1;
+      if (stunSec > 0) en.stunSec = Math.max(en.stunSec ?? 0, en.kind === 'boss' ? stunSec * 0.4 : stunSec);
+      if (slowSec > 0) en.markSlowSec = Math.max(en.markSlowSec ?? 0, slowSec);
+      if (opts?.burnSec && opts.burnSec > 0) {
+        en.burnSec = Math.max(en.burnSec, opts.burnSec);
+        en.burnDps = Math.max(en.burnDps, opts.burnDps ?? totalDmg * 0.35);
+      }
+      if (en.kind !== 'boss') {
+        const dx = en.x - x;
+        const dy = en.y - y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (opts?.pullInward) {
+          en.kbVx = -(dx / d) * 145;
+          en.kbVy = -(dy / d) * 145;
+        } else if (opts?.knockback && opts.knockback > 0) {
+          en.kbVx = (dx / d) * opts.knockback;
+          en.kbVy = (dy / d) * opts.knockback;
+        }
+      }
+      this.damageEnemy(en, totalDmg);
+      if (en.hp <= 0) {
+        kills += 1;
+        if (opts?.shrapnelOnKill && this.run.projectiles.length < 95) {
+          for (let s = 0; s < 4; s++) {
+            const sa = (Math.PI * 2 * s) / 4 + Math.random() * 0.5;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: en.x,
+              y: en.y,
+              vx: Math.cos(sa) * 320,
+              vy: Math.sin(sa) * 320,
+              r: 5,
+              dmg: totalDmg * 0.5,
+              color: 0xd97706,
+              life: 0.65,
+              homing: false,
+              friendly: true,
+              pierce: 1,
+              style: 'needle',
+              heading: sa,
+            });
+          }
+        }
+      }
+    }
+
+    // Check every Ruptured Ground zone caught in this Earth Slam -> Volcanic Aftershock (+75% dmg + 0.5s stun)!
+    let detonations = 0;
+    for (let i = this.run.zones.length - 1; i >= 0; i--) {
+      const z = this.run.zones[i];
+      if (z.kind !== 'rupture') continue;
+      if (Math.hypot(z.x - x, z.y - y) <= scaledR + z.r + 12) {
+        this.run.zones.splice(i, 1);
+        detonations += 1;
+        const afterR = z.r * 1.3;
+        const afterDmg = totalDmg * 0.75;
+        this.addSpellFx('fire_blast', z.x, z.y, afterR, 0xf97316, 0.45, 0);
+        this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: afterR, color: 0xf97316 });
+        for (const en of this.enemyHash.queryRadius(z.x, z.y, afterR + 10)) {
+          if (en.hp <= 0) continue;
+          en.stunSec = Math.max(en.stunSec ?? 0, en.kind === 'boss' ? 0.2 : 0.5);
+          this.damageEnemy(en, afterDmg);
+          if (en.hp <= 0) kills += 1;
+        }
+      }
+    }
+
+    if (hits > 0 || detonations > 0) {
+      this.run.furyGauge = Math.min(1, this.run.furyGauge + Math.min(0.25, (hits + detonations) * 0.05));
+    }
+    return { hits, kills, detonations };
+  }
+
+  /** Counter-Helix Whirlwind (periodic + no-cooldown reactive trigger on taking/blocking a hit!) */
+  private triggerCounterHelix(): void {
+    const lv = this.run.skills.sylva_helix;
+    if (lv <= 0) return;
+    const evolved = this.run.evolvedSkills.includes('sylva_helix');
+    const mult = this.damageMultiplier();
+    const rad = evolved ? 156 : 104 + lv * 10;
+    const dmg = (evolved ? 38 : 16 + lv * 5) * mult;
+    this.run.helixSpinSec = 0.5;
+    this.syncSylvaStats();
+
+    // Lv.2+: wind pressure pulls slightly distant enemies inward into axe sweet-spot!
+    if (lv >= 2 || evolved) {
+      const outerPullR = rad * 1.65 * this.aoeMult();
+      for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, outerPullR)) {
+        if (en.kind === 'boss' || en.hp <= 0) continue;
+        const dx = this.run.player.x - en.x;
+        const dy = this.run.player.y - en.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > rad * 0.72) {
+          en.kbVx += (dx / d) * (evolved ? 170 : 115);
+          en.kbVy += (dy / d) * (evolved ? 170 : 115);
+        }
+      }
+    }
+
+    this.triggerSylvaAxeCleave(
+      this.run.player.x,
+      this.run.player.y,
+      this.run.runSec * 7.5,
+      rad,
+      Math.PI,
+      dmg,
+      0x86efac,
+      145,
+      { bleedDps: (evolved ? 18 : 8 + lv * 2.5) * mult, rupture: true },
+    );
+  }
+
+  /** Tectonic Slam + delayed 1.0s (up to 3 concentric rings) 160% volcanic Aftershocks! */
+  private triggerTectonicSlam(x: number, y: number, lv: number): void {
+    const evolved = this.run.evolvedSkills.includes('sylva_tectonic');
+    const mult = this.damageMultiplier();
+    const baseRad = evolved ? 175 : 96 + lv * 16;
+    const baseDmg = (evolved ? 46 : 20 + lv * 6) * mult;
+
+    this.triggerEarthSlam(x, y, baseRad, baseDmg, 0.6, 0, 0x34d399, { knockback: 120 });
+
+    const rings = evolved || lv >= 5 ? 3 : lv >= 3 ? 2 : 1;
+    for (let rIdx = 0; rIdx < rings; rIdx++) {
+      this.sylvaAftershocks.push({
+        delay: 1.0 + rIdx * 0.32,
+        x,
+        y,
+        rad: baseRad * (1.18 + rIdx * 0.28),
+        dmg: baseDmg * (evolved ? 1.85 : 1.6),
+        slowSec: 3.0,
+        color: rIdx === 0 ? 0xf59e0b : 0xf97316,
+      });
+    }
+  }
+
+  /** Cataclysmic Leap touchdown: Max-HP-scaled AoE, brief pull inward, Fault-Line Detonation & Molten Crater! */
+  private landCataclysmicLeap(ls: NonNullable<LumenWeaveEngine['sylvaLeapState']>): void {
+    this.events.emit({ type: 'shockwave', x: ls.targetX, y: ls.targetY, maxR: ls.rad * 1.25, color: 0xf97316 });
+    this.triggerEarthSlam(ls.targetX, ls.targetY, ls.rad, ls.dmg, 0.65, 2.0, 0xf97316, {
+      pullInward: true,
+      burnSec: 3.0,
+      burnDps: ls.craterDmg * 0.7,
+    });
+    // Spawn pulsing Molten Crater (pulses every 0.5s)
+    this.run.zones.push({
+      id: this.nextId++,
+      kind: 'moltenCrater',
+      x: ls.targetX,
+      y: ls.targetY,
+      r: ls.rad * 0.85 * this.aoeMult(),
+      poly: [],
+      life: ls.craterLife,
+      maxLife: ls.craterLife,
+      tickCd: 0.5,
+      dmg: ls.craterDmg,
+      color: 0xf97316,
+    });
+  }
+
+  /** Haymaker Grit: colossal True-Damage golden shockwave punch, converts Grit -> Stone Shield & heals 15%! */
+  private triggerHaymakerPunch(): void {
+    const lv = this.run.skills.sylva_haymaker;
+    if (lv <= 0 || this.run.gritGauge <= 0) return;
+    const evolved = this.run.evolvedSkills.includes('sylva_haymaker');
+    const storedGrit = this.run.gritGauge;
+    this.run.gritGauge = 0;
+
+    // Convert 100% stored Grit into decaying Stone Shield!
+    const shieldGain = storedGrit * (evolved ? 1.25 : 1.0);
+    this.run.stoneShield = Math.min(this.run.player.maxHp * 1.15, this.run.stoneShield + shieldGain);
+
+    // Aim toward nearest dense enemy or facing direction
+    const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 260);
+    const heading =
+      near.length > 0
+        ? Math.atan2(near[0].y - this.run.player.y, near[0].x - this.run.player.x)
+        : this.run.player.heading;
+
+    const coneR = (evolved ? 235 : 175 + lv * 10) * this.aoeMult();
+    const coneHalf = Math.PI * 0.28;
+    const trueDmg = Math.max(18, storedGrit * (evolved ? 1.4 : 1.0) + this.getSylvaMassBonus() * 0.5);
+
+    this.addSpellFx('melee_arc', this.run.player.x, this.run.player.y, coneR, 0xfde047, 0.36, heading);
+    this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: coneR, color: 0xfde047 });
+    this.clearEnemyBulletsInRadius(this.run.player.x, this.run.player.y, coneR, 0xfde047);
+
+    let totalDealt = 0;
+    for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, coneR + 18)) {
+      if (en.hp <= 0) continue;
+      const dx = en.x - this.run.player.x;
+      const dy = en.y - this.run.player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > coneR + en.r) continue;
+      let diff = Math.atan2(dy, dx) - heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > coneHalf && d > 48) continue;
+
+      const beforeHp = en.hp;
+      // True Damage bypasses armor & hits hard!
+      this.damageEnemy(en, trueDmg, { critBonus: -1 });
+      totalDealt += Math.max(0, beforeHp - Math.max(0, en.hp));
+      this.events.emit({ type: 'crit_hit', x: en.x, y: en.y, dmg: Math.round(trueDmg) });
+      if (en.kind !== 'boss') {
+        en.kbVx = (dx / d) * 240;
+        en.kbVy = (dy / d) * 240;
+      }
+    }
+
+    // Heals Sylva for 15% of total Haymaker damage dealt (capped at 35% Max HP per punch)
+    if (totalDealt > 0) {
+      const heal = Math.min(this.run.player.maxHp * 0.35, totalDealt * 0.15);
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + heal);
+    }
+  }
+
+  /** Bulwark of Thorns Retaliation: obsidian spikes for (Armor × 4) + (8% Max HP) + flying razor stone shards! */
+  private triggerBulwarkThorns(): void {
+    const lv = this.run.skills.sylva_bulwark;
+    if (lv <= 0) return;
+    const evolved = this.run.evolvedSkills.includes('sylva_bulwark');
+    const armor = this.getSylvaArmor();
+    const spikeDmg = armor * (evolved ? 6 : 4) + this.run.player.maxHp * (evolved ? 0.12 : 0.08);
+    const rad = (evolved ? 175 : 118 + lv * 10) * this.aoeMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+
+    this.addSpellFx('emp_grid', px, py, rad, 0x34d399, 0.38, 0);
+    this.events.emit({ type: 'shockwave', x: px, y: py, maxR: rad, color: 0x10b981 });
+    this.clearEnemyBulletsInRadius(px, py, rad, 0x34d399);
+
+    for (const en of this.enemyHash.queryRadius(px, py, rad + 12)) {
+      if (en.hp <= 0) continue;
+      if (en.kind !== 'boss') {
+        const dx = en.x - px;
+        const dy = en.y - py;
+        const d = Math.hypot(dx, dy) || 1;
+        en.kbVx = (dx / d) * 220;
+        en.kbVy = (dy / d) * 220;
+      }
+      this.damageEnemy(en, spikeDmg);
+    }
+
+    // Fire razor stone shards across the screen!
+    const shardCount = evolved ? 12 : Math.min(10, 5 + lv);
+    if (this.run.projectiles.length < 95) {
+      for (let k = 0; k < shardCount; k++) {
+        const a = (Math.PI * 2 * k) / shardCount + Math.random() * 0.18;
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: px,
+          y: py,
+          vx: Math.cos(a) * 370,
+          vy: Math.sin(a) * 370,
+          r: 6,
+          dmg: spikeDmg * 0.55,
+          color: 0x6ee7b7,
+          life: 0.95,
+          homing: false,
+          friendly: true,
+          pierce: 2,
+          style: 'needle',
+          heading: a,
+        });
+      }
+    }
+  }
+
+  /** Warlord's Bellow Lv.2+: immediately triggers Sylva's highest-level Axe Cleave! */
+  private triggerHighestSylvaCleave(): void {
+    const s = this.run.skills;
+    const best = Math.max(s.sylva_cleave, s.sylva_helix, s.sylva_rend);
+    if (best <= 0) return;
+    if (s.sylva_helix >= s.sylva_cleave && s.sylva_helix >= s.sylva_rend && s.sylva_helix > 0) {
+      this.triggerCounterHelix();
+    } else if (s.sylva_rend > s.sylva_cleave && s.sylva_rend > 0) {
+      const mult = this.damageMultiplier();
+      const rad = 112 + s.sylva_rend * 8;
+      const dmg = (15 + s.sylva_rend * 4.5) * mult;
+      this.triggerSylvaAxeCleave(this.run.player.x, this.run.player.y, this.run.player.heading, rad, Math.PI * 0.42, dmg, 0xe4503f, 150, { rupture: true });
+    } else {
+      const lv = Math.max(1, s.sylva_cleave);
+      const evolved = this.run.evolvedSkills.includes('sylva_cleave');
+      const mult = this.damageMultiplier();
+      const rad = evolved ? 168 : 116 + lv * 12;
+      const arcHalf = ((evolved ? 260 : Math.min(240, 160 + (lv - 1) * 20)) * Math.PI) / 360;
+      const dmg = (evolved ? 42 : 18 + lv * 5.5) * mult;
+      this.triggerSylvaAxeCleave(this.run.player.x, this.run.player.y, this.run.player.heading, rad, arcHalf, dmg, 0x34d399, 195, { bowling: lv >= 2 || evolved, rupture: true });
+    }
+  }
+
   private updateSylvaKit(dt: number): void {
     const mult = this.damageMultiplier();
     const cdr = this.cdrMult();
     const aoe = this.aoeMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
 
-    // Skill 1 (Starter): Antler Greataxe (heavy 180° melee cleave with earth-knockback + Fury!)
-    const tLv = this.run.skills.sylva_thorns;
-    if (tLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_thorns');
-      this.cdTertiary -= dt;
-      if (this.cdTertiary <= 0) {
-        this.cdTertiary = (evolved ? 0.65 : Math.max(0.92, 1.55 - tLv * 0.12)) * cdr;
-        const rad = evolved ? 142 : 98 + tLv * 10;
-        const dmg = (evolved ? 38 : 16 + tLv * 5) * mult;
-        const arc = evolved ? Math.PI * 0.68 : Math.PI * 0.52;
-        this.triggerMeleeCleave(
+    // 0A. Process queued Titanic Cleave wind-ups & backhand second swings
+    for (let i = this.sylvaCleaveQueue.length - 1; i >= 0; i--) {
+      const q = this.sylvaCleaveQueue[i];
+      q.delay -= dt;
+      if (q.delay <= 0) {
+        this.sylvaCleaveQueue.splice(i, 1);
+        this.triggerSylvaAxeCleave(
           this.run.player.x,
           this.run.player.y,
-          this.run.player.heading,
+          q.heading,
+          q.rad,
+          q.arcHalf,
+          q.dmg,
+          q.color,
+          q.kb,
+          { bleedDps: q.bleedDps, bowling: q.bowling, rupture: true },
+        );
+      }
+    }
+
+    // 0B. Process delayed Tectonic Slam 1.0s (and concentric) Aftershocks
+    for (let i = this.sylvaAftershocks.length - 1; i >= 0; i--) {
+      const af = this.sylvaAftershocks[i];
+      af.delay -= dt;
+      if (af.delay <= 0) {
+        this.sylvaAftershocks.splice(i, 1);
+        this.events.emit({ type: 'shockwave', x: af.x, y: af.y, maxR: af.rad * aoe, color: af.color });
+        this.triggerEarthSlam(af.x, af.y, af.rad, af.dmg, 0.35, af.slowSec, af.color, { knockback: 135 });
+      }
+    }
+
+    // 0C. Unstoppable Juggernaut Rampage collision trampling (15% Max HP + massive bowling knockback!)
+    if (this.run.rampageSec > 0) {
+      const jugEvo = this.run.evolvedSkills.includes('sylva_juggernaut');
+      const trampleDmg = this.run.player.maxHp * (jugEvo ? 0.22 : 0.15) + this.getSylvaArmor() * 0.5;
+      const trampleR = this.run.player.r * 1.45 + 16;
+      for (const en of this.enemyHash.queryRadius(px, py, trampleR + 18)) {
+        if (en.hp <= 0 || this.sylvaTrampledIds.has(en.id)) continue;
+        if (Math.hypot(en.x - px, en.y - py) <= trampleR + en.r) {
+          this.sylvaTrampledIds.set(en.id, 0.45);
+          if (en.kind !== 'boss') {
+            const dx = en.x - px;
+            const dy = en.y - py;
+            const d = Math.hypot(dx, dy) || 1;
+            en.kbVx = (dx / d) * 280;
+            en.kbVy = (dy / d) * 280;
+          }
+          this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf97316, count: 6 });
+          this.damageEnemy(en, trampleDmg);
+        }
+      }
+    }
+
+    // ================= PILLAR 1: AUTOMATED HEAVY AXE CLEAVES (5) =================
+
+    // 1. Titanic Cleave (Starter — Facing Direction, 0.25s wind-up, 160°->240°, Sweet-Spot + Lv.2 Backhand)
+    const cleaveLv = this.run.skills.sylva_cleave;
+    if (cleaveLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_cleave');
+      this.cdSylvaCleave -= dt;
+      if (this.cdSylvaCleave <= 0) {
+        this.cdSylvaCleave = (evolved ? 0.95 : Math.max(1.15, 1.6 - (cleaveLv - 1) * 0.11)) * cdr;
+        const rad = evolved ? 168 : 116 + cleaveLv * 12;
+        const arcDeg = evolved ? 260 : Math.min(240, 160 + (cleaveLv - 1) * 20);
+        const arcHalf = (arcDeg * Math.PI) / 360;
+        const dmg = (evolved ? 42 : 18 + cleaveLv * 5.5) * mult;
+        const bleedDps = (cleaveLv >= 3 || evolved ? 2 : 1) * (8 + cleaveLv * 2.5) * mult;
+        const kb = evolved ? 245 : 185 + cleaveLv * 14;
+        const heading = this.run.player.heading;
+
+        // Primary frontal cleave after brief 0.25s heavy wind-up
+        this.sylvaCleaveQueue.push({
+          delay: 0.25,
+          heading,
           rad,
-          arc,
+          arcHalf,
           dmg,
-          0x34d399,
-          170,
-          false,
-        );
-      }
-    }
-
-    // Skill 2: Spirit Warhammers (heavy gilded hammers orbiting & knocking foes back!)
-    const pLv = this.run.skills.sylva_petals;
-    if (pLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_petals');
-      const count = evolved ? 6 : Math.min(5, pLv + 1);
-      const orbitR = (evolved ? 82 : 62 + pLv * 4) * aoe;
-      this.run.orbitAngle += (evolved ? 4.4 : 2.8 + pLv * 0.3) * dt;
-      const dmg = (evolved ? 20 : 6 + pLv * 2.5) * mult * dt * 11;
-
-      for (let i = 0; i < count; i++) {
-        const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
-        const px = this.run.player.x + Math.cos(a) * orbitR;
-        const py = this.run.player.y + Math.sin(a) * orbitR;
-        for (const en of this.enemyHash.queryRadius(px, py, 30)) {
-          if (Math.hypot(px - en.x, py - en.y) < en.r + 16) {
-            if (en.kind !== 'boss') {
-              const ka = Math.atan2(en.y - this.run.player.y, en.x - this.run.player.x);
-              en.kbVx = Math.cos(ka) * 145;
-              en.kbVy = Math.sin(ka) * 145;
-            }
-            this.damageEnemy(en, dmg);
-          }
+          bleedDps,
+          color: 0x34d399,
+          kb,
+          bowling: cleaveLv >= 2 || evolved,
+        });
+        // Lv.2+: immediate backhand second swing!
+        if (cleaveLv >= 2 || evolved) {
+          this.sylvaCleaveQueue.push({
+            delay: 0.5,
+            heading: heading + 0.12,
+            rad: rad * 1.04,
+            arcHalf,
+            dmg: dmg * 0.95,
+            bleedDps,
+            color: 0x6ee7b7,
+            kb: kb * 1.12,
+            bowling: true,
+          });
         }
       }
     }
 
-    // Skill 3: Paladin War-Banner (plants sacred emerald War-Banner pulsing healing & seismic shockwaves!)
-    const sLv = this.run.skills.sylva_spores;
-    if (sLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_spores');
-      this.cdSecondary -= dt;
-      if (this.cdSecondary <= 0) {
-        this.cdSecondary = (evolved ? 2.6 : Math.max(3.2, 5.2 - sLv * 0.35)) * cdr;
-        this.spawnSummon(
-          'banner',
-          this.run.player.x,
-          this.run.player.y,
-          (evolved ? 24 : 10 + sLv * 3.5) * mult,
-          0x34d399,
-          evolved ? 13 : 9.5,
-          evolved,
-        );
+    // 2. Counter-Helix Whirlwind (Periodic 360° spin every 3.0s; Reactive Trigger handled in hurtPlayer!)
+    const helixLv = this.run.skills.sylva_helix;
+    if (helixLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_helix');
+      this.cdSylvaHelix -= dt;
+      if (this.cdSylvaHelix <= 0) {
+        this.cdSylvaHelix = (evolved ? 1.65 : Math.max(2.05, 3.0 - (helixLv - 1) * 0.22)) * cdr;
+        this.triggerCounterHelix();
       }
     }
 
-    // Skill 5: Bramble Chain-Hook (grappling vine-chains yanking enemies into melee range!)
-    const vineLv = this.run.skills.sylva_vines;
-    if (vineLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_vines');
-      this.cdAux1 -= dt;
-      if (this.cdAux1 <= 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 260);
-        if (near.length > 0) {
-          this.cdAux1 = (evolved ? 1.1 : Math.max(1.45, 2.6 - vineLv * 0.22)) * cdr;
-          const hooks = evolved ? 4 : vineLv >= 3 ? 2 : 1;
-          const dmg = (evolved ? 36 : 16 + vineLv * 5) * mult;
-          for (let h = 0; h < hooks; h++) {
-            const target = near[h % near.length];
-            const ang = Math.atan2(target.y - this.run.player.y, target.x - this.run.player.x);
-            this.addSpellFx('chain_hook', this.run.player.x, this.run.player.y, 12, 0x10b981, 0.32, ang, target.x, target.y);
-            if (target.kind !== 'boss') {
-              target.x = this.run.player.x + Math.cos(ang) * 52;
-              target.y = this.run.player.y + Math.sin(ang) * 52;
-            }
-            target.soakedSec = 2.6;
-            this.damageEnemy(target, dmg);
-          }
-        }
-      }
-    }
+    // 3. Executioner's Guillotine (Vertical chop on highest-HP melee enemy, up to +250% missing HP, resets on kill!)
+    const guilLv = this.run.skills.sylva_guillotine;
+    if (guilLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_guillotine');
+      this.cdSylvaGuillotine -= dt;
+      if (this.cdSylvaGuillotine <= 0) {
+        const range = (evolved ? 235 : 185 + guilLv * 10) * aoe;
+        const maxChains = evolved ? 6 : Math.min(4, guilLv);
+        let chained = 0;
+        let struckAny = false;
 
-    // Skill 6: Thorn Aegis (protective Warden spike burst + heal!)
-    const polLv = this.run.skills.sylva_pollen;
-    if (polLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_pollen');
-      this.cdAux2 -= dt;
-      if (this.cdAux2 <= 0) {
-        this.cdAux2 = (evolved ? 1.6 : Math.max(2.1, 3.6 - polLv * 0.28)) * cdr;
-        const rad = (evolved ? 145 : 95 + polLv * 10) * aoe;
-        const dmg = (evolved ? 34 : 14 + polLv * 4.5) * mult;
-        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (evolved ? 8 : 3 + Math.floor(polLv / 2)));
-        this.addSpellFx('emp_grid', this.run.player.x, this.run.player.y, rad, 0x34d399, 0.4, 0);
-        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
-          this.damageEnemy(en, dmg);
-        }
-      }
-    }
+        while (chained <= maxChains) {
+          const candidates = this.enemyHash
+            .queryRadius(px, py, range)
+            .filter((e) => e.hp > 0)
+            .sort((a, b) => b.hp - a.hp);
+          if (candidates.length === 0) break;
 
-    // Skill 7: Earthshaker Slam (cascading cracked seismic craters ahead!)
-    const rootLv = this.run.skills.sylva_roots;
-    if (rootLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_roots');
-      this.cdAux3 -= dt;
-      if (this.cdAux3 <= 0) {
-        this.cdAux3 = (evolved ? 1.4 : Math.max(1.85, 3.2 - rootLv * 0.25)) * cdr;
-        const rays = evolved ? [-0.38, 0, 0.38] : [0];
-        const slams = evolved ? 4 : Math.min(4, 2 + Math.ceil(rootLv / 2));
-        const rad = (50 + rootLv * 5) * aoe;
-        const dmg = (evolved ? 34 : 15 + rootLv * 4.8) * mult;
-        for (const off of rays) {
-          const ang = this.run.player.heading + off;
-          for (let s = 1; s <= slams; s++) {
-            const sx = this.run.player.x + Math.cos(ang) * (s * 62);
-            const sy = this.run.player.y + Math.sin(ang) * (s * 62);
-            this.addSpellFx('earth_crater', sx, sy, rad, 0x6ee7b7, 0.45, ang);
-            for (const en of this.enemyHash.queryRadius(sx, sy, rad)) {
-              this.damageEnemy(en, dmg);
-            }
-          }
-        }
-      }
-    }
+          const target = candidates[0];
+          struckAny = true;
+          const missingFrac = Math.max(0, Math.min(1, (target.maxHp - target.hp) / Math.max(1, target.maxHp)));
+          const missingMult = 1 + missingFrac * 2.5; // up to +250% bonus damage!
+          const dmg = ((evolved ? 54 : 26 + guilLv * 7) * mult + this.getSylvaMassBonus()) * missingMult;
 
-    // Skill 8 (NEW): Titan Leap-Slam (massive cracked earth-crater dropped on nearest pack!)
-    const shockLv = this.run.skills.sylva_shockwave;
-    if (shockLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_shockwave');
-      this.cdAux4 -= dt;
-      if (this.cdAux4 <= 0 && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
-        if (near.length > 0) {
-          this.cdAux4 = (evolved ? 1.65 : Math.max(2.1, 3.6 - shockLv * 0.28)) * cdr;
-          const count = evolved ? 2 : 1;
-          const rad = (evolved ? 128 : 88 + shockLv * 9) * aoe;
-          const dmg = (evolved ? 48 : 22 + shockLv * 6.5) * mult;
-          for (let k = 0; k < count; k++) {
-            const t = near[k % near.length];
-            this.addSpellFx('earth_crater', t.x, t.y, rad, 0xfbbf24, 0.52, Math.random());
-            for (const en of this.enemyHash.queryRadius(t.x, t.y, rad)) {
-              if (en.kind !== 'boss') {
-                const a = Math.atan2(en.y - t.y, en.x - t.x);
-                en.kbVx = Math.cos(a) * 190;
-                en.kbVy = Math.sin(a) * 190;
+          this.addSpellFx('falling_sword', target.x, target.y, 46, 0xef4444, 0.36, 0);
+          this.addSpellFx('x_slash', target.x, target.y, target.r + 18, 0xfca5a5, 0.3, 0);
+          target.bleedSec = Math.max(target.bleedSec ?? 0, 3.0);
+          target.bleedDps = Math.max(target.bleedDps ?? 0, (10 + guilLv * 3) * mult);
+          this.spawnRupturedGround(target.x, target.y, 54);
+          this.damageEnemy(target, dmg);
+
+          if (target.hp <= 0) {
+            // Execution kill! Unleashes blood-shockwave fearing minor foes 1.5s & chains instantly!
+            this.events.emit({ type: 'shockwave', x: target.x, y: target.y, maxR: 135, color: 0xef4444 });
+            for (const near of this.enemyHash.queryRadius(target.x, target.y, 135)) {
+              if (near.hp > 0 && near.kind !== 'boss') {
+                near.fearSec = Math.max(near.fearSec ?? 0, 1.5);
               }
-              this.damageEnemy(en, dmg);
             }
+            chained += 1;
+          } else {
+            break;
           }
-          this.run.furyGauge = Math.min(1, this.run.furyGauge + 0.2);
+        }
+
+        if (struckAny) {
+          this.cdSylvaGuillotine = (evolved ? 1.45 : Math.max(1.85, 2.8 - (guilLv - 1) * 0.22)) * cdr;
         }
       }
     }
 
-    // Skill 9 (NEW): Berserker Whirlwind (360° sweeping greataxe cyclone fueled by Fury!)
-    const wLv = this.run.skills.sylva_whirl;
-    if (wLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('sylva_whirl');
-      this.cdAux5 -= dt;
-      if (this.cdAux5 <= 0) {
-        this.cdAux5 = (evolved ? 1.05 : Math.max(1.45, 2.5 - wLv * 0.2)) * cdr;
-        const rad = evolved ? 132 : 94 + wLv * 8;
-        const dmg = (evolved ? 36 : 16 + wLv * 5) * mult;
-        this.triggerMeleeCleave(this.run.player.x, this.run.player.y, this.run.runSec * 6, rad, Math.PI, dmg, 0x86efac, 150, false);
+    // 4. Twin-Axe Maelstrom (2 -> 6 spiraling spectral waraxes looping outward & snapping back, shredding armor!)
+    const maelLv = this.run.skills.sylva_maelstrom;
+    if (maelLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_maelstrom');
+      this.cdSylvaMaelstrom -= dt;
+      if (this.cdSylvaMaelstrom <= 0) {
+        this.cdSylvaMaelstrom = (evolved ? 2.0 : Math.max(2.4, 3.5 - (maelLv - 1) * 0.26)) * cdr;
+        const count = evolved ? 8 : Math.min(6, 1 + maelLv);
+        const dmg = (evolved ? 34 : 15 + maelLv * 4.5) * mult + this.getSylvaMassBonus() * 0.6;
+        const maxLife = 1.9;
+        for (let k = 0; k < count; k++) {
+          const baseAng = this.run.player.heading + (Math.PI * 2 * k) / count;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px + Math.cos(baseAng) * 20,
+            y: py + Math.sin(baseAng) * 20,
+            vx: 0,
+            vy: 0,
+            r: evolved ? 15 : 12,
+            dmg,
+            color: 0xfde68a,
+            life: maxLife,
+            maxLife,
+            homing: false,
+            friendly: true,
+            pierce: 99,
+            spiralAxe: true,
+            spiralOriginAngle: baseAng,
+            spiralTime: 0,
+            spiralShredArmor: true,
+            spiralBleed: true,
+            style: 'chakram',
+            heading: baseAng,
+          });
+        }
+      }
+    }
+
+    // 5. Bloodthirster's Rend (X-pattern frontal slash every 1.1s; scales inversely with HP; <=40% HP: 2× speed + crimson wave!)
+    const rendLv = this.run.skills.sylva_rend;
+    if (rendLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_rend');
+      this.cdSylvaRend -= dt;
+      if (this.cdSylvaRend <= 0) {
+        const hpFrac = this.run.player.hp / Math.max(1, this.run.player.maxHp);
+        const frenzy = hpFrac <= 0.4;
+        const speedBonus = frenzy ? 0.5 : Math.max(0.62, 1 - (1 - hpFrac) * 0.65);
+        const areaBonus = 1 + (1 - hpFrac) * 0.55;
+        this.cdSylvaRend = (evolved ? 0.85 : 1.1) * speedBonus * cdr;
+
+        const rad = (94 + rendLv * 9) * areaBonus;
+        const dmg = (evolved ? 32 : 14 + rendLv * 4.5) * mult;
+        const heading = this.run.player.heading;
+        this.addSpellFx('x_slash', px + Math.cos(heading) * 44, py + Math.sin(heading) * 44, rad * 0.72, 0xe4503f, 0.28, heading);
+        this.triggerSylvaAxeCleave(px, py, heading, rad, Math.PI * 0.36, dmg, 0xe4503f, 130, {
+          bleedDps: (evolved ? 22 : 10 + rendLv * 3) * mult,
+          rupture: true,
+        });
+
+        // At <= 40% HP (or evolved): launch a piercing short-range crimson wave!
+        if ((frenzy || evolved) && this.run.projectiles.length < 95) {
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px + Math.cos(heading) * 18,
+            y: py + Math.sin(heading) * 18,
+            vx: Math.cos(heading) * 340,
+            vy: Math.sin(heading) * 340,
+            r: 16,
+            dmg: dmg + this.getSylvaMassBonus() * 0.75,
+            color: 0xe4503f,
+            life: 0.62,
+            homing: false,
+            friendly: true,
+            pierce: 8,
+            spiralBleed: true,
+            style: 'slash',
+            heading,
+          });
+        }
+      }
+    }
+
+    // ================= PILLAR 2: AUTOMATED EARTH SLAMS (5) =================
+
+    // 6. Tectonic Slam / Aftershock (Every 2.4s: seismic stun slam + 1.0s later 160% Aftershock rings slowing 40%!)
+    const tecLv = this.run.skills.sylva_tectonic;
+    if (tecLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_tectonic');
+      this.cdSylvaTectonic -= dt;
+      if (this.cdSylvaTectonic <= 0) {
+        this.cdSylvaTectonic = (evolved ? 1.35 : Math.max(1.65, 2.4 - (tecLv - 1) * 0.18)) * cdr;
+        this.triggerTectonicSlam(px, py, tecLv);
+      }
+    }
+
+    // 7. Sunder Fissure (Every 2.0s: traveling stone spike line toward densest cluster + rock walls + kill shrapnel!)
+    const fisLv = this.run.skills.sylva_fissure;
+    if (fisLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_fissure');
+      this.cdSylvaFissure -= dt;
+      if (this.cdSylvaFissure <= 0) {
+        this.cdSylvaFissure = (evolved ? 1.15 : Math.max(1.4, 2.0 - (fisLv - 1) * 0.15)) * cdr;
+        // Aim toward densest cluster of enemies on screen
+        const near = this.enemyHash.queryRadius(px, py, 340);
+        let aimAng = this.run.player.heading;
+        if (near.length > 0) {
+          let bestEn = near[0];
+          let bestCount = -1;
+          for (let idx = 0; idx < Math.min(12, near.length); idx++) {
+            const c = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 90).length;
+            if (c > bestCount) {
+              bestCount = c;
+              bestEn = near[idx];
+            }
+          }
+          aimAng = Math.atan2(bestEn.y - py, bestEn.x - px);
+        }
+
+        const rays = evolved ? [-0.42, -0.21, 0, 0.21, 0.42] : fisLv >= 3 ? [-0.28, 0, 0.28] : [0];
+        const segs = evolved ? 5 : 4;
+        const segDmg = (evolved ? 38 : 17 + fisLv * 5) * mult;
+        const wallLife = evolved ? 3.8 : 2.5;
+        for (const off of rays) {
+          const ang = aimAng + off;
+          for (let s = 1; s <= segs; s++) {
+            const sx = px + Math.cos(ang) * (s * 58);
+            const sy = py + Math.sin(ang) * (s * 58);
+            this.triggerEarthSlam(sx, sy, 46, segDmg, 0.25, 0, 0xd97706, { shrapnelOnKill: true });
+            // Leave impassable jagged rock wall pillars on alternate segments to funnel hordes!
+            if (s === 2 || s === 4) {
+              if (this.run.zones.filter((z) => z.kind === 'rockWall').length < 14) {
+                this.run.zones.push({
+                  id: this.nextId++,
+                  kind: 'rockWall',
+                  x: sx,
+                  y: sy,
+                  r: 22,
+                  poly: [],
+                  life: wallLife,
+                  maxLife: wallLife,
+                  tickCd: 99,
+                  dmg: 0,
+                  color: 0x92400e,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 8. Cataclysmic Leap (Every 5.0s -> 2.5s: invulnerable 0.6s airborne leap onto largest clump + Molten Crater!)
+    const leapLv = this.run.skills.sylva_leap;
+    if (leapLv > 0 && !this.sylvaLeapState) {
+      const evolved = this.run.evolvedSkills.includes('sylva_leap');
+      this.cdSylvaLeap -= dt;
+      if (this.cdSylvaLeap <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 340);
+        if (near.length > 0) {
+          let bestEn = near[0];
+          let bestClump = -1;
+          for (let idx = 0; idx < Math.min(12, near.length); idx++) {
+            const count = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 95).length;
+            if (count > bestClump) {
+              bestClump = count;
+              bestEn = near[idx];
+            }
+          }
+          this.cdSylvaLeap = (evolved ? 2.0 : Math.max(2.5, 5.0 - (leapLv - 1) * 0.62)) * cdr;
+          const leapDmg = (evolved ? 52 : 24 + leapLv * 7) * mult + this.run.player.maxHp * 0.15;
+          this.sylvaLeapState = {
+            startX: px,
+            startY: py,
+            targetX: bestEn.x,
+            targetY: bestEn.y,
+            elapsed: 0,
+            duration: 0.6,
+            dmg: leapDmg,
+            rad: evolved ? 158 : 108 + leapLv * 10,
+            craterLife: evolved ? 6.0 : 4.0,
+            craterDmg: (evolved ? 24 : 10 + leapLv * 3.5) * mult + this.run.player.maxHp * 0.04,
+          };
+          this.run.leapAirSec = 0.6;
+        }
+      }
+    }
+
+    // 9. Seismic Stride (Movement-triggered tremors every 60px -> 25px walked, scales with Speed + Max HP + rock shards!)
+    const strideLv = this.run.skills.sylva_stride;
+    if (strideLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_stride');
+      const moved = Math.hypot(px - this.lastStrideX, py - this.lastStrideY);
+      this.lastStrideX = px;
+      this.lastStrideY = py;
+      this.strideDistAccum += moved;
+      const stepDist = evolved ? 20 : Math.max(25, 60 - (strideLv - 1) * 9);
+      if (this.strideDistAccum >= stepDist) {
+        this.strideDistAccum = 0;
+        const speedMag = Math.hypot(this.run.player.vx, this.run.player.vy);
+        const dmg = (evolved ? 24 : 9 + strideLv * 3) * mult + speedMag * 0.08 + this.run.player.maxHp * 0.03;
+        const rad = evolved ? 105 : 68 + strideLv * 7;
+        this.triggerEarthSlam(px, py, rad, dmg, 0.15, 0, 0xa3e635, { knockback: 165 });
+
+        const rocks = evolved ? 6 : Math.min(5, 2 + Math.ceil(strideLv / 2));
+        if (this.run.projectiles.length < 95) {
+          for (let r = 0; r < rocks; r++) {
+            const ra = (Math.PI * 2 * r) / rocks + this.run.runSec;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: px,
+              y: py,
+              vx: Math.cos(ra) * 290,
+              vy: Math.sin(ra) * 290,
+              r: 5,
+              dmg: dmg * 0.65,
+              color: 0xa3e635,
+              life: 0.6,
+              homing: false,
+              friendly: true,
+              pierce: 0,
+              style: 'needle',
+              heading: ra,
+            });
+          }
+        }
+      }
+    }
+
+    // 10. Volcanic Upheaval (Every 1.5s: 0.5s glowing magma warning beneath 4->14 random foes -> burning pillar + kill chain!)
+    const upLv = this.run.skills.sylva_upheaval;
+    if (upLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_upheaval');
+      this.cdSylvaUpheaval -= dt;
+      if (this.cdSylvaUpheaval <= 0) {
+        const candidates = this.enemyHash.queryRadius(px, py, 340).filter((e) => e.hp > 0);
+        if (candidates.length > 0) {
+          this.cdSylvaUpheaval = (evolved ? 1.05 : 1.5) * cdr;
+          const count = evolved ? 18 : Math.min(14, 4 + (upLv - 1) * 2.5);
+          const pillarDmg = (evolved ? 42 : 18 + upLv * 5.5) * mult;
+          for (let k = 0; k < Math.floor(count); k++) {
+            const pick = candidates[Math.floor(Math.random() * candidates.length)];
+            const jitterX = k >= candidates.length ? (Math.random() - 0.5) * 42 : 0;
+            const jitterY = k >= candidates.length ? (Math.random() - 0.5) * 42 : 0;
+            if (this.run.zones.filter((z) => z.kind === 'volcanicTelegraph').length < 22) {
+              this.run.zones.push({
+                id: this.nextId++,
+                kind: 'volcanicTelegraph',
+                x: pick.x + jitterX,
+                y: pick.y + jitterY,
+                r: (evolved ? 56 : 42 + upLv * 2) * aoe,
+                poly: [],
+                life: 0.5,
+                maxLife: 0.5,
+                tickCd: 99,
+                dmg: pillarDmg,
+                color: 0xef4444,
+                canChain: true,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // ================= PILLAR 3: HIGH-HP JUGGERNAUT & RETALIATION (4) =================
+
+    // 11. Haymaker Grit (Auto-releases when Grit is full OR every 5.0s with stored Grit & nearby foes!)
+    const hayLv = this.run.skills.sylva_haymaker;
+    if (hayLv > 0) {
+      this.cdSylvaHaymaker -= dt;
+      const gritFull = this.run.gritMax > 0 && this.run.gritGauge >= this.run.gritMax;
+      if (gritFull || (this.cdSylvaHaymaker <= 0 && this.run.gritGauge > 0 && this.enemyHash.queryRadius(px, py, 240).length > 0)) {
+        this.cdSylvaHaymaker = 5.0 * cdr;
+        this.triggerHaymakerPunch();
+      }
+    }
+
+    // 12. Bulwark of Thorns (Passive Max HP + Armor + Retaliation handled in syncSylvaStats & hurtPlayer!)
+
+    // 13. Unstoppable Juggernaut (Every 7.0s: 3.0s->4.5s Rampage — 25% larger, slow/stun immune, +50% spd, tramples!)
+    const jugLv = this.run.skills.sylva_juggernaut;
+    if (jugLv > 0 && this.run.rampageSec <= 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_juggernaut');
+      this.cdSylvaRampage -= dt;
+      if (this.cdSylvaRampage <= 0) {
+        this.cdSylvaRampage = (evolved ? 5.5 : 7.0) * cdr;
+        this.run.rampageSec = evolved ? 5.5 : 3.0 + (jugLv - 1) * 0.375;
+        this.syncSylvaStats();
+        this.events.emit({ type: 'shockwave', x: px, y: py, maxR: 135, color: 0xf97316 });
+      }
+    }
+
+    // 14. Warlord's Bellow (Every 4.5s: pulls all enemies 25% closer, weakens -30% dmg, +50% Armor 2.5s, Lv.2+ triggers Cleave!)
+    const belLv = this.run.skills.sylva_bellow;
+    if (belLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('sylva_bellow');
+      this.cdSylvaBellow -= dt;
+      if (this.cdSylvaBellow <= 0) {
+        this.cdSylvaBellow = (evolved ? 2.6 : Math.max(3.2, 4.5 - (belLv - 1) * 0.32)) * cdr;
+        const rad = (evolved ? 420 : 340) * aoe;
+        this.run.bellowArmorSec = evolved ? 3.5 : 2.5;
+        this.syncSylvaStats();
+        this.events.emit({ type: 'shockwave', x: px, y: py, maxR: rad, color: 0x38bdf8 });
+        this.clearEnemyBulletsInRadius(px, py, rad * 0.55, 0x38bdf8);
+
+        for (const en of this.enemyHash.queryRadius(px, py, rad)) {
+          if (en.hp <= 0) continue;
+          en.weakenedSec = Math.max(en.weakenedSec ?? 0, 3.5);
+          if (en.kind !== 'boss') {
+            // Pulls every enemy on screen 25% closer toward Sylva's sweet-spot axe range!
+            const pullFrac = evolved ? 0.35 : 0.25;
+            en.x += (px - en.x) * pullFrac;
+            en.y += (py - en.y) * pullFrac;
+          }
+        }
+
+        if (belLv >= 2 || evolved) {
+          this.triggerHighestSylvaCleave();
+        }
       }
     }
   }
@@ -3473,7 +4442,7 @@ export class LumenWeaveEngine {
       this.run.skills.mizu_whirlpool +
       this.run.skills.volt_cage +
       this.run.skills.noctis_barrage +
-      this.run.skills.sylva_sanctuary +
+      this.run.skills.sylva_tectonic +
       this.run.skills.aurelia_eclipse;
     const dailySnapMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.4 : 1;
     const sakuraSnapMult = this.run.mapId === 'sakura_shrine' ? 1.15 : 1;
@@ -3667,25 +4636,36 @@ export class LumenWeaveEngine {
         }
         if (evolved) this.run.timeSlowSec = Math.max(this.run.timeSlowSec, 1.4);
       } else if (this.run.spiritId === 'sylva') {
-        const evolved = this.run.evolvedSkills.includes('sylva_sanctuary');
-        const sanLv = this.run.skills.sylva_sanctuary;
-        const dur = evolved ? 5.0 : 3.4 + sanLv * 0.35;
+        const evolved = this.run.evolvedSkills.includes('sylva_tectonic');
+        const tecLv = this.run.skills.sylva_tectonic;
+        const slamR = Math.max(110, center.radius + 45 + tecLv * 12);
         this.run.furyGauge = Math.min(1, this.run.furyGauge + 0.45);
-        this.addSpellFx('earth_crater', center.x, center.y, Math.max(110, center.radius + 45) * this.aoeMult(), 0x34d399, 0.55, 0);
+        this.triggerEarthSlam(
+          center.x,
+          center.y,
+          slamR,
+          (24 + tecLv * 8) * this.damageMultiplier(),
+          0.75,
+          2.5,
+          0x34d399,
+          { pullInward: true },
+        );
+        const dur = evolved ? 5.0 : 3.4 + tecLv * 0.35;
         this.run.zones.push({
           id: this.nextId++,
-          kind: 'garden',
+          kind: 'moltenCrater',
           x: center.x,
           y: center.y,
-          r: Math.max(96, center.radius + 35 + sanLv * 12) * this.aoeMult(),
+          r: Math.max(92, center.radius + 32) * this.aoeMult(),
           poly,
           life: dur,
           maxLife: dur,
-          tickCd: 0.25,
-          dmg: (11 + sanLv * 4) * this.damageMultiplier(),
+          tickCd: 0.5,
+          dmg: (12 + tecLv * 4) * this.damageMultiplier() + this.run.player.maxHp * 0.04,
           color: 0x34d399,
         });
-        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 10 + sanLv * 4);
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + Math.round(this.run.player.maxHp * 0.06));
+        this.run.stoneShield = Math.min(this.run.player.maxHp, this.run.stoneShield + this.run.player.maxHp * 0.08);
       } else if (this.run.spiritId === 'aurelia') {
         const evolved = this.run.evolvedSkills.includes('aurelia_eclipse');
         const ecLv = this.run.skills.aurelia_eclipse;
@@ -3725,7 +4705,20 @@ export class LumenWeaveEngine {
       z.life -= dt;
       z.tickCd -= dt;
 
-      if (z.kind === 'vortex' || z.kind === 'gravity') {
+      if (z.kind === 'rockWall') {
+        // Sunder Fissure jagged rock walls physically block & funnel non-boss enemies!
+        for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 22)) {
+          if (en.kind === 'boss' || en.hp <= 0) continue;
+          const dx = en.x - z.x;
+          const dy = en.y - z.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const minD = z.r + en.r;
+          if (d < minD) {
+            en.x = z.x + (dx / d) * minD;
+            en.y = z.y + (dy / d) * minD;
+          }
+        }
+      } else if (z.kind === 'vortex' || z.kind === 'gravity') {
         const pullSpd = z.kind === 'gravity' ? 165 : 145;
         for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 36)) {
           if (z.kind === 'vortex') en.soakedSec = 2.5;
@@ -3750,9 +4743,9 @@ export class LumenWeaveEngine {
         z.y += (z.vy ?? 0) * dt;
       }
 
-      if (z.tickCd <= 0) {
-        z.tickCd = z.kind === 'caltrops' ? 0.5 : 0.26;
-        // Defensive AoE zones (Blizzard, Vortex, Fire Cyclone, Thunder Cage, Gravity, Caltrops) dissolve enemy bullets!
+      if (z.tickCd <= 0 && z.kind !== 'rupture' && z.kind !== 'rockWall' && z.kind !== 'volcanicTelegraph') {
+        z.tickCd = z.kind === 'caltrops' || z.kind === 'moltenCrater' ? 0.5 : 0.26;
+        // Defensive AoE zones (Blizzard, Vortex, Fire Cyclone, Thunder Cage, Gravity, Caltrops, Molten Crater) dissolve enemy bullets!
         if (z.kind !== 'garden') {
           this.clearEnemyBulletsInRadius(z.x, z.y, z.r, z.color);
         }
@@ -3766,7 +4759,10 @@ export class LumenWeaveEngine {
             continue;
           }
           this.damageEnemy(en, z.dmg);
-          if (z.kind === 'caltrops') {
+          if (z.kind === 'moltenCrater') {
+            en.burnSec = Math.max(en.burnSec, 2.2);
+            en.burnDps = Math.max(en.burnDps, z.dmg * 0.5);
+          } else if (z.kind === 'caltrops') {
             // Caltrop Scatter slows enemies by 40% & applies Shadow Marks!
             en.markSlowSec = Math.max(en.markSlowSec ?? 0, 1.1);
             if ((en.markSec ?? 0) <= 4.1) {
@@ -3791,6 +4787,37 @@ export class LumenWeaveEngine {
       }
 
       if (z.life <= 0) {
+        if (z.kind === 'volcanicTelegraph') {
+          // Volcanic Upheaval magma pillar erupts upward, applying Burn & chaining to adjacent foe on kill!
+          this.run.zones.splice(i, 1);
+          this.addSpellFx('fire_blast', z.x, z.y, z.r * 1.1, 0xef4444, 0.42, 0);
+          const res = this.triggerEarthSlam(z.x, z.y, z.r, z.dmg, 0.25, 0, 0xf97316, {
+            burnSec: 3.0,
+            burnDps: z.dmg * 0.4,
+          });
+          if (res.kills > 0 && z.canChain) {
+            const adj = this.enemyHash
+              .queryRadius(z.x, z.y, 175)
+              .find((e) => e.hp > 0);
+            if (adj) {
+              this.run.zones.push({
+                id: this.nextId++,
+                kind: 'volcanicTelegraph',
+                x: adj.x,
+                y: adj.y,
+                r: z.r * 1.05,
+                poly: [],
+                life: 0.35,
+                maxLife: 0.35,
+                tickCd: 99,
+                dmg: z.dmg * 1.15,
+                color: 0xf97316,
+                canChain: false,
+              });
+            }
+          }
+          continue;
+        }
         if (z.kind === 'gravity') {
           // Nebula Well final cosmic supernova implosion!
           this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: z.r * 1.45, color: 0xc4b5fd });
@@ -3809,7 +4836,23 @@ export class LumenWeaveEngine {
       const p = this.run.projectiles[i];
       p.life -= dt;
 
-      if (p.yoyoPhase) {
+      if (p.spiralAxe && p.maxLife) {
+        // Twin-Axe Maelstrom: spirals outward in wide loops around Sylva before snapping back into hand!
+        const prevFrac = (p.spiralTime ?? 0) / p.maxLife;
+        p.spiralTime = (p.spiralTime ?? 0) + dt;
+        const frac = Math.min(1, p.spiralTime / p.maxLife);
+        if (prevFrac < 0.5 && frac >= 0.5) {
+          p.lastHitId = undefined; // Slice every enemy a second time on the return snap!
+        }
+        const maxOrbitR = 185 * this.aoeMult();
+        const orbitR = Math.sin(Math.PI * frac) * maxOrbitR;
+        const ang = (p.spiralOriginAngle ?? 0) + p.spiralTime * 6.2;
+        p.x = this.run.player.x + Math.cos(ang) * orbitR;
+        p.y = this.run.player.y + Math.sin(ang) * orbitR;
+        p.heading += dt * 19;
+        p.vx = 0;
+        p.vy = 0;
+      } else if (p.yoyoPhase) {
         // Spiral Return / Yo-Yo Kunai: flies outward -> pauses briefly -> snaps swiftly back to player!
         p.yoyoTimer = (p.yoyoTimer ?? 0) - dt;
         if (p.yoyoPhase === 'out') {
@@ -3971,6 +5014,15 @@ export class LumenWeaveEngine {
               }
             } else if (p.appliesMark) {
               this.applyShadowMark(en, 5.0, 1);
+            }
+
+            // Twin-Axe Maelstrom & Bloodthirster's Rend: shred 20% armor & inflict Deep Bleed!
+            if (p.spiralShredArmor) {
+              en.armorShredSec = Math.max(en.armorShredSec ?? 0, 4.0);
+            }
+            if (p.spiralBleed) {
+              en.bleedSec = Math.max(en.bleedSec ?? 0, 3.0);
+              en.bleedDps = Math.max(en.bleedDps ?? 0, Math.max(8, p.dmg * 0.35));
             }
 
             // Homing Needle Swarm: extend Mark duration & split into 2 mini-kunai on impact!
@@ -4436,6 +5488,28 @@ export class LumenWeaveEngine {
       }
       if (en.armorShredSec && en.armorShredSec > 0) en.armorShredSec = Math.max(0, en.armorShredSec - dt);
       if (en.markSlowSec && en.markSlowSec > 0) en.markSlowSec = Math.max(0, en.markSlowSec - dt);
+      if (en.stunSec && en.stunSec > 0) en.stunSec = Math.max(0, en.stunSec - dt);
+      if (en.fearSec && en.fearSec > 0) en.fearSec = Math.max(0, en.fearSec - dt);
+      if (en.weakenedSec && en.weakenedSec > 0) en.weakenedSec = Math.max(0, en.weakenedSec - dt);
+      if (en.bleedSec && en.bleedSec > 0) {
+        en.bleedSec = Math.max(0, en.bleedSec - dt);
+        const bleedTick = (en.bleedDps ?? 8) * dt;
+        const beforeHp = en.hp;
+        this.damageEnemy(en, bleedTick, { critBonus: -1 });
+        // Bloodthirster's Rend: converts 30% (45% evolved) of all Deep Bleed damage into decaying Stone Barrier!
+        if (this.run.skills.sylva_rend > 0) {
+          const dealt = Math.max(0, beforeHp - Math.max(0, en.hp));
+          const evo = this.run.evolvedSkills.includes('sylva_rend');
+          const cap = this.run.player.maxHp * (evo ? 0.4 : 0.25);
+          if (this.run.stoneShield < cap) {
+            this.run.stoneShield = Math.min(cap, this.run.stoneShield + dealt * (evo ? 0.45 : 0.3));
+          }
+        }
+        if (en.hp <= 0) {
+          this.run.enemies.splice(i, 1);
+          continue;
+        }
+      }
       if (en.burnSec > 0) {
         en.burnSec = Math.max(0, en.burnSec - dt);
         this.damageEnemy(en, en.burnDps * dt);
@@ -4455,15 +5529,17 @@ export class LumenWeaveEngine {
       const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
       const markSlow =
         (en.markSlowSec ?? 0) > 0
-          ? this.run.skills.kori_smoke > 0
-            ? 0.45
-            : this.run.skills.kori_caltrops > 0
-              ? this.run.evolvedSkills.includes('kori_caltrops')
-                ? 0.45
-                : 0.6
-              : this.run.evolvedSkills.includes('kori_unseen')
-                ? 0.7
-                : 0.8
+          ? this.run.spiritId === 'sylva'
+            ? 0.6
+            : this.run.skills.kori_smoke > 0
+              ? 0.45
+              : this.run.skills.kori_caltrops > 0
+                ? this.run.evolvedSkills.includes('kori_caltrops')
+                  ? 0.45
+                  : 0.6
+                : this.run.evolvedSkills.includes('kori_unseen')
+                  ? 0.7
+                  : 0.8
           : 1;
       const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
       let springSlow = 1;
@@ -4484,7 +5560,15 @@ export class LumenWeaveEngine {
         en.kbVy *= decay;
       }
 
-      if (en.kind === 'crow') {
+      if ((en.stunSec ?? 0) > 0) {
+        // Stunned by Earth Slam / Fault-Line Detonation!
+      } else if ((en.fearSec ?? 0) > 0 && en.kind !== 'boss') {
+        // Feared by Executioner's Guillotine blood-shockwave: flees away from Sylva!
+        const fleeAng = ang + Math.PI;
+        en.rot = fleeAng;
+        en.x += Math.cos(fleeAng) * en.speed * 1.15 * moveMult * dt;
+        en.y += Math.sin(fleeAng) * en.speed * 1.15 * moveMult * dt;
+      } else if (en.kind === 'crow') {
         // Rift Crow: approach -> lock on with red telegraph -> high-speed dive -> recover!
         en.aiTimer = (en.aiTimer ?? 1.0) - dt;
         if (en.aiState === 'approach') {
@@ -4910,7 +5994,8 @@ export class LumenWeaveEngine {
       }
 
       if (this.run.player.invulnSec <= 0 && dist < en.r + this.run.player.r) {
-        this.hurtPlayer(Math.round((en.kind === 'boss' ? 26 : 15) * diff.dmgMult));
+        const weakMult = (en.weakenedSec ?? 0) > 0 ? 0.7 : 1;
+        this.hurtPlayer(Math.round((en.kind === 'boss' ? 26 : 15) * diff.dmgMult * weakMult));
       }
     }
   }
@@ -5032,6 +6117,9 @@ export class LumenWeaveEngine {
         if (pick.id === 'mizu_dragon' && this.run.dragons.length === 0) {
           this.spawnSpiritDragon();
         }
+        if (this.run.spiritId === 'sylva') {
+          this.syncSylvaStats();
+        }
       }
     }
 
@@ -5070,7 +6158,7 @@ export class LumenWeaveEngine {
           : 0.3
         : 0;
     const critMult = 2 + this.run.skills.reaperCrit * 0.3 + this.run.bloodPactStacks * 0.4 + unseenCritBonus;
-    const isCrit = critChance > 0 && Math.random() < critChance;
+    const isCrit = (opts?.critBonus ?? 0) >= 0 && critChance > 0 && Math.random() < critChance;
     const finalDmg = amount * soakBonus * armorShredBonus * (isCrit ? critMult : 1);
     en.hp -= finalDmg;
     en.hitFlash = 1;
@@ -5280,8 +6368,8 @@ export class LumenWeaveEngine {
   }
 
   private hurtPlayer(dmg: number): void {
-    // 1. Smoke Bomb Veil phase-cloak ignores incoming damage cleanly!
-    if (this.run.smokeCloakSec > 0) return;
+    // 1. Smoke Bomb Veil phase-cloak & Cataclysmic Leap airborne arc ignore incoming damage cleanly!
+    if (this.run.smokeCloakSec > 0 || this.run.leapAirSec > 0) return;
 
     const px = this.run.player.x;
     const py = this.run.player.y;
@@ -5323,7 +6411,57 @@ export class LumenWeaveEngine {
       }
     }
 
-    this.run.player.hp = Math.max(0, this.run.player.hp - dmg);
+    // 4. Sylva Juggernaut Defense Pipeline: Pre-Armor Grit -> Armor & Bulwark Reduction -> Stone Shield -> Retaliation!
+    let effectiveDmg = dmg;
+    if (this.run.spiritId === 'sylva') {
+      // Haymaker Grit stores 100% of incoming PRE-ARMOR damage!
+      if (this.run.skills.sylva_haymaker > 0 && this.run.gritMax > 0) {
+        this.run.gritGauge = Math.min(this.run.gritMax, this.run.gritGauge + dmg);
+      }
+      // Armor damage mitigation + Bulwark flat contact reduction
+      const armor = this.getSylvaArmor();
+      const bulLv = this.run.skills.sylva_bulwark;
+      const flatRed = bulLv > 0 ? (this.run.evolvedSkills.includes('sylva_bulwark') ? 18 : 3 + bulLv * 2) : 0;
+      effectiveDmg = Math.max(1, dmg * (100 / (100 + armor * 2)) - flatRed);
+
+      // Stone Shield absorbs damage before touching HP!
+      if (this.run.stoneShield > 0) {
+        const absorbed = Math.min(this.run.stoneShield, effectiveDmg);
+        this.run.stoneShield -= absorbed;
+        effectiveDmg -= absorbed;
+        if (effectiveDmg <= 0) {
+          this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'substitute' });
+        }
+      }
+
+      // Reactive Counter-Helix Whirlwind (35% -> 65%, 80% evolved, NO COOLDOWN!) on taking OR blocking a hit!
+      const helixLv = this.run.skills.sylva_helix;
+      if (helixLv > 0) {
+        const helixChance = this.run.evolvedSkills.includes('sylva_helix')
+          ? 0.8
+          : Math.min(0.65, 0.35 + (helixLv - 1) * 0.08);
+        if (Math.random() < helixChance) {
+          this.triggerCounterHelix();
+        }
+      }
+
+      // Bulwark of Thorns Retaliation spikes + flying razor stone shards!
+      if (bulLv > 0) {
+        this.triggerBulwarkThorns();
+      }
+
+      // If Grit Meter filled completely from this hit, immediately unleash Haymaker Grit!
+      if (this.run.skills.sylva_haymaker > 0 && this.run.gritMax > 0 && this.run.gritGauge >= this.run.gritMax) {
+        this.triggerHaymakerPunch();
+      }
+
+      if (effectiveDmg <= 0) {
+        this.run.player.invulnSec = 0.35;
+        return;
+      }
+    }
+
+    this.run.player.hp = Math.max(0, this.run.player.hp - effectiveDmg);
     this.run.player.invulnSec = 0.48;
     this.events.emit({ type: 'player_hit', x: px, y: py });
     // Reactive Smoke Bomb Veil escape cloud when struck!

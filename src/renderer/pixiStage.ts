@@ -1130,19 +1130,29 @@ export class PixiStageRenderer {
 
     // Active Spirit Animal (Articulated Tails/Wings + High-DPI Shaded & Class-Equipped Hero Sprite!)
     const speedRatio = Math.min(1.4, Math.hypot(state.player.vx, state.player.vy) / Math.max(1, spirit.baseSpeed));
+    const leapLift = state.leapAirSec > 0 ? Math.sin((1 - Math.min(1, state.leapAirSec / 0.6)) * Math.PI) * 46 : 0;
+    if (leapLift > 2) {
+      // Ground shadow target marker directly beneath airborne Cataclysmic Leap!
+      this.entityGraphics
+        .ellipse(state.player.x, state.player.y + 12, 22, 10)
+        .fill({ color: 0x0b0812, alpha: 0.55 })
+        .stroke({ color: 0xf97316, width: 1.8, alpha: 0.72 });
+    }
+    const spiritScale = state.rampageSec > 0 ? 1.25 : 1;
     drawSpiritAnimal(
       this.entityGraphics,
       this.fxGraphics,
       {
         spiritId: state.spiritId,
         x: state.player.x,
-        y: state.player.y,
+        y: state.player.y - leapLift,
         heading: state.player.heading,
         time: this.time,
         hurt: state.player.invulnSec > 0 && state.dashActiveSec <= 0 && state.smokeCloakSec <= 0,
         alpha: state.smokeCloakSec > 0 ? 0.5 : 1,
         speedRatio,
-        ultActive: state.ultimateActiveSec > 0 || state.feverSec > 0,
+        ultActive: state.ultimateActiveSec > 0 || state.feverSec > 0 || state.rampageSec > 0,
+        scale: spiritScale,
       },
       addGlowBound,
       this.atlas,

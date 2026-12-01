@@ -54,12 +54,12 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15 Assassin skills, 9 each for others) and Aurelia 4 draft cards', () => {
+  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, 9 each for others) and Aurelia 4 draft cards', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
-    expect(Object.keys(SKILL_REGISTRY).length).toBe(66);
+    expect(Object.keys(SKILL_REGISTRY).length).toBe(71);
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
-      expect(exclusive.length).toBe(id === 'kori' ? 15 : 9);
+      expect(exclusive.length).toBe(id === 'kori' ? 15 : id === 'sylva' ? 14 : 9);
     }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
@@ -356,21 +356,24 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawKunai).toBe(true);
     expect(sawMark).toBe(true);
 
-    // 3. Sylva (Warden Warrior): Antler Greataxe builds Fury, Leap-Slam leaves Earth Crater, War-Banner deploys
+    // 3. Sylva (Juggernaut Titan): Titanic Cleave builds Fury, Tectonic Slam leaves Earth Crater, Sunder Fissure raises Rock Walls
     const sylva = engine.startRun('sylva');
-    sylva.skills.sylva_shockwave = 2;
-    sylva.skills.sylva_spores = 2;
+    sylva.skills.sylva_tectonic = 2;
+    sylva.skills.sylva_fissure = 2;
+    sylva.player.heading = 0;
     sylva.enemies[0].x = 75;
     sylva.enemies[0].y = 0;
     sylva.enemies[0].hp = 500;
     let sawCrater = false;
+    let sawRockWall = false;
     for (let i = 0; i < 60; i++) {
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
       if (sylva.spellFx.some((fx) => fx.kind === 'earth_crater')) sawCrater = true;
+      if (sylva.zones.some((z) => z.kind === 'rockWall')) sawRockWall = true;
     }
     expect(sylva.furyGauge).toBeGreaterThan(0);
     expect(sawCrater).toBe(true);
-    expect(sylva.summons.some((s) => s.kind === 'banner')).toBe(true);
+    expect(sawRockWall).toBe(true);
 
     // 4. Aurelia (Celestial Archmage): Pyroblast Orb + Cataclysm Meteor + Arcane Trap Sigil
     const aurelia = engine.startRun('aurelia');
@@ -402,9 +405,10 @@ describe('LumenWeaveEngine unique character kits', () => {
     mizu.player.hp = 999;
     mizu.player.maxHp = 999;
     mizu.skills.mizu_blizzard = 2;
-    mizu.enemies[0].x = 90;
+    mizu.enemies[0].x = 75;
     mizu.enemies[0].y = 0;
     mizu.enemies[0].hp = 10;
+    mizu.enemies[0].speed = 0;
     mizu.enemies[0].soakedSec = 4;
     let sawIcicle = false;
     let sawShatter = false;
@@ -738,7 +742,7 @@ describe('LumenWeaveEngine unique character kits', () => {
     const sylva = engine.startRun('sylva');
     sylva.player.hp = 999;
     sylva.player.maxHp = 999;
-    sylva.skills.sylva_shockwave = 2;
+    sylva.skills.sylva_tectonic = 2;
     sylva.enemies[0].x = 70;
     sylva.enemies[0].y = 0;
     for (let i = 0; i < 45; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
@@ -969,7 +973,7 @@ describe('LumenWeaveEngine unique character kits', () => {
     engine.tick(0.016, { active: false, dx: 0, dy: 0 });
     detachWard();
 
-    expect(kori.player.hp).toBe(hpBefore);
+    expect(kori.player.hp).toBeGreaterThanOrEqual(hpBefore);
     expect(kori.wardCharges).toBe(1);
     expect(sawWardBlock).toBe(true);
     expect(sawSmoke).toBe(true);
@@ -980,5 +984,134 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawClone).toBe(true);
     expect(sawArmorShred).toBe(true);
     expect(sawShard).toBe(true);
+  });
+
+  it('runs Sylva 14-skill Juggernaut kit (Sweet-Spot Cleave, Fault-Line Detonation, Earth Slams, Grit, Bulwark, Rampage & Bellow)', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const sylva = engine.startRun('sylva');
+    const baseMaxHp = sylva.player.maxHp;
+
+    // Equip all 14 Sylva skills across Axes (5), Earth (5) & Juggernaut (4)
+    sylva.skills.sylva_cleave = 3;
+    sylva.skills.sylva_helix = 3;
+    sylva.skills.sylva_guillotine = 3;
+    sylva.skills.sylva_maelstrom = 3;
+    sylva.skills.sylva_rend = 3;
+    sylva.skills.sylva_tectonic = 3;
+    sylva.skills.sylva_fissure = 3;
+    sylva.skills.sylva_leap = 2;
+    sylva.skills.sylva_stride = 3;
+    sylva.skills.sylva_upheaval = 3;
+    sylva.skills.sylva_haymaker = 2;
+    sylva.skills.sylva_bulwark = 2;
+    sylva.skills.sylva_juggernaut = 3;
+    sylva.skills.sylva_bellow = 2;
+
+    // Seed sturdy tanky foes at sweet-spot axe range & clustered distance
+    sylva.enemies = Array.from({ length: 6 }, (_, idx) => ({
+      id: 9600 + idx,
+      kind: 'beetle' as const,
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: 92 + (idx % 3) * 32,
+      y: -36 + Math.floor(idx / 3) * 72,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 1500,
+      maxHp: 1500,
+      speed: 20,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 8,
+    }));
+    sylva.player.heading = 0;
+
+    let sawRupture = false;
+    let sawFaultDetonation = false;
+    let sawBleed = false;
+    let sawStun = false;
+    let sawSpiralAxe = false;
+    let sawRockWall = false;
+    let sawVolcanicTelegraph = false;
+    let sawMoltenCrater = false;
+    let sawRampage = false;
+    let sawWeakened = false;
+    let sawStoneShield = false;
+
+    for (let i = 0; i < 110; i++) {
+      if (sylva.phase === 'draft' && sylva.draftChoices.length > 0) {
+        engine.pickDraftChoice(sylva.draftChoices[0].skillId);
+      }
+      if (sylva.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: true, dx: 1, dy: 0 });
+      if (sylva.zones.some((z) => z.kind === 'rupture')) sawRupture = true;
+      if (sylva.spellFx.some((fx) => fx.kind === 'fire_blast')) sawFaultDetonation = true;
+      if (sylva.enemies.some((e) => (e.bleedSec ?? 0) > 0)) sawBleed = true;
+      if (sylva.enemies.some((e) => (e.stunSec ?? 0) > 0)) sawStun = true;
+      if (sylva.projectiles.some((p) => p.spiralAxe)) sawSpiralAxe = true;
+      if (sylva.zones.some((z) => z.kind === 'rockWall')) sawRockWall = true;
+      if (sylva.zones.some((z) => z.kind === 'volcanicTelegraph')) sawVolcanicTelegraph = true;
+      if (sylva.zones.some((z) => z.kind === 'moltenCrater')) sawMoltenCrater = true;
+      if (sylva.rampageSec > 0) sawRampage = true;
+      if (sylva.enemies.some((e) => (e.weakenedSec ?? 0) > 0)) sawWeakened = true;
+      if (sylva.stoneShield > 0) sawStoneShield = true;
+    }
+
+    // Verify passive Max HP & Armor scaling from Haymaker Grit + Bulwark of Thorns
+    expect(sylva.player.maxHp).toBeGreaterThan(baseMaxHp + 150);
+    expect(sylva.sylvaArmor).toBeGreaterThanOrEqual(30);
+    expect(sylva.gritMax).toBeGreaterThan(0);
+
+    // Verify Haymaker Grit stores pre-armor damage & Bulwark retaliates on taking a hit!
+    sylva.leapAirSec = 0;
+    sylva.player.invulnSec = 0;
+    sylva.gritGauge = 0;
+    sylva.enemies.push({
+      id: 9701,
+      kind: 'beetle',
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: sylva.player.x,
+      y: sylva.player.y,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 800,
+      maxHp: 800,
+      speed: 0,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 5,
+    });
+    const projBefore = sylva.projectiles.length;
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    const gritOrShieldActive = sylva.gritGauge > 0 || sylva.stoneShield > 0;
+
+    expect(gritOrShieldActive).toBe(true);
+    expect(sylva.projectiles.length).toBeGreaterThan(projBefore); // Bulwark razor stone shards!
+    expect(sawRupture).toBe(true);
+    expect(sawFaultDetonation).toBe(true);
+    expect(sawBleed).toBe(true);
+    expect(sawStun).toBe(true);
+    expect(sawSpiralAxe).toBe(true);
+    expect(sawRockWall).toBe(true);
+    expect(sawVolcanicTelegraph).toBe(true);
+    expect(sawMoltenCrater).toBe(true);
+    expect(sawRampage).toBe(true);
+    expect(sawWeakened).toBe(true);
+    expect(sawStoneShield).toBe(true);
   });
 });

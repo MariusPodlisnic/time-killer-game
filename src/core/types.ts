@@ -100,16 +100,21 @@ export type SkillId =
   | 'noctis_orbit'
   | 'noctis_golem'
   | 'noctis_mortar'
-  // Sylva — Warden Warrior / Juggernaut (9)
-  | 'sylva_petals'
-  | 'sylva_spores'
-  | 'sylva_thorns'
-  | 'sylva_sanctuary'
-  | 'sylva_vines'
-  | 'sylva_pollen'
-  | 'sylva_roots'
-  | 'sylva_shockwave'
-  | 'sylva_whirl'
+  // Sylva — Juggernaut Titan (14: 5 Axes · 5 Earth Slams · 4 Juggernaut Tank)
+  | 'sylva_cleave'
+  | 'sylva_helix'
+  | 'sylva_guillotine'
+  | 'sylva_maelstrom'
+  | 'sylva_rend'
+  | 'sylva_tectonic'
+  | 'sylva_fissure'
+  | 'sylva_leap'
+  | 'sylva_stride'
+  | 'sylva_upheaval'
+  | 'sylva_haymaker'
+  | 'sylva_bulwark'
+  | 'sylva_juggernaut'
+  | 'sylva_bellow'
   // Aurelia — Celestial Archmage / Elementalist (9)
   | 'aurelia_pillars'
   | 'aurelia_corona'
@@ -356,6 +361,12 @@ export interface EnemyEntity {
   markHits?: number;
   armorShredSec?: number;
   markSlowSec?: number;
+  /** Sylva Juggernaut statuses: Deep Bleed, Stun, Fear & Warlord Weaken */
+  bleedSec?: number;
+  bleedDps?: number;
+  stunSec?: number;
+  fearSec?: number;
+  weakenedSec?: number;
   /** Volt Storm-Artificer Static Charge stacks (pops at 3!) */
   staticStacks?: number;
   xpValue: number;
@@ -417,6 +428,13 @@ export interface ProjectileEntity {
   targetMarkedOnly?: boolean;
   splitOnHit?: boolean;
   extendMarkSec?: number;
+  /** Sylva Twin-Axe Maelstrom expanding spiral axes + Sunder Fissure shrapnel */
+  spiralAxe?: boolean;
+  spiralOriginAngle?: number;
+  spiralTime?: number;
+  spiralShredArmor?: boolean;
+  spiralBleed?: boolean;
+  shrapnelOnKill?: boolean;
 }
 
 export interface GemEntity {
@@ -506,7 +524,19 @@ export interface StarTotem {
 
 export interface ActiveZone {
   id: number;
-  kind: 'vortex' | 'thunderCage' | 'garden' | 'gravity' | 'fireVortex' | 'blizzard' | 'caltrops' | 'smoke';
+  kind:
+    | 'vortex'
+    | 'thunderCage'
+    | 'garden'
+    | 'gravity'
+    | 'fireVortex'
+    | 'blizzard'
+    | 'caltrops'
+    | 'smoke'
+    | 'rupture'
+    | 'moltenCrater'
+    | 'rockWall'
+    | 'volcanicTelegraph';
   x: number;
   y: number;
   vx?: number;
@@ -518,6 +548,8 @@ export interface ActiveZone {
   tickCd: number;
   dmg: number;
   color: number;
+  /** Optional chain flag for Volcanic Upheaval */
+  canChain?: boolean;
 }
 
 export type SummonKind = 'ballista' | 'mortar' | 'golem' | 'prism' | 'arcMine' | 'sigil' | 'banner';
@@ -710,6 +742,14 @@ export interface RunState {
   wardCharges: number; // Kori Phantom Substitution active damage-blocking charges
   wardMaxCharges: number;
   smokeCloakSec: number; // Kori Smoke Bomb Veil brief phase-cloak invulnerability + speed
+  gritGauge: number; // Sylva Haymaker stored incoming damage (True Damage burst + shield!)
+  gritMax: number;
+  stoneShield: number; // Sylva decaying Stone Barrier overheal/Grit shield
+  rampageSec: number; // Sylva Unstoppable Juggernaut collision bulldozer state
+  leapAirSec: number; // Sylva Cataclysmic Leap invulnerable airborne arc
+  bellowArmorSec: number; // Sylva Warlord's Bellow +50% Armor buff
+  helixSpinSec: number; // Sylva Counter-Helix active spin visual + +25% Armor
+  sylvaArmor: number; // Live computed Armor
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
   orbitAngle: number;

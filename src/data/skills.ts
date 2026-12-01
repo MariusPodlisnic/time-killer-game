@@ -248,132 +248,222 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         : `Higher drop rate (${15 + lv * 5}%) & stacking move + attack speed buff per shard picked up.`,
   },
 
-  // ======================== 2. SYLVA — WARDEN WARRIOR (9) ========================
-  sylva_thorns: {
-    id: 'sylva_thorns',
+  // ======================== 2. SYLVA — JUGGERNAUT (14 SKILLS · 3 PILLARS) ========================
+  // --- PILLAR 1: HEAVY AXE CLEAVES (5) ---
+  sylva_cleave: {
+    id: 'sylva_cleave',
     spiritId: 'sylva',
-    name: 'Antler Greataxe',
+    category: 'Axes',
+    name: 'Titanic Cleave',
     tag: 'MELEE',
     color: '#34d399',
     maxLevel: 5,
     evolutionName: 'Worldsplitter Cleave',
-    evolutionDesc: 'Awakened: Swings massive 210° emerald-gold greataxe cleaves sending waves flying!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Swings a heavy 180° melee greataxe arc ahead, knocking back crowds & building Fury.'
-        : `Wider, heavier Greataxe cleaves with stronger knockback & Fury gain (Lv.${lv + 1}).`,
+    evolutionDesc: 'Awakened: 260° twin-swing colossal greataxe bowling whole waves & erupting Fault-Lines!',
+    describe: (lv) => {
+      if (lv === 0) return 'Every 1.6s, swings a huge 160° greataxe. Outer blade edge deals 200% crit, Deep Bleed & heals 1% Max HP.';
+      if (lv === 1) return 'Wider arc + adds an immediate backhand second swing & ruptures ground.';
+      return `Expands arc toward 240°, doubles Deep Bleed damage & heavier bowling knockback (Lv.${lv + 1}).`;
+    },
   },
-  sylva_petals: {
-    id: 'sylva_petals',
+  sylva_helix: {
+    id: 'sylva_helix',
     spiritId: 'sylva',
-    name: 'Spirit Warhammers',
-    tag: 'ORBIT',
-    color: '#fde68a',
-    maxLevel: 5,
-    evolutionName: 'Titan Hammer Ring',
-    evolutionDesc: 'Awakened: 6 massive gilded warhammers whirl around Sylva smashing hordes away!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Heavy emerald-gold warhammers orbit Sylva, crushing & knocking back foes on contact.'
-        : `More orbiting Warhammers with wider reach & faster spin (Lv.${lv + 1}).`,
-  },
-  sylva_roots: {
-    id: 'sylva_roots',
-    spiritId: 'sylva',
-    name: 'Earthshaker Slam',
-    tag: 'SLAM',
-    color: '#6ee7b7',
-    maxLevel: 5,
-    evolutionName: 'Tectonic Cataclysm',
-    evolutionDesc: 'Awakened: Pounds the earth in triple diverging seismic craters impaling whole waves!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Slams the ground to crack open cascading emerald seismic craters ahead of Sylva.'
-        : `Longer seismic fissure lines with bigger crater shockwaves (Lv.${lv + 1}).`,
-  },
-  sylva_vines: {
-    id: 'sylva_vines',
-    spiritId: 'sylva',
-    name: 'Bramble Chain-Hook',
-    tag: 'HOOK',
-    color: '#10b981',
-    maxLevel: 5,
-    evolutionName: 'Worldtree Grapple',
-    evolutionDesc: 'Awakened: Fires 4 thorny chains yanking packs straight into melee range & crushing them!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Hurls a barbed spirit vine-chain that yanks enemies inward & crushes them.'
-        : `Extra Chain-Hooks with heavier yank impact & slow (Lv.${lv + 1}).`,
-  },
-  sylva_spores: {
-    id: 'sylva_spores',
-    spiritId: 'sylva',
-    name: 'Paladin War-Banner',
-    tag: 'BANNER',
-    color: '#a7f3d0',
-    maxLevel: 5,
-    evolutionName: 'Citadel Standard',
-    evolutionDesc: 'Awakened: Plants sacred emerald War-Banners pulsing shockwaves & strong healing auras!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Plants a glowing Warden War-Banner on the ground that pulses healing & seismic damage.'
-        : `Longer-lasting War-Banners with bigger aura radius & pulse power (Lv.${lv + 1}).`,
-  },
-  sylva_pollen: {
-    id: 'sylva_pollen',
-    spiritId: 'sylva',
-    name: 'Thorn Aegis',
-    tag: 'SHIELD',
-    color: '#f9a8d4',
-    maxLevel: 5,
-    evolutionName: 'Bastion of Eden',
-    evolutionDesc: 'Awakened: Projects a pulsing thorn-aegis bursting radial spike waves & healing +8 HP!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Radiates a protective Warden Thorn pulse that damages nearby packs & restores HP.'
-        : `Stronger Thorn Aegis bursts with higher HP restoration (Lv.${lv + 1}).`,
-  },
-  sylva_shockwave: {
-    id: 'sylva_shockwave',
-    spiritId: 'sylva',
-    name: 'Titan Leap-Slam',
-    tag: 'CRATER',
-    color: '#fbbf24',
-    maxLevel: 5,
-    evolutionName: 'Colossus Shatter',
-    evolutionDesc: 'Awakened: Drops twin colossal seismic earth-craters onto dense packs shattering armor!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Calls down a heavy seismic earth-crater blast right onto the nearest enemy pack.'
-        : `Huge seismic craters with devastating stun-knockback (Lv.${lv + 1}).`,
-  },
-  sylva_whirl: {
-    id: 'sylva_whirl',
-    spiritId: 'sylva',
-    name: 'Berserker Whirlwind',
+    category: 'Axes',
+    name: 'Counter-Helix Whirlwind',
     tag: 'SPIN',
     color: '#86efac',
     maxLevel: 5,
-    evolutionName: 'Juggernaut Cyclone',
-    evolutionDesc: 'Awakened: Sweeps colossal 360° twin-axe whirlwinds fueled by Warden Fury!',
+    evolutionName: 'Berserker Cyclone',
+    evolutionDesc: 'Awakened: Huge 360° spins with 80% reactive trigger chance, +35% Armor & strong inward pull!',
     describe: (lv) =>
       lv === 0
-        ? 'Unleashes a brutal 360° sweeping greataxe whirlwind shredding surrounding hordes.'
-        : `Faster, wider Berserker Whirlwinds scaling hard with Fury (Lv.${lv + 1}).`,
+        ? 'Spins 360° every 3s. Taking or blocking a hit has 35% chance (no CD) for a free bonus spin.'
+        : `Wider spin, ${Math.min(65, 35 + lv * 8)}% reactive trigger, +25% Armor during spin & pulls foes inward.`,
   },
-  sylva_sanctuary: {
-    id: 'sylva_sanctuary',
+  sylva_guillotine: {
+    id: 'sylva_guillotine',
     spiritId: 'sylva',
-    name: 'Colossus Quake',
-    tag: 'LOOP',
+    category: 'Axes',
+    name: "Executioner's Guillotine",
+    tag: 'EXECUTE',
+    color: '#ef4444',
+    maxLevel: 5,
+    evolutionName: 'Noxian Execution',
+    evolutionDesc: 'Awakened: Chains up to 6 instant-reset executions unleashing massive fear shockwaves!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.8s, chops the highest-HP melee foe for up to +250% missing-HP bonus damage.'
+        : `Kills reset CD instantly (up to ${Math.min(4, lv + 1)} chains) & fear nearby minor foes for 1.5s.`,
+  },
+  sylva_maelstrom: {
+    id: 'sylva_maelstrom',
+    spiritId: 'sylva',
+    category: 'Axes',
+    name: 'Twin-Axe Maelstrom',
+    tag: 'SPIRAL',
     color: '#fde68a',
     maxLevel: 5,
-    evolutionName: 'Eden’s Fortress',
-    evolutionDesc: 'Awakened: Loop-Snaps shatter the earth in giant healing craters & max Warden Fury!',
+    evolutionName: 'Titan Helix Storm',
+    evolutionDesc: 'Awakened: Hurls 8 massive spiraling spectral waraxes shredding armor & bleeding waves!',
     describe: (lv) =>
       lv === 0
-        ? 'Turns Loop-Snaps into massive tectonic earth-craters that heal & crush trapped packs.'
-        : `Longer, deadlier Colossus Quake zones with heavier healing (Lv.${lv + 1}).`,
+        ? 'Every 3.5s, hurls 2 spectral waraxes spiraling outward in wide loops & snapping back.'
+        : `Launches ${Math.min(6, 2 + lv)} spiraling axes, shreds 20% armor per hit & applies Deep Bleed.`,
+  },
+  sylva_rend: {
+    id: 'sylva_rend',
+    spiritId: 'sylva',
+    category: 'Axes',
+    name: "Bloodthirster's Rend",
+    tag: 'FRENZY',
+    color: '#fb7185',
+    maxLevel: 5,
+    evolutionName: 'Crimson Rampage',
+    evolutionDesc: 'Awakened: Nonstop X-cleaves & crimson waves converting 45% bleed damage into Stone Barrier!',
+    describe: (lv) =>
+      lv === 0
+        ? 'X-slashes ahead every 1.1s. Below 40% HP: double speed & launches crimson waves.'
+        : `Converts 30% of all Deep Bleed damage into an overheal Stone Barrier (up to +25% Max HP) (Lv.${lv + 1}).`,
+  },
+
+  // --- PILLAR 2: EARTH SLAMS (5) ---
+  sylva_tectonic: {
+    id: 'sylva_tectonic',
+    spiritId: 'sylva',
+    category: 'Earth',
+    name: 'Tectonic Slam',
+    tag: 'SLAM',
+    color: '#6ee7b7',
+    maxLevel: 5,
+    evolutionName: 'Seismic Cataclysm',
+    evolutionDesc: 'Awakened: Screen-wide 3-ring tectonic aftershocks stunning & shattering every Fault-Line!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.4s, slams the earth stunning foes 0.6s; 1s later erupts in a 160% Aftershock.'
+        : `Wider quake, up to ${lv >= 3 ? 3 : 2} concentric aftershock rings & slows survivors 40% for 3s.`,
+  },
+  sylva_fissure: {
+    id: 'sylva_fissure',
+    spiritId: 'sylva',
+    category: 'Earth',
+    name: 'Sunder Fissure',
+    tag: 'FISSURE',
+    color: '#10b981',
+    maxLevel: 5,
+    evolutionName: 'Worldbreak Ridge',
+    evolutionDesc: 'Awakened: 5 diverging stone spike fissures raising rock walls & bursting shrapnel!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2s, tears a jagged line of erupting stone spikes toward the densest enemy pack.'
+        : `${lv >= 2 ? '3 diverging fissures, ' : ''}raises 2.5s jagged rock walls & fissure kills burst into shrapnel.`,
+  },
+  sylva_leap: {
+    id: 'sylva_leap',
+    spiritId: 'sylva',
+    category: 'Earth',
+    name: 'Cataclysmic Leap',
+    tag: 'LEAP',
+    color: '#fbbf24',
+    maxLevel: 5,
+    evolutionName: 'Meteor Juggernaut',
+    evolutionDesc: 'Awakened: 2.0s CD unstoppable leaps leaving colossal molten craters pulsing fire & earth!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 5s, leaps invulnerably (0.6s) onto the biggest enemy clump, leaving a molten crater.'
+        : `Faster CD (down to 2.5s), wider crater pulsing damage every 0.5s & pulls foes inward on impact.`,
+  },
+  sylva_stride: {
+    id: 'sylva_stride',
+    spiritId: 'sylva',
+    category: 'Earth',
+    name: 'Seismic Stride',
+    tag: 'TREMOR',
+    color: '#a7f3d0',
+    maxLevel: 5,
+    evolutionName: 'Earthshaker March',
+    evolutionDesc: 'Awakened: Every 20px moved erupts tremors & volleys of jagged boulders!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Walking triggers localized ground stomps every 60px moved, knocking back swarmers.'
+        : `Triggers every ${Math.max(25, 60 - lv * 9)}px moved, scales with Speed + Max HP & fires rock shards.`,
+  },
+  sylva_upheaval: {
+    id: 'sylva_upheaval',
+    spiritId: 'sylva',
+    category: 'Earth',
+    name: 'Volcanic Upheaval',
+    tag: 'ERUPT',
+    color: '#f97316',
+    maxLevel: 5,
+    evolutionName: 'Magma Apocalypse',
+    evolutionDesc: 'Awakened: Fractures beneath 18 enemies simultaneously with chaining magma geysers!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 1.5s, magma pillars erupt beneath 4 random foes after 0.5s warning, applying Burn.'
+        : `Targets ${Math.min(14, 4 + lv * 2)} foes, +60% blast size & chains to adjacent foes on kill.`,
+  },
+
+  // --- PILLAR 3: HIGH-HP JUGGERNAUT & RETALIATION (4) ---
+  sylva_haymaker: {
+    id: 'sylva_haymaker',
+    spiritId: 'sylva',
+    category: 'Juggernaut',
+    name: 'Haymaker Grit',
+    tag: 'GRIT',
+    color: '#f59e0b',
+    maxLevel: 5,
+    evolutionName: 'Showstopper Punch',
+    evolutionDesc: 'Awakened: +350 Max HP, 120% Grit cap & colossal True-Damage punches healing 25%!',
+    describe: (lv) =>
+      lv === 0
+        ? '+100 Max HP. Stores damage taken as Grit, firing a True-Damage cone punch & Stone Shield.'
+        : `+${100 + lv * 45} Max HP, Grit cap up to 100% Max HP, wider punch & heals 15% of damage dealt.`,
+  },
+  sylva_bulwark: {
+    id: 'sylva_bulwark',
+    spiritId: 'sylva',
+    category: 'Juggernaut',
+    name: 'Bulwark of Thorns',
+    tag: 'THORNS',
+    color: '#94a3b8',
+    maxLevel: 5,
+    evolutionName: 'Obsidian Fortress',
+    evolutionDesc: 'Awakened: Massive Armor + flat block; every hit erupts screen-wide razor obsidian shards!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Boosts Max HP & Armor. Taking a hit erupts obsidian spikes for (4×Armor + 8% Max HP) dmg.'
+        : `Higher Armor, flat damage reduction & fires razor stone shards across the screen on hit (Lv.${lv + 1}).`,
+  },
+  sylva_juggernaut: {
+    id: 'sylva_juggernaut',
+    spiritId: 'sylva',
+    category: 'Juggernaut',
+    name: 'Unstoppable Juggernaut',
+    tag: 'RAMPAGE',
+    color: '#eab308',
+    maxLevel: 5,
+    evolutionName: 'Mountain Crusher',
+    evolutionDesc: 'Awakened: 5.5s giant +60% speed bulldozer rampage ending in twin Tectonic Slams!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 7s, grow 25% larger for 3s: immune to slows & trample foes for 15% Max HP damage.'
+        : `Up to 4.5s duration, +50% speed during charge & ends with an automatic Tectonic Slam (Lv.${lv + 1}).`,
+  },
+  sylva_bellow: {
+    id: 'sylva_bellow',
+    spiritId: 'sylva',
+    category: 'Juggernaut',
+    name: "Warlord's Bellow",
+    tag: 'TAUNT',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Sovereign Roar',
+    evolutionDesc: 'Awakened: Pulls whole waves into sweet-spot range, weakens 45% & triggers double Cleave!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 4.5s, pulls all foes 25% closer, weakens their dmg 30% & boosts Armor +50% for 2.5s.'
+        : `Instantly triggers your strongest Axe Cleave right as enemies are pulled into sweet-spot range!`,
   },
 
   // ======================== 3. NOCTIS — GRAND SUMMONER (9) ========================

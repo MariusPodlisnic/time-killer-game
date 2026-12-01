@@ -18,7 +18,7 @@ interface SpiritSelectProps {
 
 const BRIEF_SUMMARY: Record<SpiritId, string> = {
   kori: 'Assassin — chains Shadow Marks with melee slashes, kunai & clones.',
-  sylva: 'Heavy axe cleaves, earth slams & high HP.',
+  sylva: 'Juggernaut — scales axe cleaves & earth slams from Max HP, Armor & Grit.',
   noctis: 'Deploys ballistas, golems & mortars.',
   aurelia: 'Explosive fireballs, meteors & 4 draft picks.',
   mizu: 'Freezes enemies & shatters ice splinters.',
@@ -62,7 +62,7 @@ export function SpiritSelect({
   const inspectedSkill =
     exclusiveSkills.find((s) => s.id === inspectedSkillId) ?? visibleSkills[0] ?? exclusiveSkills[0];
 
-  const hpPct = Math.min(100, Math.round((sp.baseHp / 170) * 100));
+  const hpPct = Math.min(100, Math.round((sp.baseHp / 185) * 100));
   const spdPct = Math.min(100, Math.round((sp.baseSpeed / 196) * 100));
 
   return (

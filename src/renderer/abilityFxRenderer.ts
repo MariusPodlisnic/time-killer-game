@@ -288,7 +288,74 @@ export function drawAbilityZones(
         zoneG.circle(px, py, puffR).fill({ color: p % 2 === 0 ? 0x1e293b : 0x334155, alpha: a * 0.34 });
       }
       fxG.circle(z.x, z.y, z.r * 0.72).stroke({ color: 0xcbd5e1, width: 1.2, alpha: a * 0.25 });
-    } else if (z.poly.length >= 3) {
+    } else if (z.kind === 'rupture') {
+      // Sylva's Fault-Line Detonation: glowing cracked-earth fault-lines ready to erupt on any Earth Slam!
+      const pulse = 0.72 + Math.sin(time * 7 + z.id) * 0.28;
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x451a03, alpha: a * 0.22 })
+        .stroke({ color: 0xf97316, width: 1.8, alpha: a * 0.55 * pulse });
+      for (let c = 0; c < 6; c++) {
+        const ang = (Math.PI * 2 * c) / 6 + (z.id % 5) * 0.35;
+        const mx = z.x + Math.cos(ang + 0.14) * z.r * 0.5;
+        const my = z.y + Math.sin(ang + 0.14) * z.r * 0.5;
+        const ex = z.x + Math.cos(ang) * z.r * 0.92;
+        const ey = z.y + Math.sin(ang) * z.r * 0.92;
+        zoneG
+          .moveTo(z.x, z.y)
+          .lineTo(mx, my)
+          .lineTo(ex, ey)
+          .stroke({ color: 0xfb923c, width: 2.2, alpha: a * 0.85 * pulse, cap: 'round' });
+      }
+      fxG.circle(z.x, z.y, 7 + pulse * 3).fill({ color: 0xfde047, alpha: a * 0.65 * pulse });
+    } else if (z.kind === 'moltenCrater') {
+      // Cataclysmic Leap / Loop-Snap Molten Crater: bubbling volcanic lava pool pulsing every 0.5s!
+      const pulse = 0.7 + Math.abs(Math.sin(time * 6.2 + z.id)) * 0.3;
+      addGlow(z.x, z.y, z.r * 1.25, 0xf97316, a * 0.38 * pulse);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x431407, alpha: a * 0.36 })
+        .stroke({ color: 0xf97316, width: 2.6, alpha: a * 0.85 });
+      zoneG
+        .circle(z.x, z.y, z.r * (0.42 + pulse * 0.18))
+        .fill({ color: 0xf59e0b, alpha: a * 0.25 });
+      for (let b = 0; b < 5; b++) {
+        const ang = time * 1.4 + (Math.PI * 2 * b) / 5;
+        const br = z.r * (0.3 + ((b * 17) % 5) * 0.11);
+        fxG.circle(z.x + Math.cos(ang) * br, z.y + Math.sin(ang) * br, 3.5).fill({
+          color: 0xfef08a,
+          alpha: a * 0.78,
+        });
+      }
+    } else if (z.kind === 'rockWall') {
+      // Sunder Fissure jagged obsidian-amber rock wall barricade funneling hordes!
+      zoneG
+        .poly([
+          z.x, z.y - z.r * 1.15,
+          z.x + z.r * 0.95, z.y - z.r * 0.25,
+          z.x + z.r * 0.72, z.y + z.r * 0.95,
+          z.x - z.r * 0.78, z.y + z.r * 0.9,
+          z.x - z.r * 0.98, z.y - z.r * 0.2,
+        ])
+        .fill({ color: 0x292524, alpha: a * 0.95 })
+        .stroke({ color: 0xd97706, width: 2.4, alpha: a * 0.92 });
+      fxG
+        .moveTo(z.x - z.r * 0.35, z.y - z.r * 0.5)
+        .lineTo(z.x + z.r * 0.15, z.y + z.r * 0.1)
+        .lineTo(z.x - z.r * 0.1, z.y + z.r * 0.55)
+        .stroke({ color: 0xf59e0b, width: 1.8, alpha: a * 0.8 });
+    } else if (z.kind === 'volcanicTelegraph') {
+      // Volcanic Upheaval 0.5s glowing magma warning ring filling inward right before eruption!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      addGlow(z.x, z.y, z.r * 1.15, 0xef4444, 0.28 + prog * 0.45);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0xef4444, alpha: 0.14 + prog * 0.26 })
+        .stroke({ color: 0xf97316, width: 2.2, alpha: 0.85 });
+      fxG
+        .circle(z.x, z.y, Math.max(4, z.r * prog))
+        .stroke({ color: 0xfef08a, width: 2.4, alpha: 0.95 });
+    } else if (z.poly && z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
       const flat = z.poly.flatMap((p) => [p.x, p.y]);
@@ -544,32 +611,47 @@ export function drawAbilitySummons(
     });
   }
 
-  // Sylva's Orbiting Gilded Warhammers (Warden Warrior)!
-  if (state.spiritId === 'sylva' && state.skills.sylva_petals > 0) {
-    const evolved = state.evolvedSkills.includes('sylva_petals');
-    const count = evolved ? 6 : Math.min(5, state.skills.sylva_petals + 1);
-    const orbitR = (evolved ? 82 : 62 + state.skills.sylva_petals * 4) * (1 + state.skills.titanReach * 0.16) * (1 + state.furyGauge * 0.45);
-    fxG.circle(state.player.x, state.player.y, orbitR).stroke({
-      color: evolved ? 0xfde68a : 0x34d399,
-      width: 1.8,
-      alpha: 0.28,
-    });
-    for (let i = 0; i < count; i++) {
-      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-      const hx = state.player.x + Math.cos(a) * orbitR;
-      const hy = state.player.y + Math.sin(a) * orbitR;
-      const ta = a + Math.PI / 2;
-      const c = Math.cos(ta);
-      const s = Math.sin(ta);
-      const hp = (lx: number, ly: number): [number, number] => [hx + lx * c - ly * s, hy + lx * s + ly * c];
-      addGlow(hx, hy, 22, evolved ? 0xfde047 : 0x34d399, 0.45);
-      // Hammer handle
-      entityG.moveTo(...hp(-11, 0)).lineTo(...hp(7, 0)).stroke({ color: 0xfde68a, width: 3, cap: 'round' });
-      // Sculpted double-headed emerald-gold warhammer head!
-      entityG
-        .poly([...hp(10, -9), ...hp(2, -9), ...hp(2, 9), ...hp(10, 9)])
-        .fill({ color: evolved ? 0xfde047 : 0x10b981, alpha: 0.98 })
-        .stroke({ color: 0xffffff, width: 1.6 });
+  // Sylva Juggernaut Live Auras: Stone Shield Barrier, Unstoppable Rampage, Counter-Helix Spin & Warlord Armor!
+  if (state.spiritId === 'sylva') {
+    const px = state.player.x;
+    const py = state.player.y;
+    if (state.stoneShield > 1) {
+      const shieldFrac = Math.min(1, state.stoneShield / Math.max(1, state.player.maxHp * 0.5));
+      const sr = (state.rampageSec > 0 ? 34 : 27) + Math.sin(time * 7) * 1.8;
+      addGlow(px, py, sr * 1.4, 0xfde047, 0.22 + shieldFrac * 0.25);
+      const hexPts: number[] = [];
+      for (let k = 0; k < 6; k++) {
+        const a = time * 0.7 + (Math.PI * 2 * k) / 6;
+        hexPts.push(px + Math.cos(a) * sr, py + Math.sin(a) * sr);
+      }
+      fxG
+        .poly(hexPts)
+        .fill({ color: 0xfbbf24, alpha: 0.1 + shieldFrac * 0.12 })
+        .stroke({ color: 0xfde047, width: 2.4, alpha: 0.72 + shieldFrac * 0.24 });
+    }
+    if (state.rampageSec > 0) {
+      const rr = 38 + Math.sin(time * 16) * 4;
+      addGlow(px, py, rr * 1.8, 0xf97316, 0.52);
+      fxG.circle(px, py, rr).stroke({ color: 0xf97316, width: 3.2, alpha: 0.82 });
+      fxG.circle(px, py, rr * 0.78).stroke({ color: 0xfde047, width: 1.8, alpha: 0.65 });
+    }
+    if (state.helixSpinSec > 0) {
+      const hr = (104 + state.skills.sylva_helix * 10) * (1 + state.skills.titanReach * 0.16);
+      const spinA = time * 22;
+      for (let b = 0; b < 2; b++) {
+        const base = spinA + b * Math.PI;
+        for (let t = 0; t <= 8; t++) {
+          const a = base - t * 0.14;
+          const bx = px + Math.cos(a) * hr;
+          const by = py + Math.sin(a) * hr;
+          if (t === 0) fxG.moveTo(bx, by);
+          else fxG.lineTo(bx, by);
+        }
+        fxG.stroke({ color: 0x86efac, width: 8.5, alpha: 0.68, cap: 'round' });
+      }
+    }
+    if (state.bellowArmorSec > 0) {
+      fxG.circle(px, py, 32).stroke({ color: 0x38bdf8, width: 2.0, alpha: 0.62 });
     }
   }
 

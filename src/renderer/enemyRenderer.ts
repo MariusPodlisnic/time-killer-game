@@ -140,6 +140,27 @@ export function drawEnemy(
     }
   }
 
+  // Sylva combat status cues: Stun stars, Deep Bleed droplets, Fear violet shimmer & Weakened ring
+  if ((en.stunSec ?? 0) > 0) {
+    for (let s = 0; s < 3; s++) {
+      const sa = time * 8 + (Math.PI * 2 * s) / 3;
+      const sx = en.x + Math.cos(sa) * (en.r * 0.72);
+      const sy = en.y - en.r - 4 + Math.sin(sa) * 3.5;
+      fx.circle(sx, sy, 2.4).fill({ color: 0xfde047, alpha: 0.96 });
+    }
+  }
+  if ((en.bleedSec ?? 0) > 0) {
+    const dripY = ((time * 18 + en.id) % 10) - 2;
+    fx.circle(en.x - en.r * 0.45, en.y + dripY, 2.2).fill({ color: 0xef4444, alpha: 0.9 });
+    fx.circle(en.x + en.r * 0.4, en.y + ((dripY + 5) % 10) - 2, 1.8).fill({ color: 0xe4503f, alpha: 0.85 });
+  }
+  if ((en.fearSec ?? 0) > 0) {
+    fx.circle(en.x, en.y, en.r + 5).stroke({ color: 0xc084fc, width: 1.8, alpha: 0.75 });
+  }
+  if ((en.weakenedSec ?? 0) > 0) {
+    fx.circle(en.x, en.y, en.r + 3).stroke({ color: 0x38bdf8, width: 1.3, alpha: 0.55 });
+  }
+
   // Sleek ink-framed mini health bar only when wounded on tougher enemies
   if (en.hp < en.maxHp && en.maxHp >= 10) {
     const bw = Math.max(24, en.r * 1.95);
