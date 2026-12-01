@@ -46,9 +46,6 @@ export function App() {
 
   const [runSnap, setRunSnap] = useState<RunState>(() => ({ ...engine.getRun() }));
   const [saveSnap, setSaveSnap] = useState<SaveData>(() => ({ ...engine.getSave() }));
-  const [offlineEssence, setOfflineEssence] = useState<number>(() =>
-    engine.getOfflineShrineEssence(),
-  );
   const [modal, setModal] = useState<MenuModal>('none');
   const [previewSpirit, setPreviewSpirit] = useState<SpiritId>(() => engine.getSave().selectedSpirit);
   const [muted, setMuted] = useState(false);
@@ -57,7 +54,6 @@ export function App() {
   const syncUi = () => {
     setRunSnap({ ...engine.getRun() });
     setSaveSnap({ ...engine.getSave() });
-    setOfflineEssence(engine.getOfflineShrineEssence());
   };
 
   useEffect(() => {
@@ -233,14 +229,6 @@ export function App() {
     syncUi();
   };
 
-  const handleClaimLogin = () => {
-    synth.unlock();
-    if (engine.claimDailyLogin()) {
-      synth.chord([0, 2, 4, 6, 8], 0.11);
-      syncUi();
-    }
-  };
-
   const handleClaimMilestone = (id: string) => {
     synth.unlock();
     if (engine.claimMilestone(id) > 0) {
@@ -296,17 +284,6 @@ export function App() {
     if (engine.triggerUltimate()) {
       syncUi();
     }
-  };
-
-  const handleClaimShrine = async (doubled: boolean) => {
-    synth.unlock();
-    if (doubled) {
-      const ok = await showRewardedAd('double_shrine', saveSnap.removeAds);
-      if (!ok) return;
-    }
-    engine.claimOfflineShrine(doubled);
-    synth.chord([1, 3, 5, 7], 0.1);
-    syncUi();
   };
 
   const handleSelectOrUnlockSpirit = (id: SpiritId) => {
@@ -384,13 +361,7 @@ export function App() {
         {runSnap.phase === 'menu' && (
           <MainMenu
             save={saveSnap}
-            offlineEssence={offlineEssence}
-            dailyChallenge={engine.getTodayChallenge()}
-            dailyDone={saveSnap.completedDailyDate === engine.getTodayChallenge().dateKey}
-            canClaimLogin={engine.canClaimDailyLogin()}
-            nextLoginDay={engine.getNextLoginDay()}
             onPlay={() => handleStartRun()}
-            onPlayDaily={() => handleStartRun(undefined, true)}
             onSelectMap={(mapId: MapId) => {
               synth.unlock();
               engine.selectMap(mapId);
@@ -402,13 +373,6 @@ export function App() {
             onOpenCodex={() => setModal('codex')}
             onOpenStore={() => setModal('store')}
             onOpenSettings={() => setModal('settings')}
-            onClaimShrine={handleClaimShrine}
-            onClaimLogin={handleClaimLogin}
-            onChangeAscension={(next) => {
-              engine.setSelectedAscension(next);
-              synth.glass(4 + next, 0.06);
-              syncUi();
-            }}
           />
         )}
 
