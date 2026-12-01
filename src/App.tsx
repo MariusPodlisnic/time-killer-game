@@ -328,7 +328,8 @@ export function App() {
   const handlePickDraft = (id: SkillId) => {
     synth.unlock();
     engine.pickDraftChoice(id);
-    synth.note(6, 0.1, 0.5);
+    synth.templeBell(0.14);
+    synth.chord([0, 2, 4, 7, 9], 0.13);
     syncUi();
   };
 

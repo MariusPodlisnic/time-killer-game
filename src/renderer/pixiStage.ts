@@ -162,6 +162,9 @@ export class PixiStageRenderer {
   private fxGraphics = new Graphics();
   private popupLayer = new Container();
   private stickGraphics = new Graphics();
+  private beaconLabelLayer = new Container();
+  private beaconLabels: Text[] = [];
+  private beaconLabelsUsed = 0;
 
   private glowTexture: Texture | null = null;
   private glowPool: Sprite[] = [];
@@ -299,6 +302,7 @@ export class PixiStageRenderer {
     app.stage.addChild(this.grainTile);
     app.stage.addChild(this.vignetteSprite);
     app.stage.addChild(this.stickGraphics);
+    app.stage.addChild(this.beaconLabelLayer);
 
     this.stars = Array.from({ length: 75 }, () => ({
       x: Math.random() * 600,
@@ -413,6 +417,8 @@ export class PixiStageRenderer {
     this.popups = [];
     this.loopPreviewText?.destroy();
     this.loopPreviewText = null;
+    for (const lbl of this.beaconLabels) lbl.destroy();
+    this.beaconLabels = [];
     for (const d of this.decals) d.sprite.destroy();
     this.decals = [];
     this.sceneLayer.filters = [];
@@ -626,7 +632,20 @@ export class PixiStageRenderer {
       this.spawnBurst(ev.x, ev.y, ev.color, 20);
       this.spawnPopup(ev.x, ev.y - 20, 'SHATTERED! ✦', '#fef08a', 13);
     } else if (ev.type === 'map_event_start') {
-      this.spawnPopup(this.camX, this.camY - 108, `✧ ${ev.title.toUpperCase()} ✧`, '#fde68a', 15);
+      this.triggerShaderShock(ev.x, ev.y, 0.75, 0.62, 1.3);
+      this.spawnPopup(this.camX, this.camY - 108, `✧ WORLD EVENT: ${ev.title.toUpperCase()} ✧`, '#fde68a', 15);
+    } else if (ev.type === 'chest_dropped') {
+      this.triggerShaderShock(ev.x, ev.y, 0.8, 0.56, 1.45);
+      this.shockwaves.push({ x: ev.x, y: ev.y, r: 10, maxR: 165, color: 0xfde047, life: 1.0 });
+      this.starFlares.push({ x: ev.x, y: ev.y, maxR: 62, color: 0xfde047, life: 1.05, rot: 0 });
+      this.spawnBurst(ev.x, ev.y, 0xfde047, 24);
+      this.spawnPopup(ev.x, ev.y - 34, 'RELIC CHEST DROPPED!', '#fef08a', 16);
+    } else if (ev.type === 'level_up') {
+      this.triggerScreenFlash(0xfde047, 0.34);
+      this.triggerShaderShock(this.camX, this.camY, 0.95, 0.78, 1.35);
+      this.shockwaves.push({ x: this.camX, y: this.camY, r: 16, maxR: 240, color: 0xfde047, life: 1.0 });
+      this.starFlares.push({ x: this.camX, y: this.camY, maxR: 84, color: 0xfde047, life: 1.1, rot: 0 });
+      this.spawnBurst(this.camX, this.camY, 0xfde047, 28);
     } else if (ev.type === 'map_event_complete') {
       this.shake = 13;
       this.hitStopSec = 0.05;
@@ -785,6 +804,7 @@ export class PixiStageRenderer {
       this.renderSanctuaryShowcase(w, h, state.spiritId, state.ribbonSkinId, state.mapId);
       this.endGlowFrame();
       this.stickGraphics.clear();
+      for (const lbl of this.beaconLabels) lbl.visible = false;
       return;
     }
 
@@ -1023,19 +1043,34 @@ export class PixiStageRenderer {
       }
     }
 
-    // Radiant Boss Relic Chests on the Battlefield!
+    // Radiant Boss Relic Chests on the Battlefield (vertical golden beam + pulsing overhead arrow!)
     for (const ch of state.chests) {
       const bob = Math.sin(ch.pulse) * 3;
       const cy = ch.y + bob;
-      this.addGlow(ch.x, cy, 52 + Math.sin(ch.pulse) * 6, 0xfde047, 0.62);
+      // Soft vertical golden shrine-pillar of light so you spot dropped chests immediately
+      this.fxGraphics
+        .rect(ch.x - 10, cy - 110, 20, 110)
+        .fill({ color: 0xfde047, alpha: 0.14 + Math.sin(ch.pulse * 1.4) * 0.05 });
+      this.fxGraphics
+        .rect(ch.x - 3.5, cy - 115, 7, 115)
+        .fill({ color: 0xfffbeb, alpha: 0.28 + Math.sin(ch.pulse * 1.4) * 0.08 });
+
+      this.addGlow(ch.x, cy, 58 + Math.sin(ch.pulse) * 7, 0xfde047, 0.72);
       this.entityGraphics
-        .circle(ch.x, cy, 23 + Math.sin(ch.pulse) * 2)
-        .stroke({ color: 0xfde68a, width: 1.8, alpha: 0.7 });
+        .circle(ch.x, cy, 24 + Math.sin(ch.pulse) * 2.5)
+        .stroke({ color: 0xfde68a, width: 2.2, alpha: 0.85 });
       this.entityGraphics
         .poly([ch.x, cy - 13, ch.x + 13, cy, ch.x, cy + 13, ch.x - 13, cy])
-        .fill({ color: 0xfbbf24, alpha: 0.96 })
-        .stroke({ color: 0xffffff, width: 2 });
-      drawStarFlare(this.fxGraphics, ch.x, cy, 18, 0xfde047, 0.9, this.time * 2);
+        .fill({ color: 0xfbbf24, alpha: 0.98 })
+        .stroke({ color: 0xffffff, width: 2.2 });
+      drawStarFlare(this.fxGraphics, ch.x, cy, 19, 0xfde047, 0.92, this.time * 2);
+
+      // Bouncing golden downward arrow directly above the Relic Chest!
+      const ay = cy - 34 - Math.abs(Math.sin(this.time * 5.2)) * 8;
+      this.fxGraphics
+        .poly([ch.x, ay + 10, ch.x - 8, ay - 2, ch.x + 8, ay - 2])
+        .fill({ color: 0xfde047, alpha: 0.96 })
+        .stroke({ color: 0x1c161f, width: 2 });
     }
 
     const drawSpriteBound = (
@@ -1183,50 +1218,128 @@ export class PixiStageRenderer {
       p.textObj.alpha = Math.min(1, p.life * 1.4);
     }
 
-    // 5. Screen Impact Flash + Floating Virtual Joystick + Off-Screen Beacons!
+    // 5. Screen Impact Flash + Floating Virtual Joystick + Prominent Labeled Directional Arrows!
     this.stickGraphics.clear();
+    this.beaconLabelsUsed = 0;
     if (this.screenFlashAlpha > 0.005) {
       this.screenFlashAlpha = Math.max(0, this.screenFlashAlpha - dt * 2.8);
       this.stickGraphics
         .rect(0, 0, w, h)
         .fill({ color: this.screenFlashColor, alpha: this.screenFlashAlpha * 0.32 });
     }
-    const drawEdgeBeacon = (wx: number, wy: number, fillCol: number) => {
+
+    const placeBeaconLabel = (x: number, y: number, text: string, fillHex: string) => {
+      if (this.beaconLabelsUsed >= 10) return;
+      let lbl = this.beaconLabels[this.beaconLabelsUsed];
+      if (!lbl) {
+        lbl = new Text({
+          text,
+          style: new TextStyle({
+            fontFamily: "'JetBrains Mono', 'Space Grotesk', monospace",
+            fontSize: 9.5,
+            fontWeight: '900',
+            fill: fillHex,
+            stroke: { color: '#141019', width: 3.5, join: 'round' },
+          }),
+        });
+        lbl.anchor.set(0.5);
+        this.beaconLabelLayer.addChild(lbl);
+        this.beaconLabels.push(lbl);
+      } else {
+        lbl.text = text;
+        lbl.style.fill = fillHex;
+      }
+      lbl.visible = true;
+      lbl.position.set(x, y);
+      this.beaconLabelsUsed += 1;
+    };
+
+    const drawDirectionalArrow = (
+      wx: number,
+      wy: number,
+      fillCol: number,
+      label?: string,
+      labelHex = '#fef08a',
+      alwaysShowWhenFar = false,
+    ) => {
       const screenX = w / 2 + (wx - this.camX) * this.camZoom;
       const screenY = h / 2 + (wy - this.camY) * this.camZoom;
-      if (screenX < 20 || screenX > w - 20 || screenY < 70 || screenY > h - 70) {
-        const ang = Math.atan2(screenY - h / 2, screenX - w / 2);
-        const bx = Math.max(24, Math.min(w - 24, w / 2 + Math.cos(ang) * (w * 0.44)));
-        const by = Math.max(82, Math.min(h - 86, h / 2 + Math.sin(ang) * (h * 0.4)));
-        const c = Math.cos(ang);
-        const s = Math.sin(ang);
+      const distWorld = Math.hypot(wx - state.player.x, wy - state.player.y);
+      const offScreen = screenX < 28 || screenX > w - 28 || screenY < 86 || screenY > h - 86;
+      if (!offScreen && !(alwaysShowWhenFar && distWorld > 165)) return;
+
+      const ang = Math.atan2(screenY - h / 2, screenX - w / 2);
+      const pulse = 1 + Math.sin(this.time * 7.5) * 0.14;
+      const padX = Math.max(36, w * 0.41);
+      const padY = Math.max(96, h * 0.37);
+      const bx = Math.max(34, Math.min(w - 34, w / 2 + Math.cos(ang) * padX));
+      const by = Math.max(104, Math.min(h - 104, h / 2 + Math.sin(ang) * padY));
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+
+      if (label) {
+        // Prominent glowing pointer arrow + distance badge for Events, Boss Chests & Bosses
+        const tip = 17 * pulse;
+        const back = 10 * pulse;
+        const wing = 11 * pulse;
+        this.stickGraphics
+          .circle(bx, by, 18 * pulse)
+          .fill({ color: fillCol, alpha: 0.18 })
+          .stroke({ color: fillCol, width: 1.6, alpha: 0.72 });
+        this.stickGraphics
+          .poly([
+            bx + c * tip, by + s * tip,
+            bx - c * back - s * wing, by - s * back + c * wing,
+            bx - c * 4, by - s * 4,
+            bx - c * back + s * wing, by - s * back - c * wing,
+          ])
+          .fill({ color: fillCol, alpha: 0.98 })
+          .stroke({ color: 0x141019, width: 2.2 });
+        const distMeters = Math.max(10, Math.round(distWorld));
+        const labelX = Math.max(48, Math.min(w - 48, bx - c * 28));
+        const labelY = Math.max(96, Math.min(h - 94, by - s * 24 + (Math.abs(s) < 0.35 ? 20 : 0)));
+        placeBeaconLabel(labelX, labelY, `${label} · ${distMeters}m`, labelHex);
+      } else {
+        // Compact secondary pointer for nearby Shrines / Altars / Bells
         this.stickGraphics
           .poly([
             bx + c * 11, by + s * 11,
             bx - c * 7 - s * 7, by - s * 7 + c * 7,
             bx - c * 7 + s * 7, by - s * 7 - c * 7,
           ])
-          .fill({ color: fillCol, alpha: 0.92 })
-          .stroke({ color: 0xffffff, width: 1.5 });
+          .fill({ color: fillCol, alpha: 0.9 })
+          .stroke({ color: 0xffffff, width: 1.4 });
       }
     };
 
-    for (const ch of state.chests) drawEdgeBeacon(ch.x, ch.y, 0xfde047);
-    if (state.activeEvent?.kind === 'ritual_circle') {
-      drawEdgeBeacon(state.activeEvent.x, state.activeEvent.y, 0x38bdf8);
+    // Priority 1: Dropped Boss Relic Chests (Prominent golden CHEST arrow!)
+    for (const ch of state.chests) {
+      drawDirectionalArrow(ch.x, ch.y, 0xfde047, 'CHEST', '#fef08a', true);
     }
+    // Priority 2: Rare Active World Event (Prominent EVENT arrow for ALL event types!)
+    if (state.activeEvent) {
+      const evCol = state.activeEvent.kind === 'meteor_shower' ? 0xf97316 : state.activeEvent.kind === 'firefly_migration' ? 0xfde047 : 0x38bdf8;
+      const evHex = state.activeEvent.kind === 'meteor_shower' ? '#fed7aa' : state.activeEvent.kind === 'firefly_migration' ? '#fef08a' : '#bae6fd';
+      drawDirectionalArrow(state.activeEvent.x, state.activeEvent.y, evCol, 'EVENT', evHex, true);
+    }
+    // Priority 3: Active Bosses & Golden Thief
+    for (const en of state.enemies) {
+      if (en.kind === 'boss') drawDirectionalArrow(en.x, en.y, 0xf43f5e, 'BOSS', '#fecdd3', false);
+      else if (en.kind === 'thief') drawDirectionalArrow(en.x, en.y, 0xfde047, 'THIEF', '#fef08a', false);
+    }
+    // Secondary Landmarks
     for (const obj of state.mapObjects) {
       if (obj.kind === 'shrine' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
-        drawEdgeBeacon(obj.x, obj.y, 0x34d399);
+        drawDirectionalArrow(obj.x, obj.y, 0x34d399);
       } else if (obj.kind === 'blood_altar' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
-        drawEdgeBeacon(obj.x, obj.y, 0xe4503f);
+        drawDirectionalArrow(obj.x, obj.y, 0xe4503f);
       } else if (obj.kind === 'greed_bell' && !obj.activated && Math.hypot(obj.x - state.player.x, obj.y - state.player.y) < 760) {
-        drawEdgeBeacon(obj.x, obj.y, 0xfbbf24);
+        drawDirectionalArrow(obj.x, obj.y, 0xfbbf24);
       }
     }
-    for (const en of state.enemies) {
-      if (en.kind === 'boss') drawEdgeBeacon(en.x, en.y, 0xf43f5e);
-      else if (en.kind === 'thief') drawEdgeBeacon(en.x, en.y, 0xfde047);
+
+    for (let i = this.beaconLabelsUsed; i < this.beaconLabels.length; i++) {
+      this.beaconLabels[i].visible = false;
     }
 
     if (stick.active && state.phase === 'playing') {

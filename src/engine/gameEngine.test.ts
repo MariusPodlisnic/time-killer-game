@@ -444,15 +444,15 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawMine).toBe(true);
   });
 
-  it('starts with an intense multi-archetype opening wave and escalates HP, speed & damage over time', () => {
+  it('starts calm and readable at 0:00 and progressively escalates HP, speed & damage over time', () => {
     const engine = new LumenWeaveEngine(createDefaultSave(1000));
     const early = engine.startRun('kori', false, 'whispering_grove');
 
-    // Immediate opening ambush at 0:00: moths + crows + ranged caster + biome signatures (>= 14 total!)
-    expect(early.enemies.length).toBeGreaterThanOrEqual(14);
-    expect(early.enemies.some((e) => e.kind === 'crow')).toBe(true);
-    expect(early.enemies.some((e) => e.kind === 'caster')).toBe(true);
+    // Calm, organized opening skirmish at 0:00 (5 wisps + 1 biome scout = 6 foes, no early crow/caster chaos!)
+    expect(early.enemies.length).toBe(6);
+    expect(early.enemies.some((e) => e.kind === 'moth')).toBe(true);
     expect(early.enemies.some((e) => e.kind === 'bramble')).toBe(true);
+    expect(early.xpNeed).toBeGreaterThanOrEqual(60);
 
     const earlyMoth = early.enemies.find((e) => e.kind === 'moth')!;
     const earlyHp = earlyMoth.maxHp;
@@ -472,7 +472,7 @@ describe('LumenWeaveEngine unique character kits', () => {
     // Every newly spawned enemy at 3:00 must be dramatically tougher & faster than at 0:00
     const lateSample = early.enemies[0];
     expect(lateSample.maxHp).toBeGreaterThan(earlyHp * 4);
-    expect(lateSample.speed).toBeGreaterThan(earlySpeed * 1.1);
+    expect(lateSample.speed).toBeGreaterThan(earlySpeed * 1.3);
 
     // Verify contact damage also scales up at 3:00 vs 0:00
     early.player.hp = 100;
@@ -774,5 +774,95 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(heard.has('electric')).toBe(true);
 
     detach();
+  });
+
+  it('destroys enemy bullets with active skills, alerts on rare events, and requires picking up Boss Relic Chests', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const run = engine.startRun('kori');
+    run.enemies = [];
+    run.player.hp = 999;
+    run.player.maxHp = 999;
+
+    // 1. Friendly skill projectiles & melee cleave destroy hostile enemy bullets
+    run.projectiles.push({
+      id: 7101,
+      x: 42,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      r: 7,
+      dmg: 12,
+      color: 0xfb7185,
+      life: 5,
+      homing: false,
+      friendly: false,
+      pierce: 0,
+      style: 'bossOrb',
+      heading: Math.PI,
+    });
+    run.player.heading = 0;
+    for (let i = 0; i < 25; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(run.projectiles.some((p) => p.id === 7101)).toBe(false);
+
+    // 2. Rare World Events always carry a clear map location and active alert banner timer
+    const ev = engine.triggerMapEvent('firefly_migration');
+    expect(ev.alertSec).toBeGreaterThan(4);
+    expect(Math.hypot(ev.x - run.player.x, ev.y - run.player.y)).toBeGreaterThan(150);
+
+    // 3. Defeating a Boss drops a physical Relic Chest that stays on the ground until picked up!
+    run.enemies = [];
+    run.chests = [];
+    let sawChestDropEvent = false;
+    const detachDrop = engine.events.on('chest_dropped', () => {
+      sawChestDropEvent = true;
+    });
+    // Spawn a regular boss away from the player and defeat it via Ultimate
+    run.runSec = 70;
+    run.enemies.push({
+      id: 7201,
+      kind: 'boss',
+      bossVariant: 'boar',
+      bossName: 'Eclipse Boar',
+      bossPhase: 1,
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: run.player.x + 85,
+      y: run.player.y,
+      vx: 0,
+      vy: 0,
+      r: 30,
+      hp: 1,
+      maxHp: 300,
+      speed: 0,
+      color: 0xf97316,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 0,
+      shootCd: 5,
+    });
+    run.player.heading = 0;
+    for (let i = 0; i < 30 && !sawChestDropEvent; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    detachDrop();
+
+    expect(sawChestDropEvent).toBe(true);
+    expect(run.phase).toBe('playing'); // NOT auto-claimed! Player must walk over the dropped chest!
+    expect(run.chests.length).toBe(1);
+    expect(run.chestAlertSec).toBeGreaterThan(4);
+
+    // Walk onto the Boss Relic Chest after its brief drop-bounce -> opens Relic upgrade modal!
+    const chest = run.chests[0];
+    run.player.x = chest.x;
+    run.player.y = chest.y;
+    for (let i = 0; i < 20 && run.phase === 'playing'; i++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(run.phase).toBe('chest');
+    expect(run.pendingChestReward?.upgradedSkillId).not.toBeNull();
   });
 });

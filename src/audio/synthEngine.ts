@@ -425,8 +425,12 @@ export class SynthEngine {
         this.chord([0, 2, 4, 5, 7, 9], 0.15);
       } else if (ev.type === 'crit_hit') {
         this.glass(8 + (this.step++ % 2), 0.055);
+      } else if (ev.type === 'chest_dropped') {
+        this.templeBell(0.13);
+        this.ripple(0.1);
       } else if (ev.type === 'chest_opened') {
-        this.chord([0, 2, 4, 6, 8, 9], 0.13);
+        this.templeBell(0.15);
+        this.chord([0, 2, 4, 6, 8, 9], 0.14);
       } else if (ev.type === 'enemy_cleansed') {
         if (ev.isBoss) {
           this.playBossGong(0.15, 146.83);
@@ -437,7 +441,8 @@ export class SynthEngine {
       } else if (ev.type === 'shockwave') {
         this.ripple(0.075);
       } else if (ev.type === 'level_up') {
-        this.chord([2, 4, 6, 8], 0.11);
+        this.templeBell(0.14);
+        this.chord([0, 2, 4, 6, 8, 9], 0.14);
       } else if (ev.type === 'gem_pickup') {
         this.gemCascade(ev.kind === 'essence');
       } else if (ev.type === 'player_hit') {
@@ -450,7 +455,8 @@ export class SynthEngine {
       } else if (ev.type === 'crystal_shattered') {
         this.playIceShatter(0.1);
       } else if (ev.type === 'map_event_start') {
-        this.ripple(0.09);
+        this.playBossGong(0.12, 165);
+        this.ripple(0.11);
       } else if (ev.type === 'map_event_complete') {
         this.templeBell(0.12);
         this.chord([0, 2, 4, 6, 9], 0.13);

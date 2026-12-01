@@ -281,6 +281,7 @@ export interface ActiveMapEvent {
   subtitle: string;
   remainingSec: number;
   maxSec: number;
+  alertSec: number;
   x: number;
   y: number;
   r: number;
@@ -405,6 +406,7 @@ export interface RelicChestEntity {
   y: number;
   pulse: number;
   bossName: string;
+  pickupDelaySec?: number;
 }
 
 export interface ChestReward {
@@ -634,6 +636,8 @@ export interface RunState {
   feverSec: number; // >0 while Silk Fever Overdrive is blazing
   bloodPactStacks: number; // Permanent Blood Altar risk-reward stacks
   greedFrenzySec: number; // >0 while Bell of Greed 2x spawn challenge is active
+  chestAlertSec: number; // >0 while displaying the "Boss Relic Chest Dropped" herald banner
+  chestAlertLabel: string;
   finalBossSpawned: boolean;
   endlessMode: boolean;
   loopPreview: LoopPreviewState | null;
@@ -694,6 +698,7 @@ export type GameEvent =
   | { type: 'realm_conquered'; realmName: string; bonusEssence: number }
   | { type: 'enemy_cleansed'; x: number; y: number; color: number; isBoss: boolean }
   | { type: 'crit_hit'; x: number; y: number; dmg: number }
+  | { type: 'chest_dropped'; x: number; y: number; bossName: string }
   | { type: 'chest_opened'; x: number; y: number }
   | { type: 'shockwave'; x: number; y: number; maxR: number; color: number }
   | { type: 'burst'; x: number; y: number; color: number; count: number }
@@ -704,7 +709,7 @@ export type GameEvent =
   | { type: 'boss_spawn'; name: string }
   | { type: 'shrine_activated'; x: number; y: number; buffLabel: string; color: number }
   | { type: 'crystal_shattered'; x: number; y: number; color: number }
-  | { type: 'map_event_start'; title: string; color: number }
+  | { type: 'map_event_start'; title: string; subtitle: string; x: number; y: number; color: number }
   | { type: 'map_event_complete'; title: string; x: number; y: number; color: number }
   | { type: 'run_over'; essenceEarned: number };
 

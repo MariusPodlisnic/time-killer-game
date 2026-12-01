@@ -247,12 +247,54 @@ body,
 @keyframes talisman-deal {
   from {
     opacity: 0;
-    transform: translateY(12px) rotate(-0.6deg);
+    transform: translateY(18px) scale(0.94) rotate(-0.8deg);
   }
   to {
     opacity: 1;
-    transform: translateY(0) rotate(0deg);
+    transform: translateY(0) scale(1) rotate(0deg);
   }
+}
+
+@keyframes sunburst-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes herald-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ascension-sunburst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 560px;
+  height: 560px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(235, 208, 140, 0.24) 0deg 10deg,
+    transparent 10deg 24deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 14%, transparent 68%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 14%, transparent 68%);
+  animation: sunburst-spin 24s linear infinite;
+}
+
+.herald-banner {
+  animation: herald-drop 260ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 
 /* Clean Thin Custom Scrollbar for Washi Scrolls */

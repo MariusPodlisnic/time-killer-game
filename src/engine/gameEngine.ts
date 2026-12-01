@@ -23,6 +23,7 @@ import type {
   SpiritId,
   SummonKind,
   UserSettings,
+  Vec2,
 } from '../core/types';
 import { BIOMES, getBiomeIndexForTime, getMapDefinition, getMapIndex } from '../data/biomes';
 import { getDailyChallenge, getDateKey, LOGIN_STREAK_REWARDS } from '../data/daily';
@@ -293,13 +294,13 @@ export class LumenWeaveEngine {
     const daily = isDaily ? getDailyChallenge() : null;
     this.startBiomeIndex = getMapIndex(mapId);
     this.run = this.createFreshRunState(spiritId, 'playing', daily, mapId);
-    this.spawnCd = 0.22;
-    this.bossCd = daily?.mutatorId === 'boss_rush' ? 18 : 28;
-    this.surgeCd = 34;
-    this.setpieceCd = 19;
+    this.spawnCd = 1.6;
+    this.bossCd = daily?.mutatorId === 'boss_rush' ? 28 : 68;
+    this.surgeCd = 55;
+    this.setpieceCd = 58;
     this.setpieceIndex = 0;
     this.bossCount = 0;
-    this.mapEventCd = 22;
+    this.mapEventCd = 78;
     this.eventCounter = 0;
     this.cdPrimary = 0.4;
     this.cdSecondary = 1.4;
@@ -323,13 +324,10 @@ export class LumenWeaveEngine {
       this.spawnSummon('ballista', 44, -24, 15, 0xfde047, 18);
     }
 
-    // Immediate fierce multi-archetype opening ambush so tension hits from second 1!
+    // Calm, readable opening skirmish so the player settles into weaving before waves escalate!
     const biome = getMapDefinition(mapId);
     this.spawnFlock('moth', 5);
-    this.spawnFlock('moth', 4);
-    this.spawnFlock('crow', 3);
-    this.spawnFlock(biome.signatureEnemy, 2);
-    this.spawnFlock('caster', 1);
+    this.spawnFlock(biome.signatureEnemy, 1);
 
     // Starting Boon Sanctuary upgrade: immediate bonus Draft right at 00:00!
     if (this.run.pendingStartingDrafts > 0) {
@@ -473,6 +471,8 @@ export class LumenWeaveEngine {
       name: spirit.ultimateName,
       color: spirit.primaryColor,
     });
+    // Unleashing an Ultimate purifies hostile enemy bullets around your Spirit!
+    this.clearEnemyBulletsInRadius(this.run.player.x, this.run.player.y, 280, spirit.primaryColor);
 
     if (this.run.spiritId === 'kori') {
       // NINE-TAIL ECLIPSE: 9 spinning aurora laser blades + detonates EVERY Shadow Mark!
@@ -757,7 +757,8 @@ export class LumenWeaveEngine {
       if (this.run.flowTimerSec <= 0) this.run.flowCombo = 1;
     }
 
-    // Tick Silk Dash cooldown, Silk Fever Overdrive, and Bell of Greed survival challenge
+    // Tick Silk Dash cooldown, Silk Fever Overdrive, Chest Alert banner, and Bell of Greed challenge
+    if (this.run.chestAlertSec > 0) this.run.chestAlertSec = Math.max(0, this.run.chestAlertSec - dt);
     if (this.run.dashCd > 0) this.run.dashCd = Math.max(0, this.run.dashCd - dt);
     if (this.run.feverSec > 0) {
       this.run.feverSec = Math.max(0, this.run.feverSec - dt);
@@ -768,14 +769,8 @@ export class LumenWeaveEngine {
     if (this.run.greedFrenzySec > 0) {
       this.run.greedFrenzySec = Math.max(0, this.run.greedFrenzySec - dt);
       if (this.run.greedFrenzySec <= 0) {
-        // Survived the Bell of Greed -> drop a guaranteed Spirit Relic Chest right beside the player!
-        this.run.chests.push({
-          id: this.nextId++,
-          x: this.run.player.x + 36,
-          y: this.run.player.y - 22,
-          pulse: 0,
-          bossName: 'Bell of Greed',
-        });
+        // Survived the Bell of Greed -> drop a physical Spirit Relic Chest beside the player!
+        this.dropRelicChest(this.run.player.x + 56, this.run.player.y - 26, 'Bell of Greed');
         this.events.emit({ type: 'greed_bell', x: this.run.player.x, y: this.run.player.y, active: false });
         this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 210, color: 0xfde047 });
       }
@@ -967,6 +962,8 @@ export class LumenWeaveEngine {
       feverSec: 0,
       bloodPactStacks: 0,
       greedFrenzySec: 0,
+      chestAlertSec: 0,
+      chestAlertLabel: '',
       finalBossSpawned: false,
       endlessMode: false,
       loopPreview: null,
@@ -977,7 +974,7 @@ export class LumenWeaveEngine {
       runEssence: 0,
       level: 1,
       xp: 0,
-      xpNeed: 22,
+      xpNeed: 64,
       reviveUsed: false,
       freeRerollsLeft: this.save.upgrades.freeRerolls,
       pendingStartingDrafts: phase === 'playing' ? this.save.upgrades.startingBoon : 0,
@@ -1169,15 +1166,103 @@ export class LumenWeaveEngine {
     });
     if (kind === 'melee_arc' || kind === 'x_slash' || kind === 'falling_sword') {
       this.events.emit({ type: 'sfx', kind: 'slash' });
+      this.clearEnemyBulletsInRadius(x, y, r + 14, color);
     } else if (kind === 'earth_crater') {
       this.events.emit({ type: 'sfx', kind: 'slam' });
+      this.clearEnemyBulletsInRadius(x, y, r + 12, color);
     } else if (kind === 'ice_shatter') {
       this.events.emit({ type: 'sfx', kind: 'ice' });
+      this.clearEnemyBulletsInRadius(x, y, r + 12, color);
     } else if (kind === 'meteor_drop' || kind === 'fire_blast') {
       this.events.emit({ type: 'sfx', kind: 'explosion' });
+      this.clearEnemyBulletsInRadius(x, y, r + 14, color);
     } else if (kind === 'rail_beam' || kind === 'emp_grid') {
       this.events.emit({ type: 'sfx', kind: 'electric' });
+      if (kind === 'rail_beam' && x2 !== undefined && y2 !== undefined) {
+        this.clearEnemyBulletsAlongSegment(x, y, x2, y2, Math.max(24, r + 10), color);
+      } else {
+        this.clearEnemyBulletsInRadius(x, y, r + 12, color);
+      }
     }
+  }
+
+  /** Vampire-Survivors-style defensive skill clarity: active skills slice & vaporize hostile bullets! */
+  private clearEnemyBulletsInRadius(x: number, y: number, r: number, sparkColor = 0xfef08a): number {
+    let cleared = 0;
+    for (let i = this.run.projectiles.length - 1; i >= 0; i--) {
+      const p = this.run.projectiles[i];
+      if (p.friendly) continue;
+      if (Math.hypot(p.x - x, p.y - y) <= r + p.r) {
+        this.run.projectiles.splice(i, 1);
+        cleared += 1;
+        if (cleared <= 6) {
+          this.events.emit({ type: 'burst', x: p.x, y: p.y, color: sparkColor, count: 3 });
+        }
+      }
+    }
+    return cleared;
+  }
+
+  /** Vaporize hostile bullets enclosed inside a snapped Silk Ribbon loop polygon! */
+  private clearEnemyBulletsInPolygon(poly: Vec2[], sparkColor = 0xfef08a): number {
+    let cleared = 0;
+    for (let i = this.run.projectiles.length - 1; i >= 0; i--) {
+      const p = this.run.projectiles[i];
+      if (p.friendly) continue;
+      if (pointInPolygon(p.x, p.y, poly)) {
+        this.run.projectiles.splice(i, 1);
+        cleared += 1;
+        if (cleared <= 6) {
+          this.events.emit({ type: 'burst', x: p.x, y: p.y, color: sparkColor, count: 3 });
+        }
+      }
+    }
+    return cleared;
+  }
+
+  /** Vaporize hostile bullets along a Railbeam / Piercing Beam segment */
+  private clearEnemyBulletsAlongSegment(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    halfWidth: number,
+    sparkColor = 0x67e8f9,
+  ): number {
+    let cleared = 0;
+    const vx = x2 - x1;
+    const vy = y2 - y1;
+    const lenSq = Math.max(1, vx * vx + vy * vy);
+    for (let i = this.run.projectiles.length - 1; i >= 0; i--) {
+      const p = this.run.projectiles[i];
+      if (p.friendly) continue;
+      const t = Math.max(0, Math.min(1, ((p.x - x1) * vx + (p.y - y1) * vy) / lenSq));
+      const cx = x1 + vx * t;
+      const cy = y1 + vy * t;
+      if (Math.hypot(p.x - cx, p.y - cy) <= halfWidth + p.r) {
+        this.run.projectiles.splice(i, 1);
+        cleared += 1;
+        if (cleared <= 6) {
+          this.events.emit({ type: 'burst', x: p.x, y: p.y, color: sparkColor, count: 3 });
+        }
+      }
+    }
+    return cleared;
+  }
+
+  /** Drop a physical Boss/Event Relic Chest onto the battlefield with a brief drop-bounce & alert banner */
+  private dropRelicChest(x: number, y: number, bossName: string): void {
+    this.run.chests.push({
+      id: this.nextId++,
+      x,
+      y,
+      pulse: 0,
+      bossName,
+      pickupDelaySec: 0.55,
+    });
+    this.run.chestAlertSec = 5.5;
+    this.run.chestAlertLabel = bossName;
+    this.events.emit({ type: 'chest_dropped', x, y, bossName });
   }
 
   private spawnSummon(
@@ -3072,6 +3157,10 @@ export class LumenWeaveEngine {
       if (pointInPolygon(g.x, g.y, poly)) g.magnetized = true;
     }
 
+    // Closing a Silk Loop slices and vaporizes any hostile enemy bullets trapped inside!
+    const clearedBullets = this.clearEnemyBulletsInPolygon(poly, spirit.primaryColor);
+    if (clearedBullets > 0) interactiveHits += 1;
+
     // Noctis Grand Summoner Passive: Encircling ANY of your summons Overcharges them (+100% fire rate)!
     if (this.run.spiritId === 'noctis') {
       for (const sm of this.run.summons) {
@@ -3290,6 +3379,10 @@ export class LumenWeaveEngine {
 
       if (z.tickCd <= 0) {
         z.tickCd = 0.26;
+        // Defensive AoE zones (Blizzard, Vortex, Fire Cyclone, Thunder Cage, Gravity) dissolve enemy bullets!
+        if (z.kind !== 'garden') {
+          this.clearEnemyBulletsInRadius(z.x, z.y, z.r, z.color);
+        }
         const affected = this.enemyHash.queryRadius(z.x, z.y, z.r);
         for (const en of affected) {
           this.damageEnemy(en, z.dmg);
@@ -3381,6 +3474,17 @@ export class LumenWeaveEngine {
 
       let remove = p.life <= 0;
       if (p.friendly) {
+        // Friendly skill projectiles intercept and vaporize colliding hostile enemy bullets!
+        for (let bi = this.run.projectiles.length - 1; bi >= 0; bi--) {
+          if (bi === i) continue;
+          const other = this.run.projectiles[bi];
+          if (other.friendly) continue;
+          if (Math.hypot(p.x - other.x, p.y - other.y) <= p.r + other.r + 6) {
+            this.events.emit({ type: 'burst', x: other.x, y: other.y, color: 0xfef08a, count: 3 });
+            this.run.projectiles.splice(bi, 1);
+            if (bi < i) i -= 1;
+          }
+        }
         const hits = this.enemyHash.queryRadius(p.x, p.y, p.r + 22);
         for (const en of hits) {
           if (en.id === p.lastHitId) continue;
@@ -3491,7 +3595,7 @@ export class LumenWeaveEngine {
     }
   }
 
-  /** Continuous time-based difficulty curve that escalates HP, speed, damage, and aggression */
+  /** Continuous time-based difficulty curve: calmer, readable opening that escalates steadily into fierce late-game */
   private getTimeDifficulty(): {
     hpMult: number;
     spdMult: number;
@@ -3502,11 +3606,11 @@ export class LumenWeaveEngine {
     const mins = this.run.runSec / 60;
     const asc = this.run.ascensionLevel;
     return {
-      hpMult: (1 + mins * 0.85 + mins * mins * 0.34) * (1 + asc * 0.3),
-      spdMult: Math.min(1.85, 1 + mins * 0.16) * (1 + asc * 0.06),
-      dmgMult: (1 + mins * 0.28) * (1 + asc * 0.12),
-      cdMult: Math.max(0.62, 1 - mins * 0.11),
-      projSpdMult: Math.min(1.55, 1 + mins * 0.12),
+      hpMult: (0.95 + mins * 0.92 + mins * mins * 0.36) * (1 + asc * 0.3),
+      spdMult: Math.min(1.82, 0.78 + mins * 0.24) * (1 + asc * 0.06),
+      dmgMult: (0.9 + mins * 0.32) * (1 + asc * 0.12),
+      cdMult: Math.max(0.62, 1.12 - mins * 0.14),
+      projSpdMult: Math.min(1.52, 0.8 + mins * 0.16),
     };
   }
 
@@ -3711,62 +3815,86 @@ export class LumenWeaveEngine {
   private updateWaveSpawning(dt: number): void {
     this.spawnCd -= dt;
     const swarmFest = this.run.dailyChallenge?.mutatorId === 'swarm_fest';
-    const mins = this.run.runSec / 60;
-    const cap = Math.min(145, Math.round((swarmFest ? 105 : 85) + this.run.runSec * 0.28));
-    const bonusCount = Math.floor(this.run.runSec / 45);
+    const sec = this.run.runSec;
+    const mins = sec / 60;
+    // Calm, readable arena early (24 foes) ramping smoothly into dense late-game swarms (135 foes)
+    const cap = Math.min(135, Math.round((swarmFest ? 40 : 24) + sec * 0.38));
+    const bonusCount = Math.floor(sec / 65);
 
     if (this.spawnCd <= 0 && this.run.enemies.length < cap) {
-      const greedMult = this.run.greedFrenzySec > 0 ? 0.5 : 1;
-      this.spawnCd = Math.max(0.22, ((swarmFest ? 0.74 : 0.98) - this.run.runSec * 0.0042) * greedMult);
+      const greedMult = this.run.greedFrenzySec > 0 ? 0.52 : 1;
+      this.spawnCd = Math.max(0.28, ((swarmFest ? 1.15 : 1.65) - sec * 0.0052) * greedMult);
       const biome = getMapDefinition(this.run.mapId);
       const roster = biome.biomeRoster;
 
       const spawnPack = () => {
         const r = Math.random();
-        if (r < 0.26) {
-          this.spawnFlock(biome.signatureEnemy, (swarmFest ? 3 : 2) + Math.min(3, bonusCount));
-        } else if (r < 0.44) {
-          this.spawnFlock(roster[2] ?? 'beetle', (swarmFest ? 3 : 2) + Math.min(2, bonusCount));
-        } else if (r < 0.6) {
-          this.spawnFlock(roster[3] ?? 'splitter', (swarmFest ? 3 : 2) + Math.min(2, bonusCount));
-        } else if (r < 0.78) {
-          this.spawnFlock('crow', (swarmFest ? 5 : 4) + Math.min(4, bonusCount));
+        if (sec < 30) {
+          // Stage 1 (0:00-0:30): Clean, structured wisps + occasional biome scout
+          if (r < 0.2) {
+            this.spawnFlock(biome.signatureEnemy, 1);
+          } else {
+            this.spawnFlock('moth', swarmFest ? 5 : 4);
+          }
+        } else if (sec < 65) {
+          // Stage 2 (0:30-1:05): Diving Crows & biome scouts join cleanly
+          if (r < 0.24) {
+            this.spawnFlock(biome.signatureEnemy, 2);
+          } else if (r < 0.52) {
+            this.spawnFlock('crow', swarmFest ? 4 : 3);
+          } else {
+            this.spawnFlock('moth', swarmFest ? 6 : 5);
+          }
         } else {
-          this.spawnFlock('moth', (swarmFest ? 8 : 6) + Math.min(5, bonusCount));
+          // Stage 3 (1:05+): Full tactical roster with armored Beetles, Splitters & Casters
+          if (r < 0.24) {
+            this.spawnFlock(biome.signatureEnemy, (swarmFest ? 3 : 2) + Math.min(3, bonusCount));
+          } else if (r < 0.42) {
+            this.spawnFlock(roster[2] ?? 'beetle', (swarmFest ? 3 : 2) + Math.min(2, bonusCount));
+          } else if (r < 0.58) {
+            this.spawnFlock(roster[3] ?? 'splitter', (swarmFest ? 3 : 2) + Math.min(2, bonusCount));
+          } else if (r < 0.78) {
+            this.spawnFlock('crow', (swarmFest ? 4 : 3) + Math.min(4, bonusCount));
+          } else {
+            this.spawnFlock('moth', (swarmFest ? 7 : 5) + Math.min(5, bonusCount));
+          }
         }
       };
 
       spawnPack();
-      // Escalating multi-flank pincer pressure after 40s!
-      if (this.run.runSec > 40 && Math.random() < Math.min(0.65, 0.2 + mins * 0.12)) {
+      // Escalating multi-flank pincer pressure after 1:25
+      if (sec > 85 && Math.random() < Math.min(0.58, 0.14 + (mins - 1.2) * 0.11)) {
         spawnPack();
       }
     }
 
-    // Choreographed Wave Setpieces (Encirclement Ring -> Cavalry Stampede -> Golden Silk Thief!)
+    // Rare choreographed Wave Setpieces (Encirclement Ring -> Cavalry Stampede -> Golden Silk Thief)
     this.setpieceCd -= dt;
-    if (this.setpieceCd <= 0 && this.run.enemies.length < cap + 20) {
-      this.setpieceCd = Math.max(22, 30 - mins * 1.5);
+    if (this.setpieceCd <= 0 && this.run.enemies.length < cap + 16) {
+      this.setpieceCd = Math.max(46, 62 - mins * 2.4);
       this.triggerSetpiece();
     }
 
-    // Periodic coordinated Wave Surges creating intense difficulty spikes!
+    // Periodic coordinated Wave Surges ramping in mid-to-late game
     this.surgeCd -= dt;
-    if (this.surgeCd <= 0 && this.run.enemies.length < cap + 15) {
-      this.surgeCd = Math.max(22, 36 - mins * 3.2);
+    if (this.surgeCd <= 0 && this.run.enemies.length < cap + 14) {
+      this.surgeCd = Math.max(28, 52 - mins * 3.5);
       const biome = getMapDefinition(this.run.mapId);
       const roster = biome.biomeRoster;
-      this.spawnFlock('crow', 4 + Math.min(4, bonusCount));
-      this.spawnFlock(biome.signatureEnemy, 2 + Math.min(3, bonusCount));
-      this.spawnFlock(roster[2] ?? 'beetle', 2 + Math.min(2, bonusCount));
+      this.spawnFlock('crow', 3 + Math.min(4, bonusCount));
+      this.spawnFlock(biome.signatureEnemy, 2 + Math.min(2, bonusCount));
+      if (sec >= 70) {
+        this.spawnFlock(roster[2] ?? 'beetle', 2 + Math.min(2, bonusCount));
+      }
     }
 
+    // Structured Boss encounters (drops a physical Relic Chest you pick up for an upgrade!)
     this.bossCd -= dt;
     if (this.bossCd <= 0) {
       this.bossCd =
         this.run.dailyChallenge?.mutatorId === 'boss_rush'
-          ? Math.max(16, 22 - mins * 1.5)
-          : Math.max(24, 44 - mins * 4.5);
+          ? Math.max(24, 34 - mins * 1.5)
+          : Math.max(48, 68 - mins * 3.2);
       this.spawnFlock('boss', 1);
     }
   }
@@ -4280,7 +4408,7 @@ export class LumenWeaveEngine {
           if (this.run.xp >= this.run.xpNeed) {
             this.run.xp -= this.run.xpNeed;
             this.run.level += 1;
-            this.run.xpNeed = Math.round(this.run.xpNeed * 1.28 + 10);
+            this.run.xpNeed = Math.round(this.run.xpNeed * 1.38 + 26);
             this.run.draftChoices = this.rollDraftChoices();
             this.run.phase = 'draft';
             this.events.emit({ type: 'level_up', level: this.run.level });
@@ -4296,9 +4424,14 @@ export class LumenWeaveEngine {
     for (let i = this.run.chests.length - 1; i >= 0; i--) {
       const ch = this.run.chests[i];
       ch.pulse += dt * 4;
+      if (ch.pickupDelaySec && ch.pickupDelaySec > 0) {
+        ch.pickupDelaySec = Math.max(0, ch.pickupDelaySec - dt);
+        continue;
+      }
       const d = Math.hypot(this.run.player.x - ch.x, this.run.player.y - ch.y);
-      if (d < this.run.player.r + 24) {
+      if (d < this.run.player.r + 26) {
         this.run.chests.splice(i, 1);
+        if (this.run.chests.length === 0) this.run.chestAlertSec = 0;
         this.openRelicChest(ch.bossName, ch.x, ch.y);
         return;
       }
@@ -4481,14 +4614,8 @@ export class LumenWeaveEngine {
           : en.bossVariant === 'mantis'
             ? 'Void Mantis'
             : 'Masked Serpent';
-      // Drop a radiant Boss Relic Chest right where the Boss fell!
-      this.run.chests.push({
-        id: this.nextId++,
-        x: en.x,
-        y: en.y,
-        pulse: 0,
-        bossName: bossLabel,
-      });
+      // Drop a physical radiant Boss Relic Chest that the player must walk over to claim an upgrade!
+      this.dropRelicChest(en.x, en.y, bossLabel);
       for (let k = 0; k < 8; k++) {
         this.run.gems.push({
           id: this.nextId++,
@@ -4516,15 +4643,9 @@ export class LumenWeaveEngine {
         this.events.emit({ type: 'realm_conquered', realmName: biome.name, bonusEssence: victoryBonus });
       }
     } else if (en.kind === 'thief') {
-      // Golden Silk Thief caught -> huge Essence burst + guaranteed Spirit Relic Chest!
+      // Golden Silk Thief caught -> huge Essence burst + physical Spirit Relic Chest to pick up!
       this.run.runEssence += Math.round(35 * greed);
-      this.run.chests.push({
-        id: this.nextId++,
-        x: en.x,
-        y: en.y,
-        pulse: 0,
-        bossName: 'Golden Silk Thief',
-      });
+      this.dropRelicChest(en.x, en.y, 'Golden Silk Thief');
       this.events.emit({ type: 'setpiece', title: 'THIEF CAUGHT!', color: 0xfde047 });
     } else {
       const isEssence = en.kind === 'beetle' || Math.random() < 0.24;
@@ -4869,18 +4990,23 @@ export class LumenWeaveEngine {
 
     const px = this.run.player.x;
     const py = this.run.player.y;
+    const ang = Math.random() * Math.PI * 2;
+    const eventDist = kind === 'ritual_circle' ? 235 : 215;
+    const ex = px + Math.cos(ang) * eventDist;
+    const ey = py + Math.sin(ang) * eventDist;
 
     let ev: ActiveMapEvent;
     if (kind === 'firefly_migration') {
       ev = {
         kind,
         title: this.run.mapId === 'astral_nebula' ? 'Stardust Drift' : 'Golden Firefly Migration',
-        subtitle: 'Catch or Loop-Snap wisps for Essence & Ult!',
-        remainingSec: 14,
-        maxSec: 14,
-        x: px,
-        y: py,
-        r: 0,
+        subtitle: 'Follow the arrow & gather radiant wisps for Essence & Ult!',
+        remainingSec: 22,
+        maxSec: 22,
+        alertSec: 5.5,
+        x: ex,
+        y: ey,
+        r: 130,
         progress: 0,
         targetProgress: 10,
         color: 0xfde047,
@@ -4892,12 +5018,13 @@ export class LumenWeaveEngine {
       ev = {
         kind,
         title: this.run.mapId === 'solar_citadel' ? 'Solar Flare Barrage' : 'Celestial Meteor Shower',
-        subtitle: 'Bait swarms into impact zones & claim Star Shards!',
-        remainingSec: 13,
-        maxSec: 13,
-        x: px,
-        y: py,
-        r: 0,
+        subtitle: 'Follow the arrow & claim Star Shards from the impact zone!',
+        remainingSec: 20,
+        maxSec: 20,
+        alertSec: 5.5,
+        x: ex,
+        y: ey,
+        r: 145,
         progress: 0,
         targetProgress: 1,
         color: 0xf97316,
@@ -4906,18 +5033,16 @@ export class LumenWeaveEngine {
         spawnCd: 0.35,
       };
     } else {
-      const ang = Math.random() * Math.PI * 2;
-      const rx = px + Math.cos(ang) * 185;
-      const ry = py + Math.sin(ang) * 185;
       ev = {
         kind: 'ritual_circle',
         title: 'Sacred Ritual Circle',
-        subtitle: 'Weave inside the glowing mandala to purify the arena!',
-        remainingSec: 18,
-        maxSec: 18,
-        x: rx,
-        y: ry,
-        r: 105,
+        subtitle: 'Follow the arrow & weave inside the mandala to purify!',
+        remainingSec: 24,
+        maxSec: 24,
+        alertSec: 5.5,
+        x: ex,
+        y: ey,
+        r: 108,
         progress: 0,
         targetProgress: 4.5,
         color: biome.accentColor,
@@ -4928,7 +5053,14 @@ export class LumenWeaveEngine {
     }
 
     this.run.activeEvent = ev;
-    this.events.emit({ type: 'map_event_start', title: ev.title, color: ev.color });
+    this.events.emit({
+      type: 'map_event_start',
+      title: ev.title,
+      subtitle: ev.subtitle,
+      x: ev.x,
+      y: ev.y,
+      color: ev.color,
+    });
     return ev;
   }
 
@@ -4950,13 +5082,15 @@ export class LumenWeaveEngine {
     if (!ev) {
       this.mapEventCd -= dt;
       if (this.mapEventCd <= 0) {
-        this.mapEventCd = 34 + Math.random() * 6;
+        // Rare, memorable World Events spaced cleanly ~85-110s apart
+        this.mapEventCd = 85 + Math.random() * 25;
         this.triggerMapEvent();
       }
       return;
     }
 
     ev.remainingSec -= dt;
+    if (ev.alertSec > 0) ev.alertSec = Math.max(0, ev.alertSec - dt);
     const px = this.run.player.x;
     const py = this.run.player.y;
 
@@ -4965,14 +5099,14 @@ export class LumenWeaveEngine {
       if (ev.spawnCd <= 0 && ev.fireflies.length < 16) {
         ev.spawnCd = 0.55;
         const side = Math.random() < 0.5 ? -1 : 1;
-        const fx = px + side * 320;
-        const fy = py + (Math.random() - 0.5) * 320;
+        const fx = ev.x + side * 190;
+        const fy = ev.y + (Math.random() - 0.5) * 210;
         ev.fireflies.push({
           id: this.nextId++,
           x: fx,
           y: fy,
-          vx: -side * (85 + Math.random() * 45),
-          vy: (Math.random() - 0.5) * 45,
+          vx: -side * (75 + Math.random() * 40),
+          vy: (Math.random() - 0.5) * 40,
           phase: Math.random() * Math.PI * 2,
           color: Math.random() < 0.5 ? 0xfde047 : 0x67e8f9,
         });
@@ -4988,18 +5122,18 @@ export class LumenWeaveEngine {
           this.collectEventFirefly(ff, i);
           continue;
         }
-        if (dist > 620) ev.fireflies.splice(i, 1);
+        if (Math.hypot(ev.x - ff.x, ev.y - ff.y) > 460) ev.fireflies.splice(i, 1);
       }
     } else if (ev.kind === 'meteor_shower') {
       ev.spawnCd -= dt;
       if (ev.spawnCd <= 0 && ev.meteors.length < 6) {
         ev.spawnCd = 0.85;
         const ang = Math.random() * Math.PI * 2;
-        const rad = 70 + Math.random() * 190;
+        const rad = 25 + Math.random() * 140;
         ev.meteors.push({
           id: this.nextId++,
-          x: px + Math.cos(ang) * rad,
-          y: py + Math.sin(ang) * rad,
+          x: ev.x + Math.cos(ang) * rad,
+          y: ev.y + Math.sin(ang) * rad,
           r: 58,
           delay: 1.15,
           maxDelay: 1.15,

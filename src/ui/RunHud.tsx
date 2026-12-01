@@ -342,8 +342,51 @@ export function RunHud({
           </div>
         )}
 
-        {/* Dynamic Mini-Event Scroll Strip */}
-        {ev && (
+        {/* Dramatic Rare World Event Herald Banner (first ~5.5s when an event occurs!) */}
+        {ev && ev.alertSec > 0 && (
+          <div className="herald-banner washi-scroll mx-auto mt-1 w-full max-w-[340px] rounded-md border-2 border-[#cf3a2b] px-3.5 py-2 shadow-[0_0_24px_rgba(235,208,140,0.45)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="hanko-seal rounded-[3px] px-1.5 py-0.5 font-mono text-[8.5px] font-black tracking-widest uppercase">
+                ✦ WORLD EVENT OCCURRED
+              </span>
+              <span className="font-mono text-[9px] font-black text-[#cf3a2b] uppercase">
+                FOLLOW ARROW ▸
+              </span>
+            </div>
+            <div className="font-display mt-1 text-[14px] leading-tight font-black text-[#1c161f]">
+              {ev.title}
+            </div>
+            <div className="mt-0.5 text-[10px] font-semibold text-[#4a4037]">{ev.subtitle}</div>
+          </div>
+        )}
+
+        {/* Boss Relic Chest Dropped Herald Banner + Persistent Reminder while uncollected */}
+        {run.chests.length > 0 && run.chestAlertSec > 0 && (
+          <div className="herald-banner cedar-plaque mx-auto mt-1 w-full max-w-[340px] rounded-md border-2 border-[#ebd08c] px-3.5 py-2 shadow-[0_0_24px_rgba(253,224,71,0.42)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="rounded-[3px] bg-[#ebd08c] px-1.5 py-0.5 font-mono text-[8.5px] font-black tracking-widest text-[#1c161f] uppercase">
+                ★ BOSS CHEST DROPPED
+              </span>
+              <span className="font-mono text-[9px] font-black text-[#fde047] uppercase">
+                FOLLOW GOLD ARROW ▸
+              </span>
+            </div>
+            <div className="mt-1 text-[10.5px] font-bold text-[#faf3e6]">
+              Walk over the <span className="text-[#fde047]">{run.chestAlertLabel || 'Boss'}</span> Relic Chest to claim an upgrade!
+            </div>
+          </div>
+        )}
+
+        {run.chests.length > 0 && run.chestAlertSec <= 0 && (
+          <div className="flex justify-center">
+            <span className="cedar-plaque animate-pulse rounded-[4px] border border-[#ebd08c]/85 px-2.5 py-0.5 font-mono text-[9px] font-black tracking-wider text-[#fde047] uppercase">
+              ★ RELIC CHEST WAITING ({run.chests.length}) · FOLLOW GOLD ARROW ▸
+            </span>
+          </div>
+        )}
+
+        {/* Compact Active World Event Progress Strip (after initial 5.5s herald) */}
+        {ev && ev.alertSec <= 0 && (
           <div className="washi-scroll mx-auto mt-0.5 w-full max-w-[330px] rounded-md px-3 py-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="font-display text-[11px] font-black text-[#1c161f]">
