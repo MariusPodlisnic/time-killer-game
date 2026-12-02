@@ -110,7 +110,20 @@ type DemoArchetype =
   | 'winters_embrace'
   | 'cryo_orbitals'
   | 'zero_stasis'
-  | 'avalanche_comet';
+  | 'avalanche_comet'
+  | 'ball_lightning'
+  | 'storm_cloud'
+  | 'spark_surge'
+  | 'prism_node'
+  | 'orbital_lenses'
+  | 'tri_beam'
+  | 'solaris_mirror'
+  | 'rail_refract'
+  | 'gauss_barrage'
+  | 'magnetar'
+  | 'faraday'
+  | 'arc_blink'
+  | 'overclock';
 
 function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
   switch (skill.id) {
@@ -170,10 +183,7 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'ward';
     case 'kori_siphon':
       return 'siphon';
-    case 'volt_drones':
-      return 'orbit';
     case 'noctis_ballista':
-    case 'volt_prism':
       return 'ballista';
     case 'noctis_gatling':
       return 'gatling';
@@ -253,17 +263,34 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'zero_stasis';
     case 'mizu_avalanche':
       return 'avalanche_comet';
-    case 'volt_railgun':
-      return 'beam';
-    case 'volt_plasma':
-    case 'volt_nova':
-      return 'zone';
-    case 'volt_mines':
-      return 'trap';
-    case 'volt_pylons':
-      return 'fence';
     case 'volt_chain':
       return 'chain';
+    case 'volt_plasma':
+      return 'ball_lightning';
+    case 'volt_storm':
+      return 'storm_cloud';
+    case 'volt_spark':
+      return 'spark_surge';
+    case 'volt_prism':
+      return 'prism_node';
+    case 'volt_lenses':
+      return 'orbital_lenses';
+    case 'volt_tribeam':
+      return 'tri_beam';
+    case 'volt_mirror':
+      return 'solaris_mirror';
+    case 'volt_railgun':
+      return 'rail_refract';
+    case 'volt_gauss':
+      return 'gauss_barrage';
+    case 'volt_magnetar':
+      return 'magnetar';
+    case 'volt_faraday':
+      return 'faraday';
+    case 'volt_blink':
+      return 'arc_blink';
+    case 'volt_overclock':
+      return 'overclock';
     default:
       return skill.tag === 'LOOP' ? 'loop' : 'volley';
   }
@@ -474,7 +501,15 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'hail_stream' ||
         archetype === 'prism_wall' ||
         archetype === 'hoarfrost_crevasse' ||
-        archetype === 'avalanche_comet';
+        archetype === 'avalanche_comet' ||
+        archetype === 'ball_lightning' ||
+        archetype === 'spark_surge' ||
+        archetype === 'prism_node' ||
+        archetype === 'tri_beam' ||
+        archetype === 'solaris_mirror' ||
+        archetype === 'rail_refract' ||
+        archetype === 'gauss_barrage' ||
+        archetype === 'magnetar';
 
       const coords = sideCast
         ? [
@@ -617,7 +652,15 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'hail_stream' ||
         archetype === 'prism_wall' ||
         archetype === 'hoarfrost_crevasse' ||
-        archetype === 'avalanche_comet';
+        archetype === 'avalanche_comet' ||
+        archetype === 'ball_lightning' ||
+        archetype === 'spark_surge' ||
+        archetype === 'prism_node' ||
+        archetype === 'tri_beam' ||
+        archetype === 'solaris_mirror' ||
+        archetype === 'rail_refract' ||
+        archetype === 'gauss_barrage' ||
+        archetype === 'magnetar';
 
       let heroX = sideCast ? cssW * 0.22 : cx;
       let heroY = cy + Math.sin(totalTime * 3.2) * 2.5;
@@ -1469,6 +1512,127 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           decalAlpha = 1;
           mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, 232 + i * 18, '#38bdf8', 30));
         }
+      } else if (archetype === 'ball_lightning') {
+        // Ball Lightning Singularity: drifting plasma orb pulling mobs inward, zapping & bursting into 8 sparks!
+        const ox = heroX + 26 + p * cssW * 0.5;
+        mobs.forEach((m) => {
+          const dx = ox - m.x;
+          const dy = cy - m.y;
+          m.x = m.baseX + dx * 0.14 + m.kbX;
+          m.y = m.baseY + dy * 0.14 + m.kbY;
+        });
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep && p < 0.8) {
+          lastTriggerStep = step;
+          triggerHit(mobs[step % mobs.length], ox, cy, 46 + step * 7, '#7dd3fc', 10);
+        } else if (p > 0.8 && lastTriggerStep !== 9) {
+          lastTriggerStep = 9;
+          shake = 4.6;
+          mobs.forEach((m, i) => triggerHit(m, ox, cy, 118 + i * 11, '#38bdf8', 24));
+        }
+      } else if (archetype === 'storm_cloud') {
+        // Thunderhead Storm-Cloud: dark supercell overhead raining vertical lightning bolts!
+        const step = Math.floor(p * 5);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          shake = 3.2;
+          const tgt = mobs[step % mobs.length];
+          triggerHit(tgt, tgt.x, tgt.y - 40, 84 + step * 9, '#a78bfa', 14);
+        }
+      } else if (archetype === 'spark_surge') {
+        // Spark Surge: erratic ground sparks crossing Laser Prism & duplicating into supercharged golden sparks!
+        if (p > 0.5 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 3.2;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.46, cy, 74 + i * 9, '#fde047', 16));
+        }
+      } else if (archetype === 'prism_node') {
+        // Refraction Prism Nodes linked by glowing cyan laser tripwire + splitting railgun 3x!
+        if (p > 0.45 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.8;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.46, cy, 136 + i * 14, '#67e8f9', 24));
+        }
+      } else if (archetype === 'orbital_lenses') {
+        // Orbital Laser-Lens Array: 4 rotating triangular lenses sweeping 60° beams & interlocking laser star!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 64 + i * 8, '#2dd4bf', 12));
+        }
+      } else if (archetype === 'tri_beam') {
+        // Tri-Beam Convergence: twin flank lasers intersect at focal point -> 300% crit & shock blast!
+        if (p > 0.36 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.8;
+          decalKind = 'scorch';
+          decalX = cssW * 0.66;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.66, cy, 224 + i * 16, '#e879f9', 26));
+        }
+      } else if (archetype === 'solaris_mirror') {
+        // Solaris Orbital Mirror: vertical golden hyper-laser + 4 sweeping ground beams + prismatic nova!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          if (step === 3) shake = 5.4;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, step === 3 ? 176 : 58 + i * 7, '#fde047', 16));
+        }
+      } else if (archetype === 'rail_refract') {
+        // Hyper-Velocity Railgun: 0.35s targeting sightline -> supersonic blast refracting 3x through Prism Node!
+        if (p > 0.38 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 6.6;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.46, cy, 248 + i * 18, '#38bdf8', 30));
+        }
+      } else if (archetype === 'gauss_barrage') {
+        // Gauss Coil-Barrage: magnetized tungsten needles ricochet homing off Laser Prism + explosive rounds!
+        const step = Math.floor(p * 6);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          const isExp = step % 3 === 2;
+          if (isExp) shake = 3.4;
+          triggerHit(mobs[step % mobs.length], cssW * 0.46, cy, isExp ? 112 : 42 + step * 5, isExp ? '#fde047' : '#60a5fa', isExp ? 22 : 10);
+        }
+      } else if (archetype === 'magnetar') {
+        // Magnetar Lance: violet harpoon yanks entire pack into tight ball -> guaranteed-crit mega-railgun!
+        const pull = p < 0.56 ? p / 0.56 : 1 - (p - 0.56) / 0.44;
+        const pxT = cssW * 0.7;
+        mobs.forEach((m) => {
+          m.x = m.baseX + (pxT - m.baseX) * (pull * 0.75) + m.kbX;
+          m.y = m.baseY + (cy - m.baseY) * (pull * 0.75) + m.kbY;
+        });
+        if (p > 0.56 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 7.0;
+          mobs.forEach((m, i) => triggerHit(m, heroX, cy, 265 + i * 16, '#c084fc', 32));
+        }
+      } else if (archetype === 'faraday') {
+        // Faraday Cage Shield: absorbs/reflects bullet as chain lightning + 360° stunning EMP shockwave!
+        if (p > 0.44 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.2;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 108 + i * 11, '#22d3ee', 28));
+        }
+      } else if (archetype === 'arc_blink') {
+        // Arc-Blink Surge: Volt blinks left -> right invulnerably dropping a Prism Node & high-voltage fence!
+        heroX = p < 0.36 ? cssW * 0.24 : cssW * 0.78;
+        heroRot = 0;
+        if (p > 0.36 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.5;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 122 + i * 12, '#a78bfa', 22));
+        }
+      } else if (archetype === 'overclock') {
+        // Overclock Capacitor: blazing golden Overdrive halo emits rapid auto-targeting chain lightning!
+        heroScaleX = 1.12;
+        heroScaleY = 1.12;
+        const step = Math.floor(p * 6);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          triggerHit(mobs[step % mobs.length], cx, cy, 94 + step * 8, '#fde047', 16);
+        }
       }
 
       // 3. Draw Flowing Satin Silk Ribbon Behind Hero (Matches Live Game!)
@@ -1575,7 +1739,7 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         drawSummon('golem', gx, gy, 0, 1.15);
       } else if (archetype === 'trap') {
         const local = (p * 2) % 1;
-        const trapKind: SummonKind = skill.id === 'volt_mines' ? 'arcMine' : 'sigil';
+        const trapKind: SummonKind = spiritId === 'volt' ? 'arcMine' : 'sigil';
         if (local < 0.56) {
           mobs.slice(0, 3).forEach((m) => drawSummon(trapKind, m.baseX, m.baseY + 8, totalTime, 0.82));
         }
@@ -3186,6 +3350,317 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
             const a = (Math.PI * 2 * k) / 16;
             drawStarburst(ctx, tx + Math.cos(a) * (14 + b * 88), cy + Math.sin(a) * (12 + b * 68), 6, '#bae6fd', 1 - b, a);
           }
+        }
+      } else if (archetype === 'ball_lightning') {
+        // Drifting plasma orb zapping nearby mobs with arcs & detonating into 8 sparks!
+        const ox = heroX + 26 + p * cssW * 0.5;
+        if (p < 0.8) {
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.75)';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(ox, cy, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          mobs.slice(0, 3).forEach((m) => {
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(ox, cy);
+            ctx.lineTo((ox + m.x) * 0.5, (cy + m.y) * 0.5 - 6);
+            ctx.lineTo(m.x, m.y);
+            ctx.stroke();
+          });
+        } else {
+          const b = (p - 0.8) / 0.2;
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8;
+            drawStarburst(ctx, ox + Math.cos(a) * b * 75, cy + Math.sin(a) * b * 55, 7, '#38bdf8', 1 - b, a);
+          }
+        }
+      } else if (archetype === 'storm_cloud') {
+        // Dark violet supercell storm cloud overhead raining vertical lightning bolts!
+        ctx.fillStyle = 'rgba(30, 27, 75, 0.75)';
+        ctx.strokeStyle = '#a78bfa';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 38, 72, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const tgt = mobs[Math.floor(p * 5) % mobs.length];
+        if (tgt) {
+          ctx.strokeStyle = '#c4b5fd';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(tgt.x, cy - 34);
+          ctx.lineTo(tgt.x - 6, cy - 10);
+          ctx.lineTo(tgt.x + 5, tgt.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      } else if (archetype === 'spark_surge') {
+        // Erratic skittering sparks crossing painted Prism Node & duplicating into blazing gold sparks!
+        const pxNode = cssW * 0.46;
+        drawSummon('prism', pxNode, cy, 0, 0.86);
+        for (let k = 0; k < 5; k++) {
+          const sx2 = heroX + 14 + p * (cssW * 0.72);
+          const zig = Math.sin(totalTime * 22 + k * 2) * 14;
+          if (sx2 < pxNode) {
+            drawStarburst(ctx, sx2, cy + (k - 2) * 10 + zig * 0.5, 7, '#38bdf8', 1, totalTime * 10);
+          } else {
+            const after = sx2 - pxNode;
+            drawStarburst(ctx, sx2, cy - after * 0.25 + zig * 0.4, 8, '#fde047', 1, totalTime * 12);
+            drawStarburst(ctx, sx2, cy + after * 0.25 - zig * 0.4, 8, '#fde047', 1, -totalTime * 12);
+          }
+        }
+      } else if (archetype === 'prism_node') {
+        // Twin painted Laser Prisms linked by glowing cyan laser tripwire + 3x refracted railgun beam!
+        const p1x = cssW * 0.46;
+        const p1y = cy - 28;
+        const p2x = cssW * 0.46;
+        const p2y = cy + 28;
+        drawSummon('prism', p1x, p1y, 0, 0.82);
+        drawSummon('prism', p2x, p2y, 0, 0.82);
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(p1x, p1y);
+        ctx.lineTo(p2x, p2y);
+        ctx.stroke();
+        if (p > 0.42) {
+          const b = 1 - Math.min(1, (p - 0.42) / 0.52);
+          ctx.strokeStyle = `rgba(103, 232, 249, ${b})`;
+          ctx.lineWidth = 6 * b;
+          ctx.beginPath();
+          ctx.moveTo(heroX + 12, p1y);
+          ctx.lineTo(p1x, p1y);
+          for (const off of [-0.45, 0, 0.45]) {
+            ctx.moveTo(p1x, p1y);
+            ctx.lineTo(p1x + Math.cos(off) * 165, p1y + Math.sin(off) * 165);
+          }
+          ctx.stroke();
+        }
+      } else if (archetype === 'orbital_lenses') {
+        // 4 Rotating triangular teal lenses sweeping 60° outward lasers + cross-beam geometric laser star!
+        const pts: Array<{ x: number; y: number; a: number }> = [];
+        for (let k = 0; k < 4; k++) {
+          const a = totalTime * 2.5 + (Math.PI * 2 * k) / 4;
+          const lx = cx + Math.cos(a) * 44;
+          const ly = cy + Math.sin(a) * 38;
+          pts.push({ x: lx, y: ly, a });
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = '#2dd4bf';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(lx + Math.cos(a) * 9, ly + Math.sin(a) * 9);
+          ctx.lineTo(lx - Math.cos(a) * 6 - Math.sin(a) * 6, ly - Math.sin(a) * 6 + Math.cos(a) * 6);
+          ctx.lineTo(lx - Math.cos(a) * 6 + Math.sin(a) * 6, ly - Math.sin(a) * 6 - Math.cos(a) * 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Outward laser sweep
+          ctx.strokeStyle = '#2dd4bf';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(lx + Math.cos(a) * 72, ly + Math.sin(a) * 58);
+          ctx.stroke();
+        }
+        // Geometric star cross-beams connecting lenses
+        ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k < pts.length; k++) {
+          const nxt = pts[(k + 1) % pts.length];
+          ctx.moveTo(pts[k].x, pts[k].y);
+          ctx.lineTo(nxt.x, nxt.y);
+        }
+        ctx.stroke();
+      } else if (archetype === 'tri_beam') {
+        // Twin wide magenta flank lasers converging at focal point ahead -> 300% shock blast!
+        const fx = cssW * 0.66;
+        if (p > 0.25) {
+          const b = 1 - Math.min(1, (p - 0.25) / 0.72);
+          ctx.strokeStyle = `rgba(232, 121, 249, ${b})`;
+          ctx.lineWidth = 8 * b + 1.5;
+          ctx.beginPath();
+          ctx.moveTo(heroX, cy - 36);
+          ctx.lineTo(fx + 54, cy + 28);
+          ctx.moveTo(heroX, cy + 36);
+          ctx.lineTo(fx + 54, cy - 28);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${b})`;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          drawStarburst(ctx, fx, cy, 24 * b, '#fde047', b, totalTime * 8);
+        }
+      } else if (archetype === 'solaris_mirror') {
+        // Golden vertical orbital hyper-laser + 4 rotating cyan ground-sweeping beams!
+        const tx = cssW * 0.7;
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.38)';
+        ctx.fillRect(tx - 14, 0, 28, cy + 10);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.fillRect(tx - 4, 0, 8, cy + 10);
+        for (let k = 0; k < 4; k++) {
+          const a = totalTime * 2.4 + (Math.PI * 2 * k) / 4;
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(tx, cy);
+          ctx.lineTo(tx + Math.cos(a) * 78, cy + Math.sin(a) * 52);
+          ctx.stroke();
+        }
+        drawStarburst(ctx, tx, cy, 18, '#fde047', 1, totalTime * 7);
+      } else if (archetype === 'rail_refract') {
+        // 0.35s targeting sightline -> supersonic cyan railgun refracting 3x through painted Prism Node!
+        const pxNode = cssW * 0.46;
+        drawSummon('prism', pxNode, cy, 0, 0.88);
+        if (p < 0.38) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(heroX + 12, cy);
+          ctx.lineTo(cssW * 0.92, cy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          const b = 1 - (p - 0.38) / 0.62;
+          ctx.strokeStyle = `rgba(56, 189, 248, ${b})`;
+          ctx.lineWidth = 11 * b + 2;
+          ctx.beginPath();
+          ctx.moveTo(heroX + 12, cy);
+          ctx.lineTo(pxNode, cy);
+          for (const off of [-0.46, 0, 0.46]) {
+            ctx.moveTo(pxNode, cy);
+            ctx.lineTo(pxNode + Math.cos(off) * 185, cy + Math.sin(off) * 185);
+          }
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${b})`;
+          ctx.lineWidth = 3 * b;
+          ctx.stroke();
+          drawStarburst(ctx, pxNode, cy, 20 * b, '#e0f2fe', b, totalTime * 10);
+        }
+      } else if (archetype === 'gauss_barrage') {
+        // Rapid magnetized tungsten needles ricocheting homing off painted Prism Node into mobs!
+        const pxNode = cssW * 0.46;
+        drawSummon('prism', pxNode, cy, 0, 0.84);
+        for (let k = 0; k < 6; k++) {
+          const f = (p * 2.5 + k * 0.18) % 1;
+          const tgt = mobs[k % mobs.length];
+          const isExp = k % 3 === 2;
+          if (f < 0.42) {
+            const t = f / 0.42;
+            const nx = heroX + 14 + (pxNode - heroX - 14) * t;
+            ctx.strokeStyle = isExp ? '#fde047' : '#60a5fa';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(nx - 12, cy);
+            ctx.lineTo(nx + 4, cy);
+            ctx.stroke();
+          } else {
+            const t = (f - 0.42) / 0.58;
+            const nx = pxNode + (tgt.x - pxNode) * t;
+            const ny = cy + (tgt.y - cy) * t;
+            ctx.strokeStyle = isExp ? '#fde047' : '#67e8f9';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(nx - (tgt.x - pxNode) * 0.12, ny - (tgt.y - cy) * 0.12);
+            ctx.lineTo(nx, ny);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'magnetar') {
+        // Magnetic harpoon collapses mobs tightly -> colossal violet-cyan mega-railgun obliterates center!
+        const tx = cssW * 0.7;
+        if (p < 0.56) {
+          const f = p / 0.56;
+          ctx.strokeStyle = '#c084fc';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(tx, cy, Math.max(12, 62 * (1 - f * 0.72)), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(heroX + 12, cy);
+          ctx.lineTo(tx, cy);
+          ctx.stroke();
+        } else {
+          const b = 1 - (p - 0.56) / 0.44;
+          ctx.strokeStyle = `rgba(192, 132, 252, ${b})`;
+          ctx.lineWidth = 14 * b + 2;
+          ctx.beginPath();
+          ctx.moveTo(heroX + 12, cy);
+          ctx.lineTo(cssW * 0.94, cy);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${b})`;
+          ctx.lineWidth = 4 * b;
+          ctx.stroke();
+        }
+      } else if (archetype === 'faraday') {
+        // Crackling cyan hex Faraday shield absorbs/reflects bullet & unleashes 360° EMP shockwave!
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = totalTime * 1.4 + (Math.PI * 2 * k) / 6;
+          const hx = cx + Math.cos(a) * 32;
+          const hy = cy + Math.sin(a) * 32;
+          if (k === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        if (p < 0.44) {
+          const bx = cssW * 0.85 - (cssW * 0.85 - (cx + 28)) * (p / 0.44);
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(bx, cy, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const b = (p - 0.44) / 0.56;
+          ctx.strokeStyle = `rgba(34, 211, 238, ${1 - b})`;
+          ctx.lineWidth = 7 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24 + b * 95, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'arc_blink') {
+        // Volt blinks left -> right dropping painted Prism Node & crackling violet high-voltage lightning fence!
+        if (p >= 0.36) {
+          drawSummon('prism', cssW * 0.24, cy, 0, 0.82);
+          ctx.strokeStyle = '#a78bfa';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(cssW * 0.24, cy);
+          ctx.lineTo(cssW * 0.42, cy - 8);
+          ctx.lineTo(cssW * 0.6, cy + 7);
+          ctx.lineTo(cssW * 0.78, cy);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      } else if (archetype === 'overclock') {
+        // Golden Overdrive halo around Volt emitting nonstop auto-targeting chain lightning!
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 38 + Math.sin(totalTime * 18) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+        const tgt = mobs[Math.floor(p * 6) % mobs.length];
+        if (tgt) {
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo((cx + tgt.x) * 0.5, (cy + tgt.y) * 0.5 - 9);
+          ctx.lineTo(tgt.x, tgt.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
         }
       }
 

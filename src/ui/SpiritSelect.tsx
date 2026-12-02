@@ -22,7 +22,7 @@ const BRIEF_SUMMARY: Record<SpiritId, string> = {
   noctis: 'Shadow-Engineer — deploys ballistas, turrets, golems & orbital artillery.',
   aurelia: 'Pyromancer — chains Burn Combustions, Heat Overload, fireballs & meteors.',
   mizu: 'Cryomancer — freezes hordes solid & chains refracting Ice Splinter shatters.',
-  volt: 'Chain lightning, laser prisms & railguns.',
+  volt: 'Electromancer — refracts railguns & lasers through prisms while chaining lightning.',
 };
 
 /**

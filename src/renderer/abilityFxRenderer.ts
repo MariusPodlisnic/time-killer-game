@@ -517,6 +517,84 @@ export function drawAbilityZones(
         .moveTo(z.x, z.y)
         .lineTo(z.x2, z.y2)
         .stroke({ color: 0xffffff, width: 1.8, alpha: 0.9, cap: 'round' });
+    } else if (z.kind === 'stormCloud') {
+      // Volt Thunderhead Storm-Cloud: dark violet-indigo supercell crackling with internal arcs!
+      addGlow(z.x, z.y, z.r * 1.25, 0xa78bfa, a * 0.42);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x1e1b4b, alpha: a * 0.34 })
+        .stroke({ color: 0xa78bfa, width: 2.0, alpha: a * 0.65 });
+      for (let p = 0; p < 5; p++) {
+        const ang = time * 0.7 + (Math.PI * 2 * p) / 5;
+        const cx = z.x + Math.cos(ang) * z.r * 0.38;
+        const cy = z.y - 12 + Math.sin(ang) * z.r * 0.28;
+        zoneG.circle(cx, cy, z.r * 0.42).fill({ color: p % 2 === 0 ? 0x312e81 : 0x1e1b4b, alpha: a * 0.42 });
+      }
+      if (Math.sin(time * 24 + z.id) > 0.35) {
+        drawJaggedLightning(fxG, z.x - z.r * 0.45, z.y - 8, z.x + z.r * 0.45, z.y + 4, 0x67e8f9, 1.8, a * 0.85, 4, 8, false);
+      }
+    } else if (z.kind === 'shockPatch') {
+      // Electrified ground patch left by Thunderhead bolts
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x0ea5e9, alpha: a * 0.18 })
+        .stroke({ color: 0x38bdf8, width: 1.6, alpha: a * 0.7 });
+      drawStarFlare(fxG, z.x, z.y, z.r * 0.45, 0x67e8f9, a * 0.7, time * 5);
+    } else if (z.kind === 'plasmaScar') {
+      // Tri-Beam Convergence burning violet-magenta plasma ground scar
+      addGlow(z.x, z.y, z.r * 1.15, 0xe879f9, a * 0.38);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x701a75, alpha: a * 0.34 })
+        .stroke({ color: 0xf0abfc, width: 2.2, alpha: a * 0.85 });
+    } else if (z.kind === 'solarisMirror') {
+      // Solaris Orbital Mirror: vertical golden-cyan hyper-laser + 4 rotating ground-sweeping beams!
+      const pulse = 0.84 + Math.sin(time * 22 + z.id) * 0.16;
+      addGlow(z.x, z.y, z.r * 1.8, 0xfde047, 0.56 * pulse);
+      fxG.rect(z.x - z.r * 0.48, z.y - 380, z.r * 0.96, 380).fill({ color: 0xfde047, alpha: 0.34 * pulse });
+      fxG.rect(z.x - z.r * 0.18, z.y - 380, z.r * 0.36, 380).fill({ color: 0xffffff, alpha: 0.92 * pulse });
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0xfde047, alpha: 0.22 })
+        .stroke({ color: 0xffffff, width: 2.4, alpha: 0.95 });
+      const beamLen = 195 * (1 + state.skills.titanReach * 0.16);
+      const bw = state.overdriveSec > 0 ? 7.5 : 4.2;
+      for (let k = 0; k < 4; k++) {
+        const ba = (z.aimAngle ?? 0) + (Math.PI * 2 * k) / 4;
+        const ex = z.x + Math.cos(ba) * beamLen;
+        const ey = z.y + Math.sin(ba) * beamLen;
+        fxG.moveTo(z.x, z.y).lineTo(ex, ey).stroke({ color: 0x67e8f9, width: bw * 1.8, alpha: 0.45, cap: 'round' });
+        fxG.moveTo(z.x, z.y).lineTo(ex, ey).stroke({ color: 0xffffff, width: bw * 0.65, alpha: 0.95, cap: 'round' });
+      }
+    } else if (z.kind === 'railTelegraph' && z.x2 !== undefined && z.y2 !== undefined) {
+      // Hyper-Velocity Railgun 0.35s laser targeting sightline!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      fxG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0x38bdf8, width: 2 + prog * 4.5, alpha: 0.4 + prog * 0.55 });
+      fxG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0xffffff, width: 1.2, alpha: 0.85 });
+    } else if ((z.kind === 'ionTrail' || z.kind === 'blinkFence') && z.x2 !== undefined && z.y2 !== undefined) {
+      // Lingering Ionized Railgun Trail or Arc-Blink High-Voltage Lightning Fence!
+      const col = z.kind === 'blinkFence' ? 0xa78bfa : 0x38bdf8;
+      zoneG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: col, width: z.r * 0.85, alpha: a * 0.25, cap: 'round' });
+      drawJaggedLightning(fxG, z.x, z.y, z.x2, z.y2, col, z.kind === 'blinkFence' ? 3.2 : 2.2, a * 0.92, 7, 10, false);
+    } else if (z.kind === 'magnetarPull') {
+      // Magnetar Lance collapsing violet-cyan gravity ring yanking enemies inward!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      const ringR = Math.max(14, z.r * (1 - prog * 0.72));
+      addGlow(z.x, z.y, ringR * 0.9, 0xc084fc, 0.45);
+      zoneG
+        .circle(z.x, z.y, ringR)
+        .fill({ color: 0x581c87, alpha: 0.16 + prog * 0.2 })
+        .stroke({ color: 0xc084fc, width: 2.8, alpha: 0.92 });
+      fxG.circle(z.x, z.y, 12 + prog * 8).fill({ color: 0xe879f9, alpha: 0.85 });
     } else if (z.poly && z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
@@ -631,8 +709,8 @@ export function drawAbilitySummons(
     drawStarFlare(fxG, tot.x, ty - r * 1.45, 9, 0xfde047, 0.9, time * 3);
   }
 
-  // Volt's Tesla Pylons & Multi-Segment Crackling Electric Fences!
-  const pylonLinkDist = state.evolvedSkills.includes('volt_pylons') ? 270 : 210;
+  // Legacy Pylons & Multi-Segment Crackling Electric Fences
+  const pylonLinkDist = 220;
   for (let i = 0; i < state.pylons.length; i++) {
     const p = state.pylons[i];
     const rad = 11 + Math.sin(time * 9 + i) * 2;
@@ -1062,21 +1140,95 @@ export function drawAbilitySummons(
     }
   }
 
-  // Volt's Orbiting Abyssal Spark Drones!
-  if (state.spiritId === 'volt' && state.skills.volt_drones > 0) {
-    const evolved = state.evolvedSkills.includes('volt_drones');
-    const count = evolved ? 4 : Math.min(3, Math.ceil(state.skills.volt_drones / 2) + 1);
-    const orbitR = evolved ? 72 : 58;
-    for (let i = 0; i < count; i++) {
-      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-      const dx = state.player.x + Math.cos(a) * orbitR;
-      const dy = state.player.y + Math.sin(a) * orbitR;
-      addGlow(dx, dy, 22, 0x67e8f9, 0.55);
-      entityG
-        .poly([dx, dy - 7, dx + 7, dy, dx, dy + 7, dx - 7, dy])
-        .fill({ color: 0x0f172a, alpha: 0.95 })
-        .stroke({ color: 0x22d3ee, width: 2 });
-      drawStarFlare(fxG, dx, dy, 8, 0x67e8f9, 0.9, time * 6 + i);
+  // Volt Electromancer Live Systems: Prism Tripwires, Orbital Laser-Lens Array, Faraday Shield, Kinetic 100% & Overdrive!
+  if (state.spiritId === 'volt') {
+    const px = state.player.x;
+    const py = state.player.y;
+    const aoe = 1 + state.skills.titanReach * 0.16;
+    const overdriveW = state.overdriveSec > 0 ? 1.8 : 1.0;
+
+    // Refraction Prism Node 340px Laser Tripwires
+    for (const link of state.conduitLinks) {
+      if (link.kind === 'prismTripwire') {
+        fxG
+          .moveTo(link.x1, link.y1)
+          .lineTo(link.x2, link.y2)
+          .stroke({ color: 0x67e8f9, width: 5 * overdriveW, alpha: 0.36, cap: 'round' });
+        fxG
+          .moveTo(link.x1, link.y1)
+          .lineTo(link.x2, link.y2)
+          .stroke({ color: 0xffffff, width: 1.8 * overdriveW, alpha: 0.92, cap: 'round' });
+      }
+    }
+
+    // Orbital Laser-Lens Array (2->5 triangular lenses + sweeping 60° outward beams + Lv.3+ laser star cross-beams!)
+    const lensLv = state.skills.volt_lenses;
+    if (lensLv > 0) {
+      const evolved = state.evolvedSkills.includes('volt_lenses');
+      const count = evolved ? 6 : Math.min(5, 1 + lensLv);
+      const orbitR = 148 * aoe;
+      const beamLen = 185 * aoe;
+      const sweeping = state.voltLensSweepSec > 0;
+      const sweepOff = (0.4 - state.voltLensSweepSec) * 1.3;
+      const pts: Array<{ x: number; y: number; a: number }> = [];
+      for (let k = 0; k < count; k++) {
+        const a = state.voltLensAngle + (Math.PI * 2 * k) / count;
+        const lx = px + Math.cos(a) * orbitR;
+        const ly = py + Math.sin(a) * orbitR;
+        pts.push({ x: lx, y: ly, a });
+        addGlow(lx, ly, 20, 0x2dd4bf, 0.45);
+        // Hovering triangular crystalline lens!
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        entityG
+          .poly([
+            lx + c * 11, ly + s * 11,
+            lx - c * 7 - s * 8, ly - s * 7 + c * 8,
+            lx - c * 7 + s * 8, ly - s * 7 - c * 8,
+          ])
+          .fill({ color: 0x0f172a, alpha: 0.94 })
+          .stroke({ color: 0x2dd4bf, width: 2.2 });
+        if (sweeping) {
+          const ba = a + sweepOff;
+          const ex = lx + Math.cos(ba) * beamLen;
+          const ey = ly + Math.sin(ba) * beamLen;
+          fxG.moveTo(lx, ly).lineTo(ex, ey).stroke({ color: 0x2dd4bf, width: 7 * overdriveW, alpha: 0.45, cap: 'round' });
+          fxG.moveTo(lx, ly).lineTo(ex, ey).stroke({ color: 0xffffff, width: 2.2 * overdriveW, alpha: 0.95, cap: 'round' });
+        }
+      }
+      if (sweeping && (lensLv >= 3 || evolved) && pts.length >= 3) {
+        const step = pts.length >= 5 ? 2 : 1;
+        for (let k = 0; k < pts.length; k++) {
+          const p1 = pts[k];
+          const p2 = pts[(k + step) % pts.length];
+          fxG.moveTo(p1.x, p1.y).lineTo(p2.x, p2.y).stroke({ color: 0x67e8f9, width: 4.2 * overdriveW, alpha: 0.55 });
+          fxG.moveTo(p1.x, p1.y).lineTo(p2.x, p2.y).stroke({ color: 0xffffff, width: 1.6 * overdriveW, alpha: 0.92 });
+        }
+      }
+    }
+
+    // Faraday Cage Shield crackling hexagonal EMP barrier
+    if (state.faradayReady) {
+      const fr = 29 + Math.sin(time * 9) * 1.8;
+      const pts: number[] = [];
+      for (let v = 0; v < 6; v++) {
+        const a = time * 1.2 + (Math.PI * 2 * v) / 6;
+        pts.push(px + Math.cos(a) * fr, py + Math.sin(a) * fr);
+      }
+      fxG.poly(pts).fill({ color: 0x22d3ee, alpha: 0.08 }).stroke({ color: 0x67e8f9, width: 2.2, alpha: 0.82 });
+    }
+
+    // Kinetic Suit Capacitor 100% charged ring
+    if (state.kineticCharge >= 99) {
+      fxG.circle(px, py, 24 + Math.sin(time * 20) * 2.5).stroke({ color: 0xfde047, width: 2.4, alpha: 0.88 });
+    }
+
+    // Overclock Capacitor active Overdrive electric halo!
+    if (state.overdriveSec > 0) {
+      const or = 38 + Math.sin(time * 18) * 3.5;
+      addGlow(px, py, or * 2.0, 0xfde047, 0.58);
+      fxG.circle(px, py, or).stroke({ color: 0xfde047, width: 3.0, alpha: 0.85 });
+      drawStarFlare(fxG, px, py, 24, 0x22d3ee, 0.85, time * 7);
     }
   }
 

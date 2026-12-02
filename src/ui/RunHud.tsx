@@ -40,7 +40,8 @@ export function RunHud({
   const markedCount = run.enemies.filter((e) => (e.markSec ?? 0) > 0).length;
   const frozenCount = run.enemies.filter((e) => (e.frozenSec ?? 0) > 0 || (e.brittleSec ?? 0) > 0).length;
   const rimePct = Math.min(100, Math.round((run.rimeFocus / 50) * 100));
-  const chargedCount = run.enemies.filter((e) => (e.staticStacks ?? 0) > 0).length;
+  const kineticPct = Math.min(100, Math.round(run.kineticCharge));
+  const prismCount = run.summons.filter((s) => s.kind === 'prism').length;
 
   // Escalating Threat Tier (increments every 30s)
   const threatTier = Math.floor(run.runSec / 30) + 1;
@@ -252,10 +253,32 @@ export function RunHud({
                 )}
 
                 {run.spiritId === 'volt' && (
-                  <span className="font-mono text-[8.5px] font-extrabold text-[#bae6fd] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                    COILS {run.summons.length}
-                    {chargedCount > 0 ? ` · ${chargedCount}` : ''}
-                  </span>
+                  <div className="flex flex-1 items-center gap-1">
+                    {run.overdriveSec > 0 ? (
+                      <span className="animate-pulse font-mono text-[8.5px] font-black tracking-wider text-[#fde047] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                        OVERDRIVE {run.overdriveSec.toFixed(1)}s
+                      </span>
+                    ) : (
+                      <>
+                        <span
+                          className={`font-mono text-[8px] font-extrabold tracking-wider ${
+                            kineticPct >= 99 ? 'animate-pulse text-[#fde047]' : 'text-[#22d3ee]'
+                          }`}
+                        >
+                          {kineticPct >= 99 ? '2× ARC' : run.faradayReady ? 'SHIELD' : 'CHARGE'}
+                        </span>
+                        <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#22d3ee] via-[#67e8f9] to-[#fde047] transition-all duration-100"
+                            style={{ width: `${kineticPct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[8px] font-extrabold text-[#bae6fd]">
+                          {prismCount > 0 ? `▲${prismCount}` : `${kineticPct}%`}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

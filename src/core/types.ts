@@ -84,16 +84,21 @@ export type SkillId =
   | 'mizu_orbitals'
   | 'mizu_stasis'
   | 'mizu_avalanche'
-  // Volt — Storm Artificer / Technomancer (9)
+  // Volt — Electromancer / Arc-Tech Artillerist (14: 4 Arcs · 4 Prisms · 3 Railguns · 3 Overdrive)
   | 'volt_chain'
-  | 'volt_pylons'
   | 'volt_plasma'
-  | 'volt_cage'
-  | 'volt_railgun'
-  | 'volt_nova'
-  | 'volt_drones'
+  | 'volt_storm'
+  | 'volt_spark'
   | 'volt_prism'
-  | 'volt_mines'
+  | 'volt_lenses'
+  | 'volt_tribeam'
+  | 'volt_mirror'
+  | 'volt_railgun'
+  | 'volt_gauss'
+  | 'volt_magnetar'
+  | 'volt_faraday'
+  | 'volt_blink'
+  | 'volt_overclock'
   // Noctis — Arcane Artificer / Shadow-Engineer (14: 5 Turrets · 3 Golems · 3 Artillery · 3 Architect)
   | 'noctis_ballista'
   | 'noctis_gatling'
@@ -396,8 +401,11 @@ export interface EnemyEntity {
   brittleSec?: number;
   crevasseVulnSec?: number;
   embraceTime?: number;
-  /** Volt Storm-Artificer Static Charge stacks (pops at 3!) */
+  /** Volt Electromancer statuses: Static Charge stacks (5 -> Arc Discharge + -15% armor), Solaris Mirror & Magnetar crit lock */
   staticStacks?: number;
+  staticSec?: number;
+  underMirrorSec?: number;
+  magnetarPulledSec?: number;
   xpValue: number;
   shootCd: number;
 }
@@ -495,6 +503,13 @@ export interface ProjectileEntity {
   orbSprayCd?: number;
   orbSprayAng?: number;
   orbShatterEnd?: boolean;
+  /** Volt Electromancer projectiles: Spark Surge ground skitter, Gauss tungsten needles, Ball Lightning pull & death-sparks */
+  isVoltSpark?: boolean;
+  isGaussNeedle?: boolean;
+  gaussExplosive?: boolean;
+  plasmaPull?: boolean;
+  plasmaExplodeSparks?: boolean;
+  voltErraticTimer?: number;
 }
 
 export interface GemEntity {
@@ -609,7 +624,15 @@ export interface ActiveZone {
     | 'iceShards'
     | 'frostPatch'
     | 'prismWall'
-    | 'crevasseTelegraph';
+    | 'crevasseTelegraph'
+    | 'stormCloud'
+    | 'shockPatch'
+    | 'plasmaScar'
+    | 'solarisMirror'
+    | 'railTelegraph'
+    | 'ionTrail'
+    | 'magnetarPull'
+    | 'blinkFence';
   x: number;
   y: number;
   x2?: number;
@@ -625,7 +648,7 @@ export interface ActiveZone {
   color: number;
   /** Optional chain flag for Volcanic Upheaval */
   canChain?: boolean;
-  /** Optional target tracking & wave count for Starfall Target-Painter / Siege Mortar / Solar Beam / Cataclysmic Meteor / Blizzard / Prism Wall */
+  /** Optional target tracking & wave count for Starfall Target-Painter / Siege Mortar / Solar Beam / Cataclysmic Meteor / Blizzard / Prism Wall / Volt */
   targetEnemyId?: number;
   remainingWaves?: number;
   fromConstruct?: boolean;
@@ -635,6 +658,13 @@ export interface ActiveZone {
   boulderCd?: number;
   wallFreeze?: boolean;
   wallExplode?: boolean;
+  aimAngle?: number;
+  railBurst?: number;
+  railSonicBoom?: boolean;
+  mirrorStripArmor?: boolean;
+  mirrorNovaKill?: boolean;
+  stormArcPrisms?: boolean;
+  magnetarCrit?: boolean;
 }
 
 export type SummonKind =
@@ -867,7 +897,7 @@ export interface RunState {
   scrapGears: number; // Noctis Scrap Salvage permanent +0.5% Construct Damage stacks
   crystalHasteSec: number; // Noctis Soul-Crystal Golem +10% attack speed buff on 10 XP gems
   crystalGemCount: number; // XP gems harvested toward next Crystal Haste trigger
-  conduitLinks: Array<{ x1: number; y1: number; x2: number; y2: number; kind: 'conduit' | 'teslaFence' }>;
+  conduitLinks: Array<{ x1: number; y1: number; x2: number; y2: number; kind: 'conduit' | 'teslaFence' | 'prismTripwire' }>;
   heatGauge: number; // Aurelia Stoke the Flame 0..100 (+40% AoE, +25% CDR, 2x fireball blast at 100%!)
   phoenixFormSec: number; // Aurelia Phoenix Ascension 3s invulnerable rebirth flight
   phoenixRebirthCd: number; // 60s -> 35s rebirth cooldown
@@ -878,6 +908,17 @@ export interface RunState {
   stasisSec: number; // Mizu Absolute Zero Stasis 1.5s crystal tomb invuln + regen
   stasisCd: number; // 25s -> 15s cooldown
   stasisHasteSec: number; // 3.0s of +50% cooldown speed upon emerging!
+  kineticCharge: number; // Volt Kinetic Suit Capacitor 0..100 (100% -> next Railgun/Lightning double-casts + EMP pulse!)
+  faradayReady: boolean; // Volt Faraday Cage Shield intact state
+  faradayCd: number; // 8.0s -> 3.5s recharge countdown
+  overdriveSec: number; // Volt Overclock Capacitor active Overdrive duration (3s -> 5s)
+  overdriveCd: number; // 10s -> 6s cycle cooldown
+  blinkCd: number; // Volt Arc-Blink Surge emergency cooldown
+  blinkSpeedSec: number; // +40% move speed window after Arc-Blink
+  gaussSpeedStacks: number; // +2% move speed per Gauss hit (up to 15 = +30%)
+  gaussSpeedSec: number; // Decay window for Gauss speed stacks
+  voltLensSweepSec: number; // Active 0.8s sweep window for Orbital Laser-Lens Array
+  voltLensAngle: number; // Live orbit angle for Orbital Laser-Lens Array
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
   orbitAngle: number;

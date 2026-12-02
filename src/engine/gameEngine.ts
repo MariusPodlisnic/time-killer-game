@@ -74,14 +74,19 @@ function createZeroSkills(): Record<SkillId, number> {
     mizu_stasis: 0,
     mizu_avalanche: 0,
     volt_chain: 0,
-    volt_pylons: 0,
     volt_plasma: 0,
-    volt_cage: 0,
-    volt_railgun: 0,
-    volt_nova: 0,
-    volt_drones: 0,
+    volt_storm: 0,
+    volt_spark: 0,
     volt_prism: 0,
-    volt_mines: 0,
+    volt_lenses: 0,
+    volt_tribeam: 0,
+    volt_mirror: 0,
+    volt_railgun: 0,
+    volt_gauss: 0,
+    volt_magnetar: 0,
+    volt_faraday: 0,
+    volt_blink: 0,
+    volt_overclock: 0,
     noctis_ballista: 0,
     noctis_gatling: 0,
     noctis_tesla: 0,
@@ -165,17 +170,6 @@ export class LumenWeaveEngine {
   private eventCounter = 0;
   private startBiomeIndex = 0;
 
-  // Per-kit ability cooldowns
-  private cdPrimary = 0.4;
-  private cdSecondary = 1.6;
-  private cdTertiary = 1.2;
-  private cdAux1 = 1.4;
-  private cdAux2 = 1.8;
-  private cdAux3 = 1.1;
-  private cdAux4 = 1.6;
-  private cdAux5 = 1.9;
-  private cdRibbonZap = 0;
-  private cdPylonTick = 0;
   private cdUltTick = 0;
   private perfectDodgeUsedThisDash = false;
   private previewTickAccum = 0;
@@ -308,6 +302,33 @@ export class LumenWeaveEngine {
   private rimeFocusIdleSec = 0;
   private shatterDepth = 0;
   private mizuNovaShatterQueue: Array<{ delay: number; x: number; y: number; rad: number; dmg: number }> = [];
+
+  // Dedicated Volt Electromancer 14-skill timers & Kinetic/Overdrive state
+  private cdVoltChain = 0.25;
+  private cdVoltPlasma = 1.1;
+  private cdVoltStorm = 1.7;
+  private cdVoltSpark = 0.85;
+  private cdVoltPrism = 1.25;
+  private cdVoltLenses = 1.15;
+  private cdVoltLensTick = 0.2;
+  private cdVoltTribeam = 1.45;
+  private cdVoltMirror = 1.95;
+  private cdVoltRailgun = 1.05;
+  private cdVoltGauss = 0.45;
+  private cdVoltMagnetar = 1.65;
+  private cdVoltOverdriveBolt = 0.3;
+  private cdVoltPrismTripwireTick = 0.24;
+  private lastKineticX = 0;
+  private lastKineticY = 0;
+  private arcDischargeDepth = 0;
+  private voltGaussQueue: Array<{ delay: number; dmg: number; explosive: boolean; grantsSpeed: boolean }> = [];
+  private voltRailBurstQueue: Array<{
+    delay: number;
+    ang: number;
+    dmg: number;
+    sonicBoom: boolean;
+    width: number;
+  }> = [];
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -457,16 +478,6 @@ export class LumenWeaveEngine {
     this.bossCount = 0;
     this.mapEventCd = 78;
     this.eventCounter = 0;
-    this.cdPrimary = 0.4;
-    this.cdSecondary = 1.4;
-    this.cdTertiary = 1.0;
-    this.cdAux1 = 1.1;
-    this.cdAux2 = 1.5;
-    this.cdAux3 = 0.9;
-    this.cdAux4 = 1.3;
-    this.cdAux5 = 1.6;
-    this.cdRibbonZap = 0;
-    this.cdPylonTick = 0;
     this.cdUltTick = 0;
     this.perfectDodgeUsedThisDash = false;
     this.previewTickAccum = 0;
@@ -558,6 +569,26 @@ export class LumenWeaveEngine {
     this.rimeFocusIdleSec = 0;
     this.shatterDepth = 0;
     this.mizuNovaShatterQueue = [];
+
+    this.cdVoltChain = 0.25;
+    this.cdVoltPlasma = 1.1;
+    this.cdVoltStorm = 1.7;
+    this.cdVoltSpark = 0.85;
+    this.cdVoltPrism = 1.25;
+    this.cdVoltLenses = 1.15;
+    this.cdVoltLensTick = 0.2;
+    this.cdVoltTribeam = 1.45;
+    this.cdVoltMirror = 1.95;
+    this.cdVoltRailgun = 1.05;
+    this.cdVoltGauss = 0.45;
+    this.cdVoltMagnetar = 1.65;
+    this.cdVoltOverdriveBolt = 0.3;
+    this.cdVoltPrismTripwireTick = 0.24;
+    this.lastKineticX = 0;
+    this.lastKineticY = 0;
+    this.arcDischargeDepth = 0;
+    this.voltGaussQueue = [];
+    this.voltRailBurstQueue = [];
 
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
@@ -1043,6 +1074,35 @@ export class LumenWeaveEngine {
         this.run.rimeFocus = Math.max(0, this.run.rimeFocus - dt * 6);
       }
     }
+    if (this.run.spiritId === 'volt') {
+      if (this.run.faradayCd > 0) {
+        this.run.faradayCd = Math.max(0, this.run.faradayCd - dt);
+        if (this.run.faradayCd <= 0 && this.run.skills.volt_faraday > 0) {
+          this.run.faradayReady = true;
+        }
+      } else if (this.run.skills.volt_faraday > 0 && !this.run.faradayReady) {
+        this.run.faradayReady = true;
+      }
+      if (this.run.overdriveSec > 0) {
+        this.run.overdriveSec = Math.max(0, this.run.overdriveSec - dt);
+      }
+      if (this.run.overdriveCd > 0) {
+        this.run.overdriveCd = Math.max(0, this.run.overdriveCd - dt);
+      }
+      if (this.run.blinkCd > 0) {
+        this.run.blinkCd = Math.max(0, this.run.blinkCd - dt);
+      }
+      if (this.run.blinkSpeedSec > 0) {
+        this.run.blinkSpeedSec = Math.max(0, this.run.blinkSpeedSec - dt);
+      }
+      if (this.run.gaussSpeedSec > 0) {
+        this.run.gaussSpeedSec = Math.max(0, this.run.gaussSpeedSec - dt);
+        if (this.run.gaussSpeedSec <= 0) this.run.gaussSpeedStacks = 0;
+      }
+      if (this.run.voltLensSweepSec > 0) {
+        this.run.voltLensSweepSec = Math.max(0, this.run.voltLensSweepSec - dt);
+      }
+    }
     for (let i = this.run.novaRings.length - 1; i >= 0; i--) {
       const nr = this.run.novaRings[i];
       nr.r += (nr.maxR / 0.55) * dt;
@@ -1136,6 +1196,9 @@ export class LumenWeaveEngine {
         : 1;
     const novaSpdMult = this.run.novaSpeedSec > 0 ? 1.2 : 1;
     const phoenixSpdMult = this.run.phoenixFormSec > 0 ? 1.4 : 1;
+    const blinkSpdMult =
+      this.run.blinkSpeedSec > 0 ? (this.run.evolvedSkills.includes('volt_blink') ? 1.55 : 1.4) : 1;
+    const gaussSpdMult = this.run.spiritId === 'volt' ? 1 + this.run.gaussSpeedStacks * 0.02 : 1;
     let embraceSpdMult = 1;
     if (this.run.spiritId === 'mizu' && (this.run.skills.mizu_embrace >= 3 || this.run.evolvedSkills.includes('mizu_embrace'))) {
       const frozenNear = this.run.enemies.filter(
@@ -1155,6 +1218,8 @@ export class LumenWeaveEngine {
           rampageSpdMult *
           novaSpdMult *
           phoenixSpdMult *
+          blinkSpdMult *
+          gaussSpdMult *
           embraceSpdMult *
           slipBoost *
           (1 + this.run.skills.swiftHarmony * 0.1);
@@ -1223,11 +1288,21 @@ export class LumenWeaveEngine {
       }
     }
 
+    // Volt Core Passive — Kinetic Suit Capacitor: Moving generates electrical charge (0% -> 100%)!
+    if (this.run.spiritId === 'volt') {
+      const moved = Math.hypot(this.run.player.x - this.lastKineticX, this.run.player.y - this.lastKineticY);
+      if (moved > 0.2 && moved < 260) {
+        this.run.kineticCharge = Math.min(100, this.run.kineticCharge + moved * 0.34);
+      }
+      this.lastKineticX = this.run.player.x;
+      this.lastKineticY = this.run.player.y;
+    }
+
     // Sample Aurora Silk Ribbon & check Loop-Snap!
     const loopBonusSkill =
       this.run.skills.kori_detonation +
       this.run.skills.mizu_nova +
-      this.run.skills.volt_cage +
+      this.run.skills.volt_magnetar +
       this.run.skills.noctis_recall +
       this.run.skills.sylva_tectonic +
       this.run.skills.aurelia_meteor;
@@ -1405,6 +1480,17 @@ export class LumenWeaveEngine {
       stasisSec: 0,
       stasisCd: 0,
       stasisHasteSec: 0,
+      kineticCharge: 0,
+      faradayReady: false,
+      faradayCd: 0,
+      overdriveSec: 0,
+      overdriveCd: 0,
+      blinkCd: 0,
+      blinkSpeedSec: 0,
+      gaussSpeedStacks: 0,
+      gaussSpeedSec: 0,
+      voltLensSweepSec: 0,
+      voltLensAngle: 0,
       skills,
       evolvedSkills: [],
       orbitAngle: 0,
@@ -1510,7 +1596,18 @@ export class LumenWeaveEngine {
     const crystalCdr = this.run.crystalHasteSec > 0 ? 0.9 : 1;
     const heatCdr = this.run.spiritId === 'aurelia' ? 1 - (this.run.heatGauge / 100) * 0.25 : 1;
     const stasisCdr = this.run.stasisHasteSec > 0 ? (this.run.evolvedSkills.includes('mizu_stasis') ? 0.6 : 0.66) : 1;
-    return Math.max(0.26, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr * crystalCdr * heatCdr * stasisCdr);
+    const faradayCdr =
+      this.run.spiritId === 'volt' &&
+      this.run.faradayReady &&
+      (this.run.skills.volt_faraday >= 3 || this.run.evolvedSkills.includes('volt_faraday'))
+        ? this.run.evolvedSkills.includes('volt_faraday')
+          ? 0.75
+          : 0.85
+        : 1;
+    return Math.max(
+      0.26,
+      (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr * crystalCdr * heatCdr * stasisCdr * faradayCdr,
+    );
   }
 
   private aoeMult(): number {
@@ -2124,18 +2221,34 @@ export class LumenWeaveEngine {
     return popped;
   }
 
-  private applyStaticStack(en: EnemyEntity, dmg: number): void {
+  /**
+   * Volt Core Passive 1 — Conductive Overload:
+   * Stacks Static Charge (up to 5). At 5 stacks triggers an Arc Discharge bouncing to 3 nearby enemies
+   * and stripping 15% armor/resistance for 3.0s!
+   */
+  private applyStaticStack(en: EnemyEntity, dmg: number, stacks = 1): void {
     if (this.run.spiritId !== 'volt' || en.hp <= 0) return;
-    en.staticStacks = (en.staticStacks ?? 0) + 1;
-    if (en.staticStacks >= 3) {
-      en.staticStacks = 0;
-      const empR = 88 * this.aoeMult();
-      this.addSpellFx('emp_grid', en.x, en.y, empR, 0x22d3ee, 0.36, 0);
-      for (const other of this.enemyHash.queryRadius(en.x, en.y, empR)) {
-        if (other.id !== en.id && other.hp > 0) {
-          this.run.arcs.push({ x1: en.x, y1: en.y, x2: other.x, y2: other.y, color: 0x67e8f9, life: 0.75, width: 2.2 });
-          this.damageEnemy(other, dmg * 0.75);
+    en.staticSec = 4.5;
+    en.staticStacks = Math.min(5, (en.staticStacks ?? 0) + stacks);
+    if (en.staticStacks >= 5 && this.arcDischargeDepth < 2) {
+      this.arcDischargeDepth += 1;
+      try {
+        en.staticStacks = 0;
+        en.armorShredSec = Math.max(en.armorShredSec ?? 0, 3.0);
+        const empR = 145 * this.aoeMult();
+        this.addSpellFx('emp_grid', en.x, en.y, empR * 0.72, 0x22d3ee, 0.36, 0);
+        const nearby = this.enemyHash
+          .queryRadius(en.x, en.y, empR)
+          .filter((other) => other.id !== en.id && other.hp > 0)
+          .sort((a, b) => Math.hypot(a.x - en.x, a.y - en.y) - Math.hypot(b.x - en.x, b.y - en.y))
+          .slice(0, 3);
+        for (const other of nearby) {
+          other.armorShredSec = Math.max(other.armorShredSec ?? 0, 3.0);
+          this.run.arcs.push({ x1: en.x, y1: en.y, x2: other.x, y2: other.y, color: 0x67e8f9, life: 0.8, width: 2.6 });
+          this.damageEnemy(other, Math.max(14, dmg * 0.9));
         }
+      } finally {
+        this.arcDischargeDepth -= 1;
       }
     }
   }
@@ -2713,21 +2826,34 @@ export class LumenWeaveEngine {
           }
         }
       } else if (s.kind === 'prism') {
-        // Volt's Spinning Dual/Quad Laser Prism Turret slicing 360 degrees!
-        s.aimAngle += dt * (s.evolved ? 2.1 : 1.45) * speedMult;
-        if (s.cd <= 0) {
-          s.cd = 0.2 * cdr;
-          const beams = s.evolved ? 4 : 2;
-          const len = (s.evolved ? 190 : 145) * aoe;
-          for (let b = 0; b < beams; b++) {
-            const a = s.aimAngle + (Math.PI * 2 * b) / beams;
-            const ex = s.x + Math.cos(a) * len;
-            const ey = s.y + Math.sin(a) * len;
-            for (const en of this.enemyHash.queryRadius(s.x, s.y, len + 18)) {
-              if (pointToSegmentDist(en.x, en.y, s.x, s.y, ex, ey) < en.r + 10) {
-                this.damageEnemy(en, s.dmg);
-                this.applyStaticStack(en, s.dmg);
-              }
+        // Volt's Refraction Prism Node: fires thin continuous laser at nearest enemy (2x width in Overdrive!)
+        const near = this.enemyHash.queryRadius(s.x, s.y, 240 * aoe).filter((e) => e.hp > 0);
+        near.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+        const tgt = near[0];
+        if (tgt) {
+          s.aimAngle = Math.atan2(tgt.y - s.y, tgt.x - s.x);
+        } else {
+          s.aimAngle += dt * 1.4;
+        }
+        if (s.cd <= 0 && tgt) {
+          s.cd = 0.24 * cdr;
+          const overdriveWidth = this.run.overdriveSec > 0 ? 2.0 : 1.0;
+          const beamLen = Math.hypot(tgt.x - s.x, tgt.y - s.y) + 28;
+          const ex = s.x + Math.cos(s.aimAngle) * beamLen;
+          const ey = s.y + Math.sin(s.aimAngle) * beamLen;
+          this.run.arcs.push({
+            x1: s.x,
+            y1: s.y,
+            x2: ex,
+            y2: ey,
+            color: 0x67e8f9,
+            life: 0.28,
+            width: 2.4 * overdriveWidth,
+          });
+          for (const en of this.enemyHash.queryRadius((s.x + ex) * 0.5, (s.y + ey) * 0.5, beamLen * 0.55 + 16)) {
+            if (en.hp > 0 && pointToSegmentDist(en.x, en.y, s.x, s.y, ex, ey) <= en.r + 10 * overdriveWidth) {
+              this.damageEnemy(en, s.dmg);
+              this.applyStaticStack(en, s.dmg, 1);
             }
           }
         }
@@ -2799,6 +2925,18 @@ export class LumenWeaveEngine {
             this.damageEnemy(en, s.dmg * 1.8);
           }
           this.spawnMoltenGround(s.x, s.y, 74 * aoe, 3.5, s.dmg * 0.45);
+        } else if (s.kind === 'prism') {
+          // Refraction Prism Node Lv.3+: blinding flash applying 3 Static Charge stacks on expiry!
+          if (this.run.skills.volt_prism >= 3 || s.evolved) {
+            const flashR = 135 * aoe;
+            this.addSpellFx('emp_grid', s.x, s.y, flashR, 0x67e8f9, 0.4, 0);
+            this.events.emit({ type: 'shockwave', x: s.x, y: s.y, maxR: flashR, color: 0xe0f2fe });
+            for (const en of this.enemyHash.queryRadius(s.x, s.y, flashR)) {
+              if (en.hp <= 0) continue;
+              this.damageEnemy(en, s.dmg * 2.2);
+              this.applyStaticStack(en, s.dmg * 1.4, 3);
+            }
+          }
         } else if (isNoctis) {
           this.detonateConstruct(s, 'expire');
         }
@@ -4063,82 +4201,548 @@ export class LumenWeaveEngine {
     // 13. Avalanche Resonance (triggered automatically inside triggerIceShatter every 8th->4th Shatter!)
   }
 
-  // ===================== 3. VOLT (ABYSSAL MANTA) KIT =====================
-  private updateVoltKit(dt: number): void {
-    const mult = this.damageMultiplier();
+  // ===================== 3. VOLT — ELECTROMANCER / ARC-TECH ARTILLERIST (14 SKILLS · 4 PILLARS) =====================
 
-    // Skill 1: Chain Arc (high-voltage jumping cyan lightning!)
-    const chainLv = this.run.skills.volt_chain;
-    if (chainLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_chain');
-      this.cdPrimary -= dt;
-      if (this.cdPrimary <= 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 235);
-        if (near.length > 0) {
-          this.cdPrimary = evolved ? 0.42 : Math.max(0.58, 1.15 - chainLv * 0.11);
-          const bounces = evolved ? 10 : chainLv + 3;
-          const dmg = (evolved ? 22 : 9 + chainLv * 3.5) * mult;
-          let px = this.run.player.x;
-          let py = this.run.player.y;
-          const hitSet = new Set<number>();
+  /**
+   * Core Passive 3 — Kinetic Suit Capacitor:
+   * At 100% Charge, fires Volt's next Railgun or Lightning skill twice instantaneously
+   * and emits a defensive 150px static EMP pulse clearing enemy bullets!
+   */
+  private consumeKineticOverload(): boolean {
+    if (this.run.spiritId !== 'volt' || this.run.kineticCharge < 100) return false;
+    this.run.kineticCharge = 0;
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const pulseR = 150 * this.aoeMult();
+    this.clearEnemyBulletsInRadius(px, py, pulseR, 0x22d3ee);
+    this.addSpellFx('emp_grid', px, py, pulseR, 0x22d3ee, 0.36, 0);
+    const pulseDmg = 18 * this.damageMultiplier();
+    for (const en of this.enemyHash.queryRadius(px, py, pulseR)) {
+      if (en.hp <= 0) continue;
+      this.damageEnemy(en, pulseDmg);
+      this.applyStaticStack(en, pulseDmg, 1);
+    }
+    return true;
+  }
 
-          for (let b = 0; b < bounces; b++) {
-            const cands = this.enemyHash
-              .queryRadius(px, py, 175)
-              .filter((e) => e.hp > 0 && !hitSet.has(e.id));
-            if (cands.length === 0) break;
-            const next = cands[0];
-            hitSet.add(next.id);
-            this.run.arcs.push({ x1: px, y1: py, x2: next.x, y2: next.y, color: 0x22d3ee, life: 1, width: evolved ? 3.5 : 2.6 });
-            this.damageEnemy(next, dmg);
-            this.applyStaticStack(next, dmg);
-            px = next.x;
-            py = next.y;
+  /** Deploys a Refraction Prism Node (cap 4->6, 7 evo) at (x, y) */
+  private deployVoltPrism(x: number, y: number, lv: number, evolved: boolean): void {
+    const cap = evolved ? 7 : Math.min(6, 4 + Math.floor(lv / 2));
+    const dmg = (evolved ? 26 : 11 + lv * 3.5) * this.damageMultiplier();
+    this.spawnSummon('prism', x, y, dmg, 0x67e8f9, evolved ? 10.5 : 8.0, evolved);
+    const prisms = this.run.summons.filter((s) => s.kind === 'prism');
+    if (prisms.length > cap) {
+      const oldest = prisms[0];
+      const idx = this.run.summons.findIndex((s) => s.id === oldest.id);
+      if (idx >= 0) this.run.summons.splice(idx, 1);
+    }
+  }
+
+  /** Faraday Cage Shield 360° EMP Shockwave: stuns 0.8s, pushes back & clears bullets! */
+  private triggerFaradayEmp(x: number, y: number): void {
+    const lv = Math.max(1, this.run.skills.volt_faraday);
+    const evolved = this.run.evolvedSkills.includes('volt_faraday');
+    const rad = (evolved ? 220 : 170) * this.aoeMult();
+    const dmg = (evolved ? 52 : 20 + lv * 6) * this.damageMultiplier();
+    this.clearEnemyBulletsInRadius(x, y, rad, 0x22d3ee);
+    this.addSpellFx('emp_grid', x, y, rad, 0x22d3ee, 0.44, 0);
+    this.events.emit({ type: 'shockwave', x, y, maxR: rad, color: 0x67e8f9 });
+    this.events.emit({ type: 'sfx', kind: 'electric' });
+    for (const en of this.enemyHash.queryRadius(x, y, rad)) {
+      if (en.hp <= 0) continue;
+      if (en.kind !== 'boss') {
+        en.stunSec = Math.max(en.stunSec ?? 0, 0.8);
+        const dx = en.x - x;
+        const dy = en.y - y;
+        const d = Math.hypot(dx, dy) || 1;
+        en.kbVx = (dx / d) * 210;
+        en.kbVy = (dy / d) * 210;
+      }
+      this.damageEnemy(en, dmg);
+      this.applyStaticStack(en, dmg, 2);
+    }
+  }
+
+  /** Arc-Chain Bolt: prioritizes Static-charged foes, +15% dmg/unused bounce, forks every 3rd jump & stuns on crits! */
+  private fireVoltChainBolt(
+    maxJumps: number,
+    forkOnThird: boolean,
+    stunOnCrit: boolean,
+    baseDmg: number,
+    startX: number,
+    startY: number,
+    evolved = false,
+  ): boolean {
+    const jumpR = 185 * this.aoeMult();
+    const firstCands = this.enemyHash.queryRadius(startX, startY, 270).filter((e) => e.hp > 0);
+    if (firstCands.length === 0) return false;
+    firstCands.sort((a, b) => {
+      const as = (a.staticStacks ?? 0) > 0 ? 1 : 0;
+      const bs = (b.staticStacks ?? 0) > 0 ? 1 : 0;
+      if (bs !== as) return bs - as;
+      return Math.hypot(a.x - startX, a.y - startY) - Math.hypot(b.x - startX, b.y - startY);
+    });
+
+    const totalJumps = maxJumps + (this.run.overdriveSec > 0 ? 4 : 0);
+    const hitSet = new Set<number>();
+    const path: Array<{ fromX: number; fromY: number; en: EnemyEntity }> = [];
+    const forks: Array<{ fromX: number; fromY: number; en: EnemyEntity }> = [];
+    let cx = startX;
+    let cy = startY;
+
+    for (let step = 0; step < totalJumps; step++) {
+      const cands =
+        step === 0
+          ? firstCands
+          : this.enemyHash
+              .queryRadius(cx, cy, jumpR)
+              .filter((e) => e.hp > 0 && !hitSet.has(e.id))
+              .sort((a, b) => {
+                const as = (a.staticStacks ?? 0) > 0 ? 1 : 0;
+                const bs = (b.staticStacks ?? 0) > 0 ? 1 : 0;
+                if (bs !== as) return bs - as;
+                return Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy);
+              });
+      if (cands.length === 0) break;
+      const next = cands[0];
+      hitSet.add(next.id);
+      path.push({ fromX: cx, fromY: cy, en: next });
+
+      // Fork into a 2nd simultaneous chain branch on every 3rd jump!
+      if (forkOnThird && step > 0 && (step + 1) % 3 === 0 && cands.length > 1) {
+        const forkTarget = cands[1];
+        hitSet.add(forkTarget.id);
+        forks.push({ fromX: cx, fromY: cy, en: forkTarget });
+      }
+      cx = next.x;
+      cy = next.y;
+    }
+
+    const unused = Math.max(0, totalJumps - path.length);
+    const singleTargetBonus = 1 + unused * (evolved ? 0.2 : 0.15);
+    const arcW = evolved ? 3.6 : 2.6;
+    this.events.emit({ type: 'sfx', kind: 'electric' });
+
+    for (const seg of [...path, ...forks]) {
+      this.run.arcs.push({
+        x1: seg.fromX,
+        y1: seg.fromY,
+        x2: seg.en.x,
+        y2: seg.en.y,
+        color: 0x22d3ee,
+        life: 0.9,
+        width: arcW,
+      });
+      this.damageEnemy(seg.en, baseDmg * singleTargetBonus, {
+        stunOnCritSec: stunOnCrit ? 0.2 : undefined,
+      });
+      this.applyStaticStack(seg.en, baseDmg, 1);
+    }
+    return true;
+  }
+
+  /**
+   * Core Passive 2 — Prismatic Refraction Engine + Hyper-Velocity Railgun / Laser Line:
+   * Pierces infinitely across screen, vaporizes enemy bullets, leaves ionized trail,
+   * AND splits into 3 diverging beams (+25% dmg, ±30° & 0°) through every Laser Prism intersected!
+   */
+  private fireVoltRailLine(
+    sx: number,
+    sy: number,
+    ang: number,
+    len: number,
+    dmg: number,
+    opts?: {
+      width?: number;
+      color?: number;
+      leaveIonTrail?: boolean;
+      sonicBoom?: boolean;
+      guaranteedCrit?: boolean;
+      depth?: number;
+      skipPrismIds?: Set<number>;
+    },
+  ): void {
+    const depth = opts?.depth ?? 0;
+    const overdriveW = this.run.overdriveSec > 0 ? 1.65 : 1.0;
+    const width = (opts?.width ?? 16) * overdriveW;
+    const color = opts?.color ?? 0x38bdf8;
+    const ex = sx + Math.cos(ang) * len;
+    const ey = sy + Math.sin(ang) * len;
+
+    this.addSpellFx('rail_beam', sx, sy, width, color, 0.36, ang, ex, ey);
+    this.run.arcs.push({ x1: sx, y1: sy, x2: ex, y2: ey, color, life: 0.95, width: Math.max(3.5, width * 0.32) });
+    if (depth === 0) this.events.emit({ type: 'sfx', kind: 'electric' });
+
+    // Vaporize every hostile enemy bullet in the railgun's path!
+    for (let bi = this.run.projectiles.length - 1; bi >= 0; bi--) {
+      const pr = this.run.projectiles[bi];
+      if (!pr.friendly && pointToSegmentDist(pr.x, pr.y, sx, sy, ex, ey) <= pr.r + width + 6) {
+        this.events.emit({ type: 'burst', x: pr.x, y: pr.y, color: 0x67e8f9, count: 3 });
+        this.run.projectiles.splice(bi, 1);
+      }
+    }
+
+    // Leave lingering ionized trail zapping nearby foes!
+    if (opts?.leaveIonTrail && this.run.zones.filter((z) => z.kind === 'ionTrail').length < 8) {
+      this.run.zones.push({
+        id: this.nextId++,
+        kind: 'ionTrail',
+        x: sx,
+        y: sy,
+        x2: ex,
+        y2: ey,
+        r: Math.max(18, width * 1.15),
+        poly: [],
+        life: 2.2,
+        maxLife: 2.2,
+        tickCd: 0.28,
+        dmg: dmg * 0.25,
+        color,
+      });
+    }
+
+    // Infinite-pierce enemy damage (+ sonic-boom shockwave on every target pierced at Lv.3+!)
+    const hitEnemies: EnemyEntity[] = [];
+    for (const en of this.run.enemies) {
+      if (en.hp > 0 && pointToSegmentDist(en.x, en.y, sx, sy, ex, ey) <= en.r + width + 4) {
+        hitEnemies.push(en);
+      }
+    }
+    for (const en of hitEnemies) {
+      if (en.hp <= 0) continue;
+      const gCrit = Boolean(opts?.guaranteedCrit || (en.magnetarPulledSec ?? 0) > 0);
+      this.damageEnemy(en, dmg, { critBonus: gCrit ? 1 : 0 });
+      this.applyStaticStack(en, dmg, 1);
+      if (opts?.sonicBoom) {
+        const boomR = 62 * this.aoeMult();
+        this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: boomR, color: 0x67e8f9 });
+        for (const nearEn of this.enemyHash.queryRadius(en.x, en.y, boomR)) {
+          if (nearEn.id !== en.id && nearEn.hp > 0) {
+            this.damageEnemy(nearEn, dmg * 0.45);
           }
         }
       }
     }
 
-    // Skill 2: Tesla Pylons (floating plasma conductors linked by live ELECTRIC FENCES!)
-    const pyLv = this.run.skills.volt_pylons;
-    if (pyLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_pylons');
-      this.cdSecondary -= dt;
-      const maxPylons = evolved ? 7 : Math.min(6, 2 + pyLv);
-      if (this.cdSecondary <= 0) {
-        this.cdSecondary = evolved ? 1.5 : Math.max(2.0, 3.6 - pyLv * 0.35);
-        this.run.pylons.push({
-          id: this.nextId++,
-          x: this.run.player.x,
-          y: this.run.player.y,
-          life: evolved ? 12 : 8.5,
-          maxLife: evolved ? 12 : 8.5,
-          dmg: (evolved ? 20 : 8 + pyLv * 3.5) * mult,
-          color: 0xa78bfa,
+    // Prismatic Refraction: any Railgun/Laser passing through a Laser Prism splits into 3 beams (±30° & 0°, +25% dmg)!
+    if (depth < 1) {
+      const skip = opts?.skipPrismIds ?? new Set<number>();
+      const prismNodes = this.run.summons.filter((s) => s.kind === 'prism' && !skip.has(s.id));
+      for (const pr of prismNodes) {
+        if (pointToSegmentDist(pr.x, pr.y, sx, sy, ex, ey) <= pr.r + width + 18) {
+          const nextSkip = new Set(skip);
+          nextSkip.add(pr.id);
+          this.events.emit({ type: 'burst', x: pr.x, y: pr.y, color: 0xe0f2fe, count: 8 });
+          this.events.emit({ type: 'shockwave', x: pr.x, y: pr.y, maxR: 52, color: 0x67e8f9 });
+          for (const off of [-0.5236, 0, 0.5236]) {
+            this.fireVoltRailLine(pr.x, pr.y, ang + off, len * 0.85, dmg * 1.25, {
+              ...opts,
+              width: Math.max(12, (opts?.width ?? 16) * 0.85),
+              color: 0xe0f2fe,
+              leaveIonTrail: false,
+              depth: depth + 1,
+              skipPrismIds: nextSkip,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  private updateVoltKit(dt: number): void {
+    const mult = this.damageMultiplier();
+    const cdr = this.cdrMult();
+    const aoe = this.aoeMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const overdriveActive = this.run.overdriveSec > 0;
+    const railCdr = overdriveActive ? cdr * 0.5 : cdr;
+
+    // 0. Drain queued Gauss Coil-Barrage rapid burst shots & Railgun multi-round bursts
+    for (let i = this.voltGaussQueue.length - 1; i >= 0; i--) {
+      const q = this.voltGaussQueue[i];
+      q.delay -= dt;
+      if (q.delay <= 0) {
+        this.voltGaussQueue.splice(i, 1);
+        const ang = this.run.player.heading + (Math.random() - 0.5) * 0.08;
+        if (this.run.projectiles.length < 130) {
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px + Math.cos(ang) * 14,
+            y: py + Math.sin(ang) * 14,
+            vx: Math.cos(ang) * 490,
+            vy: Math.sin(ang) * 490,
+            r: q.explosive ? 6.5 : 4.8,
+            dmg: q.dmg,
+            color: q.explosive ? 0xfde047 : 0x60a5fa,
+            life: 1.05,
+            homing: false,
+            friendly: true,
+            pierce: 0,
+            isGaussNeedle: true,
+            gaussExplosive: q.explosive,
+            canRefract: true,
+            explodeR: q.explosive ? 52 * aoe : undefined,
+            style: 'needle',
+            heading: ang,
+          });
+        }
+      }
+    }
+    for (let i = this.voltRailBurstQueue.length - 1; i >= 0; i--) {
+      const q = this.voltRailBurstQueue[i];
+      q.delay -= dt;
+      if (q.delay <= 0) {
+        this.voltRailBurstQueue.splice(i, 1);
+        this.fireVoltRailLine(px, py, q.ang, 560 * aoe, q.dmg, {
+          width: q.width,
+          color: 0x38bdf8,
+          leaveIonTrail: true,
+          sonicBoom: q.sonicBoom,
         });
-        if (this.run.pylons.length > maxPylons) this.run.pylons.shift();
       }
     }
 
-    // Electric fences between nearby pylons slice everything crossing!
-    this.cdPylonTick -= dt;
-    for (let i = this.run.pylons.length - 1; i >= 0; i--) {
-      this.run.pylons[i].life -= dt;
-      if (this.run.pylons[i].life <= 0) this.run.pylons.splice(i, 1);
+    // ================= PILLAR 1: AUTOMATED CHAINING LIGHTNING (4) =================
+
+    // 1. Arc-Chain Bolt (Starter — 1.2s CD, 4->12 jumps, +15%/unused bounce, forks every 3rd jump & stuns on crits!)
+    const chainLv = this.run.skills.volt_chain;
+    if (chainLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_chain');
+      this.cdVoltChain -= dt;
+      if (this.cdVoltChain <= 0) {
+        const jumps = evolved ? 14 : Math.min(12, 4 + (chainLv - 1) * 2);
+        const dmg = (evolved ? 34 : 14 + chainLv * 4.5) * mult;
+        const fired = this.fireVoltChainBolt(jumps, chainLv >= 2 || evolved, chainLv >= 3 || evolved, dmg, px, py, evolved);
+        if (fired) {
+          this.cdVoltChain = (evolved ? 0.78 : 1.2) * cdr;
+          if (this.consumeKineticOverload()) {
+            this.fireVoltChainBolt(jumps, chainLv >= 2 || evolved, chainLv >= 3 || evolved, dmg, px, py, evolved);
+          }
+        }
+      }
     }
-    if (this.cdPylonTick <= 0 && this.run.pylons.length >= 2) {
-      this.cdPylonTick = 0.22;
-      const linkDist = this.run.evolvedSkills.includes('volt_pylons') ? 270 : 210;
-      for (let i = 0; i < this.run.pylons.length; i++) {
-        for (let j = i + 1; j < this.run.pylons.length; j++) {
-          const a = this.run.pylons[i];
-          const b = this.run.pylons[j];
-          if (Math.hypot(a.x - b.x, a.y - b.y) <= linkDist) {
-            const mx = (a.x + b.x) / 2;
-            const my = (a.y + b.y) / 2;
-            for (const en of this.enemyHash.queryRadius(mx, my, linkDist * 0.6)) {
-              if (pointToSegmentDist(en.x, en.y, a.x, a.y, b.x, b.y) < en.r + 12) {
-                this.damageEnemy(en, a.dmg);
+
+    // 2. Ball Lightning Singularity (Every 2.6s: 1->3 plasma spheres zapping 150px/0.25s, pulling light foes & exploding into 8 sparks!)
+    const plLv = this.run.skills.volt_plasma;
+    if (plLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_plasma');
+      this.cdVoltPlasma -= dt;
+      if (this.cdVoltPlasma <= 0) {
+        this.cdVoltPlasma = (evolved ? 1.85 : 2.6) * cdr;
+        const casts = this.consumeKineticOverload() ? 2 : 1;
+        const count = evolved ? 4 : plLv >= 3 ? 3 : plLv >= 2 ? 2 : 1;
+        const dmg = (evolved ? 26 : 10 + plLv * 3.5) * mult;
+        for (let c = 0; c < casts; c++) {
+          for (let k = 0; k < count; k++) {
+            const spread = count > 1 ? ((k / (count - 1)) - 0.5) * 0.65 : 0;
+            const ang = this.run.player.heading + spread + c * 0.14;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: px + Math.cos(ang) * 16,
+              y: py + Math.sin(ang) * 16,
+              vx: Math.cos(ang) * 92,
+              vy: Math.sin(ang) * 92,
+              r: evolved ? 22 : 15 + plLv * 1.4,
+              dmg,
+              color: 0x7dd3fc,
+              life: evolved ? 4.4 : 3.5,
+              maxLife: evolved ? 4.4 : 3.5,
+              homing: false,
+              friendly: true,
+              pierce: 99,
+              plasmaPull: plLv >= 2 || evolved,
+              plasmaExplodeSparks: plLv >= 3 || evolved,
+              style: 'plasma',
+              heading: ang,
+              zapCd: 0.1,
+            });
+          }
+        }
+      }
+    }
+
+    // 3. Thunderhead Storm-Cloud (Every 4.0s: 1->3 tracking clouds striking 0.4s->0.15s + electrified ground + prism arcs!)
+    const stormLv = this.run.skills.volt_storm;
+    if (stormLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_storm');
+      this.cdVoltStorm -= dt;
+      const cap = evolved ? 4 : Math.min(3, 1 + Math.floor(stormLv / 2));
+      const activeClouds = this.run.zones.filter((z) => z.kind === 'stormCloud').length;
+      if (this.cdVoltStorm <= 0 && activeClouds < cap) {
+        this.cdVoltStorm = (evolved ? 2.5 : 4.0) * cdr;
+        const near = this.enemyHash.queryRadius(px, py, 360).filter((e) => e.hp > 0);
+        let tx = px + Math.cos(this.run.player.heading) * 120;
+        let ty = py + Math.sin(this.run.player.heading) * 120;
+        if (near.length > 0) {
+          let bestEn = near[0];
+          let bestC = -1;
+          for (let idx = 0; idx < Math.min(10, near.length); idx++) {
+            const c = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 100).length;
+            if (c > bestC) {
+              bestC = c;
+              bestEn = near[idx];
+            }
+          }
+          tx = bestEn.x;
+          ty = bestEn.y;
+        }
+        const strikeRate = evolved ? 0.12 : Math.max(0.15, 0.4 - (stormLv - 1) * 0.065);
+        this.run.zones.push({
+          id: this.nextId++,
+          kind: 'stormCloud',
+          x: tx,
+          y: ty,
+          vx: 0,
+          vy: 0,
+          r: (evolved ? 132 : 95 + stormLv * 8) * aoe,
+          poly: [],
+          life: evolved ? 5.2 : 4.0,
+          maxLife: evolved ? 5.2 : 4.0,
+          tickCd: strikeRate,
+          scarCd: strikeRate,
+          dmg: (evolved ? 38 : 16 + stormLv * 5) * mult,
+          color: 0xa78bfa,
+          stormArcPrisms: stormLv >= 3 || evolved,
+        });
+      }
+    }
+
+    // 4. Spark Surge (Every 1.8s: 5->16 erratic screen-bouncing sparks duplicating 2x through Laser Prisms!)
+    const sparkLv = this.run.skills.volt_spark;
+    if (sparkLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_spark');
+      this.cdVoltSpark -= dt;
+      if (this.cdVoltSpark <= 0) {
+        this.cdVoltSpark = (evolved ? 1.25 : 1.8) * cdr;
+        const count = evolved ? 20 : Math.min(16, 5 + (sparkLv - 1) * 3);
+        const dur = evolved ? 5.0 : Math.min(4.5, 2.5 + (sparkLv - 1) * 0.5);
+        const dmg = (evolved ? 22 : 9 + sparkLv * 3) * mult;
+        const toSpawn = Math.min(count, Math.max(0, 128 - this.run.projectiles.length));
+        for (let k = 0; k < toSpawn; k++) {
+          const a = (Math.PI * 2 * k) / Math.max(1, toSpawn) + Math.random() * 0.3;
+          const spd = 285 + Math.random() * 60;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px + Math.cos(a) * 14,
+            y: py + Math.sin(a) * 14,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: 5.5,
+            dmg,
+            color: 0x38bdf8,
+            life: dur,
+            homing: false,
+            friendly: true,
+            pierce: 1,
+            bounces: 4,
+            screenBounce: true,
+            isVoltSpark: true,
+            canRefract: true,
+            voltErraticTimer: 0.2 + Math.random() * 0.25,
+            style: 'bolt',
+            heading: a,
+          });
+        }
+      }
+    }
+
+    // ================= PILLAR 2: LASER PRISMS & GEOMETRIC BEAMS (4) =================
+
+    // 5. Refraction Prism Node (Every 3.0s: forward splitter node max 4->6 + 340px laser tripwires + 3-Static expiry flash!)
+    const prismLv = this.run.skills.volt_prism;
+    if (prismLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_prism');
+      this.cdVoltPrism -= dt;
+      if (this.cdVoltPrism <= 0) {
+        this.cdVoltPrism = (evolved ? 2.1 : 3.0) * cdr;
+        const dropX = px + Math.cos(this.run.player.heading) * 68;
+        const dropY = py + Math.sin(this.run.player.heading) * 68;
+        this.deployVoltPrism(dropX, dropY, prismLv, evolved);
+      }
+
+      // Link adjacent prisms within 340px with lethal laser tripwires (Lv.2+)!
+      this.run.conduitLinks = [];
+      if (prismLv >= 2 || evolved) {
+        const prisms = this.run.summons.filter((s) => s.kind === 'prism');
+        const linkDist = 340 * aoe;
+        const tripDmg = (evolved ? 24 : 10 + prismLv * 3.5) * mult;
+        this.cdVoltPrismTripwireTick -= dt;
+        const doTick = this.cdVoltPrismTripwireTick <= 0;
+        if (doTick) this.cdVoltPrismTripwireTick = 0.24;
+        for (let i = 0; i < prisms.length; i++) {
+          for (let j = i + 1; j < prisms.length; j++) {
+            const a = prisms[i];
+            const b = prisms[j];
+            if (Math.hypot(a.x - b.x, a.y - b.y) <= linkDist) {
+              this.run.conduitLinks.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, kind: 'prismTripwire' });
+              if (doTick) {
+                const mx = (a.x + b.x) * 0.5;
+                const my = (a.y + b.y) * 0.5;
+                for (const en of this.enemyHash.queryRadius(mx, my, linkDist * 0.55)) {
+                  if (en.hp > 0 && pointToSegmentDist(en.x, en.y, a.x, a.y, b.x, b.y) <= en.r + (overdriveActive ? 16 : 10)) {
+                    this.damageEnemy(en, tripDmg);
+                    this.applyStaticStack(en, tripDmg, 1);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      this.run.conduitLinks = [];
+    }
+
+    // 6. Orbital Laser-Lens Array (2->5 orbiting lenses at 180px sweeping 60° beams every 1.5s + cross-beam laser star!)
+    const lensLv = this.run.skills.volt_lenses;
+    if (lensLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_lenses');
+      const count = evolved ? 6 : Math.min(5, 1 + lensLv);
+      const spinSpd = (lensLv >= 2 || evolved ? 2.55 : 1.8) * (evolved ? 1.15 : 1);
+      this.run.voltLensAngle += spinSpd * dt;
+      this.cdVoltLenses -= dt;
+      if (this.cdVoltLenses <= 0) {
+        this.cdVoltLenses = (evolved ? 1.15 : 1.5) * cdr;
+        this.run.voltLensSweepSec = 0.8;
+      }
+      if (this.run.voltLensSweepSec > 0) {
+        this.cdVoltLensTick -= dt;
+        if (this.cdVoltLensTick <= 0) {
+          this.cdVoltLensTick = 0.2;
+          const orbitR = 148 * aoe;
+          const beamLen = 185 * aoe;
+          const beamW = overdriveActive ? 20 : 12;
+          const lensDmg = (evolved ? 26 : 11 + lensLv * 3.5) * mult;
+          const pts: Array<{ x: number; y: number; a: number }> = [];
+          for (let k = 0; k < count; k++) {
+            const a = this.run.voltLensAngle + (Math.PI * 2 * k) / count;
+            pts.push({ x: px + Math.cos(a) * orbitR, y: py + Math.sin(a) * orbitR, a });
+          }
+          // Outward sweeping 60° laser beams
+          const sweepOff = (0.4 - this.run.voltLensSweepSec) * 1.3;
+          for (const pt of pts) {
+            const ba = pt.a + sweepOff;
+            const ex = pt.x + Math.cos(ba) * beamLen;
+            const ey = pt.y + Math.sin(ba) * beamLen;
+            for (const en of this.enemyHash.queryRadius((pt.x + ex) * 0.5, (pt.y + ey) * 0.5, beamLen * 0.55 + 16)) {
+              if (en.hp > 0 && pointToSegmentDist(en.x, en.y, pt.x, pt.y, ex, ey) <= en.r + beamW) {
+                this.damageEnemy(en, lensDmg);
+                this.applyStaticStack(en, lensDmg, 1);
+              }
+            }
+          }
+          // Lv.3+: Cross-beams between lenses forming a spinning geometric laser star!
+          if ((lensLv >= 3 || evolved) && pts.length >= 3) {
+            const step = pts.length >= 5 ? 2 : 1;
+            for (let k = 0; k < pts.length; k++) {
+              const p1 = pts[k];
+              const p2 = pts[(k + step) % pts.length];
+              for (const en of this.enemyHash.queryRadius(px, py, orbitR + 24)) {
+                if (en.hp > 0 && pointToSegmentDist(en.x, en.y, p1.x, p1.y, p2.x, p2.y) <= en.r + beamW * 0.85) {
+                  this.damageEnemy(en, lensDmg * 0.85);
+                  this.applyStaticStack(en, lensDmg, 1);
+                }
               }
             }
           }
@@ -4146,156 +4750,286 @@ export class LumenWeaveEngine {
       }
     }
 
-    // Skill 3: Ball Lightning (slow drifting crackling Plasma Spheres!)
-    const plLv = this.run.skills.volt_plasma;
-    if (plLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_plasma');
-      this.cdTertiary -= dt;
-      if (this.cdTertiary <= 0) {
-        this.cdTertiary = evolved ? 1.4 : Math.max(1.9, 3.2 - plLv * 0.28);
-        const ang = this.run.player.heading;
-        this.run.projectiles.push({
-          id: this.nextId++,
-          x: this.run.player.x,
-          y: this.run.player.y,
-          vx: Math.cos(ang) * 95,
-          vy: Math.sin(ang) * 95,
-          r: evolved ? 22 : 14 + plLv * 1.5,
-          dmg: (evolved ? 18 : 7 + plLv * 3) * mult,
-          color: 0x7dd3fc,
-          life: evolved ? 4.5 : 3.4,
-          homing: false,
-          friendly: true,
-          pierce: 99,
-          style: 'plasma',
-          heading: ang,
-          zapCd: 0,
-        });
-      }
-    }
+    // 7. Tri-Beam Convergence (Every 2.4s: 2->4 flank lasers intersecting 250px ahead for 300% focal crit + plasma scars!)
+    const triLv = this.run.skills.volt_tribeam;
+    if (triLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_tribeam');
+      this.cdVoltTribeam -= dt;
+      if (this.cdVoltTribeam <= 0) {
+        this.cdVoltTribeam = (evolved ? 1.65 : 2.4) * cdr;
+        const heading = this.run.player.heading;
+        const nx = -Math.sin(heading);
+        const ny = Math.cos(heading);
+        const focalDist = 230 * aoe;
+        const pairs = evolved ? 3 : triLv >= 3 ? 2 : 1;
+        const baseDmg = (evolved ? 48 : 20 + triLv * 6) * mult;
 
-    // Volt's innate Electrified Silk Ribbon (stronger with Thunder Cage skill!)
-    const cageLv = this.run.skills.volt_cage;
-    if (this.run.ribbon.length > 4) {
-      this.cdRibbonZap -= dt;
-      if (this.cdRibbonZap <= 0) {
-        this.cdRibbonZap = Math.max(0.18, 0.42 - cageLv * 0.05);
-        const reach = 32 + cageLv * 10;
-        const zapDmg = (5 + cageLv * 3) * mult;
-        let zaps = 0;
-        for (let i = 0; i < this.run.ribbon.length && zaps < 3 + cageLv; i += 3) {
-          const pt = this.run.ribbon[i];
-          const near = this.enemyHash.queryRadius(pt.x, pt.y, reach);
-          if (near.length > 0) {
-            this.run.arcs.push({ x1: pt.x, y1: pt.y, x2: near[0].x, y2: near[0].y, color: 0xa78bfa, life: 1 });
-            this.damageEnemy(near[0], zapDmg);
-            zaps += 1;
+        for (let pIdx = 0; pIdx < pairs; pIdx++) {
+          const fDist = focalDist * (pIdx === 0 ? 1 : pIdx === 1 ? 0.68 : 1.28);
+          const fx = px + Math.cos(heading) * fDist;
+          const fy = py + Math.sin(heading) * fDist;
+          for (const side of [-1, 1]) {
+            const flankOff = (62 + pIdx * 18) * side;
+            const sx = px + nx * flankOff;
+            const sy = py + ny * flankOff;
+            const ang = Math.atan2(fy - sy, fx - sx);
+            this.fireVoltRailLine(sx, sy, ang, fDist * 1.45, baseDmg, {
+              width: 14,
+              color: 0xe879f9,
+            });
+          }
+          // Focal convergence intersection: 300% critical strike + plasma burn + Lv.2+ shock explosion & plasma scar!
+          const focalR = 62 * aoe;
+          this.addSpellFx('emp_grid', fx, fy, focalR, 0xe879f9, 0.42, heading);
+          this.events.emit({ type: 'shockwave', x: fx, y: fy, maxR: focalR * 1.25, color: 0xf0abfc });
+          for (const en of this.enemyHash.queryRadius(fx, fy, focalR)) {
+            if (en.hp <= 0) continue;
+            en.burnSec = Math.max(en.burnSec, 3.0);
+            en.burnDps = Math.max(en.burnDps, baseDmg * 0.4);
+            this.damageEnemy(en, baseDmg, { critBonus: 1, minCritMult: 3.0 });
+            this.applyStaticStack(en, baseDmg, 2);
+          }
+          if ((triLv >= 2 || evolved) && this.run.zones.filter((z) => z.kind === 'plasmaScar').length < 8) {
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'plasmaScar',
+              x: fx,
+              y: fy,
+              r: 48 * aoe,
+              poly: [],
+              life: 3.2,
+              maxLife: 3.2,
+              tickCd: 0.35,
+              dmg: baseDmg * 0.35,
+              color: 0xe879f9,
+            });
           }
         }
       }
     }
 
-    // Skill 5: Lock-On Ion Railgun (thick plasma beam with concentric barrel shock-rings!)
+    // 8. Solaris Orbital Mirror (Every 3.8s: 1->3 vertical hyper-lasers + 4 ground-sweeping beams, -35% armor & prismatic nova on kill!)
+    const mirLv = this.run.skills.volt_mirror;
+    if (mirLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_mirror');
+      this.cdVoltMirror -= dt;
+      if (this.cdVoltMirror <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 390).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          this.cdVoltMirror = (evolved ? 2.6 : 3.8) * cdr;
+          near.sort((a, b) => b.hp - a.hp);
+          const count = evolved ? 4 : Math.min(3, 1 + Math.floor(mirLv / 2));
+          const dmg = (evolved ? 38 : 16 + mirLv * 5) * mult;
+          for (let k = 0; k < Math.min(count, near.length); k++) {
+            const tgt = near[k];
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'solarisMirror',
+              x: tgt.x,
+              y: tgt.y,
+              r: (evolved ? 56 : 44) * aoe,
+              poly: [],
+              life: 1.5,
+              maxLife: 1.5,
+              tickCd: 0.25,
+              dmg,
+              color: 0xfde047,
+              targetEnemyId: tgt.id,
+              aimAngle: k * 0.8,
+              mirrorStripArmor: mirLv >= 2 || evolved,
+              mirrorNovaKill: mirLv >= 3 || evolved,
+            });
+          }
+        }
+      }
+    }
+
+    // ================= PILLAR 3: RAILGUNS & ELECTROMAGNETIC ARTILLERY (3) =================
+
+    // 9. Hyper-Velocity Railgun (2.2s->1.1s CD, halved in Overdrive! 0.35s sightline -> 1->3 screen-piercing shots + sonic booms!)
     const railLv = this.run.skills.volt_railgun;
     if (railLv > 0) {
       const evolved = this.run.evolvedSkills.includes('volt_railgun');
-      this.cdAux1 -= dt;
-      if (this.cdAux1 <= 0) {
-        this.cdAux1 = (evolved ? 1.35 : Math.max(1.8, 3.1 - railLv * 0.25)) * this.cdrMult();
-        const ang = this.run.player.heading;
-        const len = (evolved ? 460 : 340 + railLv * 22) * this.aoeMult();
-        const dmg = (evolved ? 50 : 22 + railLv * 7) * mult;
-        const offsets = evolved ? [-18, 18] : [0];
-        const nx = -Math.sin(ang);
-        const ny = Math.cos(ang);
-        for (const off of offsets) {
-          const sx = this.run.player.x + nx * off;
-          const sy = this.run.player.y + ny * off;
-          const ex = sx + Math.cos(ang) * len;
-          const ey = sy + Math.sin(ang) * len;
-          this.addSpellFx('rail_beam', sx, sy, evolved ? 22 : 15, 0x38bdf8, 0.36, ang, ex, ey);
-          this.run.arcs.push({ x1: sx, y1: sy, x2: ex, y2: ey, color: 0x38bdf8, life: 1.0, width: evolved ? 5.2 : 4.6 });
-          for (const en of this.run.enemies) {
-            if (en.hp > 0 && pointToSegmentDist(en.x, en.y, sx, sy, ex, ey) < en.r + (evolved ? 26 : 19)) {
-              this.damageEnemy(en, dmg);
-              this.applyStaticStack(en, dmg);
+      this.cdVoltRailgun -= dt;
+      if (this.cdVoltRailgun <= 0) {
+        this.cdVoltRailgun = (evolved ? 0.85 : Math.max(1.1, 2.2 - (railLv - 1) * 0.28)) * railCdr;
+        const near = this.enemyHash.queryRadius(px, py, 440).filter((e) => e.hp > 0);
+        near.sort((a, b) => b.hp - a.hp);
+        const aimAng = near.length > 0 ? Math.atan2(near[0].y - py, near[0].x - px) : this.run.player.heading;
+        const burst = evolved ? 4 : railLv >= 3 ? 3 : railLv >= 2 ? 2 : 1;
+        const dmg = (evolved ? 82 : 36 + railLv * 11) * mult;
+        const casts = this.consumeKineticOverload() ? 2 : 1;
+        for (let c = 0; c < casts; c++) {
+          const ang = aimAng + c * 0.08;
+          this.run.zones.push({
+            id: this.nextId++,
+            kind: 'railTelegraph',
+            x: px,
+            y: py,
+            x2: px + Math.cos(ang) * 560 * aoe,
+            y2: py + Math.sin(ang) * 560 * aoe,
+            r: evolved ? 22 : 16,
+            poly: [],
+            life: 0.35,
+            maxLife: 0.35,
+            tickCd: 99,
+            dmg,
+            color: 0x38bdf8,
+            aimAngle: ang,
+            railBurst: burst,
+            railSonicBoom: railLv >= 3 || evolved,
+          });
+        }
+      }
+    }
+
+    // 10. Gauss Coil-Barrage (Every 0.9s: 4->10 magnetized tungsten needles ricocheting homing off Prisms + +2% speed/hit!)
+    const gaussLv = this.run.skills.volt_gauss;
+    if (gaussLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_gauss');
+      this.cdVoltGauss -= dt;
+      if (this.cdVoltGauss <= 0) {
+        this.cdVoltGauss = (evolved ? 0.65 : 0.9) * railCdr;
+        const rounds = evolved ? 12 : Math.min(10, 4 + (gaussLv - 1) * 2);
+        const casts = this.consumeKineticOverload() ? 2 : 1;
+        const dmg = (evolved ? 22 : 9 + gaussLv * 3) * mult;
+        for (let c = 0; c < casts; c++) {
+          for (let r = 0; r < rounds; r++) {
+            this.voltGaussQueue.push({
+              delay: r * 0.045 + c * 0.02,
+              dmg,
+              explosive: (gaussLv >= 2 || evolved) && (r + 1) % 3 === 0,
+              grantsSpeed: gaussLv >= 3 || evolved,
+            });
+          }
+        }
+      }
+    }
+
+    // 11. Magnetar Lance (Every 3.2s: 1->3 magnetic harpoons yanking 200->320px inward for 0.6s -> guaranteed-crit mega-railgun!)
+    const magLv = this.run.skills.volt_magnetar;
+    if (magLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_magnetar');
+      this.cdVoltMagnetar -= dt;
+      if (this.cdVoltMagnetar <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 370).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          this.cdVoltMagnetar = (evolved ? 2.2 : 3.2) * railCdr;
+          const harpoons = evolved ? 4 : Math.min(3, 1 + Math.floor(magLv / 2));
+          const casts = this.consumeKineticOverload() ? 2 : 1;
+          const pullR = (evolved ? 340 : Math.min(320, 200 + (magLv - 1) * 30)) * aoe;
+          const dmg = (evolved ? 95 : 44 + magLv * 12) * mult;
+          for (let c = 0; c < casts; c++) {
+            for (let h = 0; h < harpoons; h++) {
+              const tgt = near[(h + c) % near.length];
+              this.addSpellFx('chain_hook', px, py, 14, 0xc084fc, 0.35, Math.atan2(tgt.y - py, tgt.x - px), tgt.x, tgt.y);
+              this.run.zones.push({
+                id: this.nextId++,
+                kind: 'magnetarPull',
+                x: tgt.x,
+                y: tgt.y,
+                r: pullR,
+                poly: [],
+                life: 0.6,
+                maxLife: 0.6,
+                tickCd: 99,
+                dmg,
+                color: 0xc084fc,
+                magnetarCrit: magLv >= 2 || evolved,
+              });
             }
           }
         }
       }
     }
 
-    // Skill 6: EMP Hex-Pulse (pulls crowds inward & blasts expanding hexagonal EMP grid!)
-    const novaLv = this.run.skills.volt_nova;
-    if (novaLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_nova');
-      this.cdAux2 -= dt;
-      if (this.cdAux2 <= 0) {
-        this.cdAux2 = (evolved ? 2.0 : Math.max(2.5, 4.1 - novaLv * 0.3)) * this.cdrMult();
-        const rad = (evolved ? 220 : 145 + novaLv * 14) * this.aoeMult();
-        const dmg = (evolved ? 38 : 16 + novaLv * 5) * mult;
-        this.addSpellFx('emp_grid', this.run.player.x, this.run.player.y, rad, 0xc084fc, 0.45, 0);
-        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
-          if (en.kind !== 'boss') {
-            const dx = this.run.player.x - en.x;
-            const dy = this.run.player.y - en.y;
-            const d = Math.hypot(dx, dy) || 1;
-            if (d > 56) {
-              en.x += (dx / d) * Math.min(d - 52, evolved ? 72 : 48);
-              en.y += (dy / d) * Math.min(d - 52, evolved ? 72 : 48);
-            }
-          }
-          this.run.arcs.push({ x1: this.run.player.x, y1: this.run.player.y, x2: en.x, y2: en.y, color: 0xc084fc, life: 0.9 });
-          this.damageEnemy(en, dmg);
-          this.applyStaticStack(en, dmg);
+    // ================= PILLAR 4: SUIT DEFENSE & OVERDRIVE SYSTEMS (3) =================
+
+    // 12. Faraday Cage Shield (Contact EMP pulse discharge if an enemy touches Volt while intact!)
+    const farLv = this.run.skills.volt_faraday;
+    if (farLv > 0 && this.run.faradayReady) {
+      const touching = this.enemyHash
+        .queryRadius(px, py, this.run.player.r + 24)
+        .some((en) => en.hp > 0 && Math.hypot(en.x - px, en.y - py) <= en.r + this.run.player.r + 6);
+      if (touching) {
+        const evolved = this.run.evolvedSkills.includes('volt_faraday');
+        this.run.faradayReady = false;
+        this.run.faradayCd = (evolved ? 2.5 : Math.max(3.5, 8.0 - (farLv - 1) * 1.1)) * cdr;
+        this.triggerFaradayEmp(px, py);
+      }
+    }
+
+    // 13. Arc-Blink Surge (Auto-triggers when 8+ enemies enter melee range -> 200px invuln blink + lightning fence + Prism!)
+    const blinkLv = this.run.skills.volt_blink;
+    if (blinkLv > 0 && this.run.blinkCd <= 0) {
+      const crowded = this.enemyHash.queryRadius(px, py, 120).filter((e) => e.hp > 0);
+      if (crowded.length >= 8) {
+        const evolved = this.run.evolvedSkills.includes('volt_blink');
+        this.run.blinkCd = (evolved ? 1.6 : Math.max(2.2, 4.5 - (blinkLv - 1) * 0.58)) * cdr;
+        const startX = px;
+        const startY = py;
+        const heading = this.run.player.heading;
+        const endX = startX + Math.cos(heading) * 200;
+        const endY = startY + Math.sin(heading) * 200;
+
+        this.run.player.x = endX;
+        this.run.player.y = endY;
+        this.lastKineticX = endX;
+        this.lastKineticY = endY;
+        this.run.player.invulnSec = Math.max(this.run.player.invulnSec, 0.5);
+        if (blinkLv >= 3 || evolved) {
+          this.run.blinkSpeedSec = 1.5;
         }
-      }
-    }
-
-    // Skill 7: Combat Drones (orbiting abyssal storm drones shooting plasma arcs!)
-    const droneLv = this.run.skills.volt_drones;
-    if (droneLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_drones');
-      this.run.orbitAngle += (evolved ? 3.8 : 2.5 + droneLv * 0.25) * dt;
-      this.cdAux3 -= dt;
-      if (this.cdAux3 <= 0) {
-        this.cdAux3 = (evolved ? 0.34 : Math.max(0.48, 0.92 - droneLv * 0.08)) * this.cdrMult();
-        const count = evolved ? 4 : Math.min(3, Math.ceil(droneLv / 2) + 1);
-        const orbitR = evolved ? 72 : 58;
-        const dmg = (evolved ? 20 : 9 + droneLv * 3.2) * mult;
-        for (let i = 0; i < count; i++) {
-          const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
-          const dx = this.run.player.x + Math.cos(a) * orbitR;
-          const dy = this.run.player.y + Math.sin(a) * orbitR;
-          const near = this.enemyHash.queryRadius(dx, dy, evolved ? 155 : 120);
-          if (near.length > 0) {
-            this.run.arcs.push({ x1: dx, y1: dy, x2: near[0].x, y2: near[0].y, color: 0x67e8f9, life: 0.85, width: 2.2 });
-            this.damageEnemy(near[0], dmg);
-            this.applyStaticStack(near[0], dmg);
-          }
+        if (blinkLv >= 2 || evolved) {
+          this.deployVoltPrism(startX, startY, Math.max(1, this.run.skills.volt_prism), this.run.evolvedSkills.includes('volt_prism'));
         }
+        // Leave lethal high-voltage lightning fence between start & end points!
+        this.run.zones.push({
+          id: this.nextId++,
+          kind: 'blinkFence',
+          x: startX,
+          y: startY,
+          x2: endX,
+          y2: endY,
+          r: 22 * aoe,
+          poly: [],
+          life: 4.0,
+          maxLife: 4.0,
+          tickCd: 0.24,
+          dmg: (evolved ? 38 : 16 + blinkLv * 5) * mult,
+          color: 0xa78bfa,
+        });
+        this.run.arcs.push({ x1: startX, y1: startY, x2: endX, y2: endY, color: 0xa78bfa, life: 1.0, width: 4.5 });
+        this.events.emit({ type: 'shockwave', x: endX, y: endY, maxR: 110, color: 0xa78bfa });
+        this.events.emit({ type: 'sfx', kind: 'electric' });
       }
     }
 
-    // Skill 8 (NEW): Laser Prism Turret (spinning dual/quad laser crystal turret!)
-    const prismLv = this.run.skills.volt_prism;
-    if (prismLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_prism');
-      this.cdAux4 -= dt;
-      if (this.cdAux4 <= 0) {
-        this.cdAux4 = (evolved ? 3.2 : Math.max(3.8, 5.8 - prismLv * 0.35)) * this.cdrMult();
-        this.spawnSummon('prism', this.run.player.x, this.run.player.y, (evolved ? 22 : 9 + prismLv * 3) * mult, 0x22d3ee, evolved ? 13 : 9.5, evolved);
+    // 14. Overclock Capacitor (Every 10s->6s: 3s->5s Overdrive — +4 Chain jumps, 2x Prism width, 1/2 Railgun CD & passive bolts!)
+    const overLv = this.run.skills.volt_overclock;
+    if (overLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('volt_overclock');
+      if (this.run.overdriveSec <= 0 && this.run.overdriveCd <= 0) {
+        const dur = evolved ? 6.0 : Math.min(5.0, 3.0 + (overLv - 1) * 0.5);
+        this.run.overdriveSec = dur;
+        this.run.overdriveCd = (evolved ? 4.8 : Math.max(6.0, 10.0 - (overLv - 1) * 1.0)) * cdr + dur;
+        this.addSpellFx('emp_grid', this.run.player.x, this.run.player.y, 130, 0xfde047, 0.42, 0);
+        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: 150, color: 0xfde047 });
       }
-    }
-
-    // Skill 9 (NEW): Arc Capacitors (blinking hexagonal voltaic mines exploding in 6-way EMP lightning!)
-    const mineLv = this.run.skills.volt_mines;
-    if (mineLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('volt_mines');
-      this.cdAux5 -= dt;
-      if (this.cdAux5 <= 0) {
-        this.cdAux5 = (evolved ? 1.15 : Math.max(1.5, 2.7 - mineLv * 0.22)) * this.cdrMult();
-        this.spawnSummon('arcMine', this.run.player.x, this.run.player.y, (evolved ? 42 : 18 + mineLv * 5.5) * mult, 0xe879f9, 14, evolved);
+      if (this.run.overdriveSec > 0 && (overLv >= 2 || evolved)) {
+        this.cdVoltOverdriveBolt -= dt;
+        if (this.cdVoltOverdriveBolt <= 0) {
+          this.cdVoltOverdriveBolt = 0.3;
+          this.fireVoltChainBolt(
+            4,
+            false,
+            false,
+            (evolved ? 26 : 12 + overLv * 3.5) * mult,
+            this.run.player.x,
+            this.run.player.y,
+            evolved,
+          );
+        }
       }
     }
   }
@@ -6329,7 +7063,7 @@ export class LumenWeaveEngine {
     const loopSkillLv =
       this.run.skills.kori_detonation +
       this.run.skills.mizu_nova +
-      this.run.skills.volt_cage +
+      this.run.skills.volt_magnetar +
       this.run.skills.noctis_recall +
       this.run.skills.sylva_tectonic +
       this.run.skills.aurelia_meteor;
@@ -6475,9 +7209,9 @@ export class LumenWeaveEngine {
         });
         this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 6);
       } else if (this.run.spiritId === 'volt') {
-        const evolved = this.run.evolvedSkills.includes('volt_cage');
-        const cageLv = this.run.skills.volt_cage;
-        const dur = evolved ? 4.4 : 3.0 + cageLv * 0.3;
+        const evolved = this.run.evolvedSkills.includes('volt_magnetar');
+        const magLv = this.run.skills.volt_magnetar;
+        const dur = evolved ? 4.4 : 3.0 + magLv * 0.3;
         this.addSpellFx('emp_grid', center.x, center.y, center.radius + 50, 0x22d3ee, 0.48, 0);
         this.run.zones.push({
           id: this.nextId++,
@@ -6489,10 +7223,10 @@ export class LumenWeaveEngine {
           life: dur,
           maxLife: dur,
           tickCd: evolved ? 0.16 : 0.25,
-          dmg: (13 + cageLv * 5) * this.damageMultiplier(),
+          dmg: (13 + magLv * 5) * this.damageMultiplier(),
           color: spirit.primaryColor,
         });
-        this.strikeSkyBolt(center.x, center.y, (18 + cageLv * 6) * this.damageMultiplier(), 0xe879f9);
+        this.strikeSkyBolt(center.x, center.y, (18 + magLv * 6) * this.damageMultiplier(), 0xe879f9);
       } else if (this.run.spiritId === 'noctis') {
         const evolved = this.run.evolvedSkills.includes('noctis_recall');
         const recLv = this.run.skills.noctis_recall;
@@ -6748,6 +7482,133 @@ export class LumenWeaveEngine {
             }
           }
         }
+      } else if (z.kind === 'stormCloud') {
+        // Volt Thunderhead Storm-Cloud: drifts toward densest nearby enemies, rains vertical bolts + shock patches & prism arcs!
+        const near = this.enemyHash.queryRadius(z.x, z.y, 260).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          const ang = Math.atan2(near[0].y - z.y, near[0].x - z.x);
+          z.vx = (z.vx ?? 0) + (Math.cos(ang) * 110 - (z.vx ?? 0)) * Math.min(1, dt * 3.5);
+          z.vy = (z.vy ?? 0) + (Math.sin(ang) * 110 - (z.vy ?? 0)) * Math.min(1, dt * 3.5);
+        }
+        z.x += (z.vx ?? 0) * dt;
+        z.y += (z.vy ?? 0) * dt;
+        if (z.tickCd <= 0) {
+          z.tickCd = z.scarCd ?? 0.35;
+          const under = this.enemyHash.queryRadius(z.x, z.y, z.r).filter((e) => e.hp > 0);
+          const tgt = under.length > 0 ? under[Math.floor(Math.random() * under.length)] : undefined;
+          const bx = tgt ? tgt.x : z.x + (Math.random() - 0.5) * z.r * 0.7;
+          const by = tgt ? tgt.y : z.y + (Math.random() - 0.5) * z.r * 0.7;
+          this.run.skyBolts.push({ x: bx, y: by, color: 0xa78bfa, life: 0.75 });
+          this.clearEnemyBulletsInRadius(bx, by, 54, 0xa78bfa);
+          for (const en of this.enemyHash.queryRadius(bx, by, 52 * this.aoeMult())) {
+            if (en.hp <= 0) continue;
+            this.damageEnemy(en, z.dmg);
+            this.applyStaticStack(en, z.dmg, 1);
+          }
+          if (this.run.zones.filter((zo) => zo.kind === 'shockPatch').length < 10) {
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'shockPatch',
+              x: bx,
+              y: by,
+              r: 36 * this.aoeMult(),
+              poly: [],
+              life: 2.2,
+              maxLife: 2.2,
+              tickCd: 0.35,
+              dmg: z.dmg * 0.32,
+              color: 0x38bdf8,
+            });
+          }
+          // Lv.3+: Automatically arcs lightning between Storm Cloud and nearby Laser Prisms!
+          if (z.stormArcPrisms) {
+            for (const pr of this.run.summons) {
+              if (pr.kind === 'prism' && Math.hypot(pr.x - z.x, pr.y - z.y) <= 270) {
+                this.run.arcs.push({ x1: z.x, y1: z.y, x2: pr.x, y2: pr.y, color: 0x67e8f9, life: 0.65, width: 3.0 });
+                for (const en of this.enemyHash.queryRadius((z.x + pr.x) * 0.5, (z.y + pr.y) * 0.5, 160)) {
+                  if (en.hp > 0 && pointToSegmentDist(en.x, en.y, z.x, z.y, pr.x, pr.y) <= en.r + 14) {
+                    this.damageEnemy(en, z.dmg * 0.7);
+                    this.applyStaticStack(en, z.dmg, 1);
+                  }
+                }
+              }
+            }
+          }
+        }
+      } else if (z.kind === 'solarisMirror') {
+        // Solaris Orbital Mirror: tracks highest-HP foe, channels vertical hyper-laser + 4 rotating ground beams!
+        if (z.targetEnemyId) {
+          const tgt = this.run.enemies.find((e) => e.id === z.targetEnemyId && e.hp > 0);
+          if (tgt) {
+            z.x += (tgt.x - z.x) * Math.min(1, dt * 7.5);
+            z.y += (tgt.y - z.y) * Math.min(1, dt * 7.5);
+          }
+        }
+        z.aimAngle = (z.aimAngle ?? 0) + dt * 2.1;
+        if (z.tickCd <= 0) {
+          z.tickCd = 0.25;
+          const aoe = this.aoeMult();
+          const overdriveW = this.run.overdriveSec > 0 ? 1.8 : 1.0;
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r)) {
+            if (en.hp <= 0) continue;
+            if (z.mirrorStripArmor) en.armorShredSec = Math.max(en.armorShredSec ?? 0, 3.0);
+            if (z.mirrorNovaKill) en.underMirrorSec = 1.0;
+            this.damageEnemy(en, z.dmg);
+            this.applyStaticStack(en, z.dmg, 1);
+          }
+          // 4 horizontal ground-sweeping beams refracted outward from the target's feet!
+          const beamLen = 195 * aoe;
+          for (let k = 0; k < 4; k++) {
+            const ba = (z.aimAngle ?? 0) + (Math.PI * 2 * k) / 4;
+            const ex = z.x + Math.cos(ba) * beamLen;
+            const ey = z.y + Math.sin(ba) * beamLen;
+            for (const en of this.enemyHash.queryRadius(z.x, z.y, beamLen + 16)) {
+              if (en.hp > 0 && pointToSegmentDist(en.x, en.y, z.x, z.y, ex, ey) <= en.r + 11 * overdriveW) {
+                if (z.mirrorStripArmor) en.armorShredSec = Math.max(en.armorShredSec ?? 0, 3.0);
+                if (z.mirrorNovaKill) en.underMirrorSec = 1.0;
+                this.damageEnemy(en, z.dmg * 0.65);
+                this.applyStaticStack(en, z.dmg, 1);
+              }
+            }
+          }
+        }
+      } else if (z.kind === 'magnetarPull') {
+        // Magnetar Lance: yanks enemies within 200->320px tightly inward for 0.6s before mega-railgun blast!
+        for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r)) {
+          if (en.hp <= 0) continue;
+          if (z.magnetarCrit) en.magnetarPulledSec = Math.max(en.magnetarPulledSec ?? 0, 0.9);
+          if (en.kind !== 'boss') {
+            const dx = z.x - en.x;
+            const dy = z.y - en.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 14) {
+              en.x += (dx / d) * 265 * dt;
+              en.y += (dy / d) * 265 * dt;
+            }
+          }
+        }
+      } else if (z.kind === 'railTelegraph') {
+        // Hyper-Velocity Railgun 0.35s targeting sightline anchored to Volt!
+        z.x = this.run.player.x;
+        z.y = this.run.player.y;
+        const ang = z.aimAngle ?? this.run.player.heading;
+        const len = 560 * this.aoeMult();
+        z.x2 = z.x + Math.cos(ang) * len;
+        z.y2 = z.y + Math.sin(ang) * len;
+      } else if (z.kind === 'ionTrail' || z.kind === 'blinkFence') {
+        // Ionized Railgun Trail & Arc-Blink Surge high-voltage lightning fence!
+        if (z.tickCd <= 0 && z.x2 !== undefined && z.y2 !== undefined) {
+          z.tickCd = 0.25;
+          const mx = (z.x + z.x2) * 0.5;
+          const my = (z.y + z.y2) * 0.5;
+          const halfLen = Math.hypot(z.x2 - z.x, z.y2 - z.y) * 0.5 + z.r + 18;
+          for (const en of this.enemyHash.queryRadius(mx, my, halfLen)) {
+            if (en.hp > 0 && pointToSegmentDist(en.x, en.y, z.x, z.y, z.x2, z.y2) <= en.r + z.r) {
+              this.damageEnemy(en, z.dmg);
+              this.applyStaticStack(en, z.dmg, 1);
+            }
+          }
+        }
       }
 
       if (
@@ -6757,6 +7618,12 @@ export class LumenWeaveEngine {
         z.kind !== 'prismWall' &&
         z.kind !== 'frostPatch' &&
         z.kind !== 'crevasseTelegraph' &&
+        z.kind !== 'stormCloud' &&
+        z.kind !== 'solarisMirror' &&
+        z.kind !== 'magnetarPull' &&
+        z.kind !== 'railTelegraph' &&
+        z.kind !== 'ionTrail' &&
+        z.kind !== 'blinkFence' &&
         z.kind !== 'volcanicTelegraph' &&
         z.kind !== 'mortarTelegraph' &&
         z.kind !== 'starfallBeacon' &&
@@ -6767,7 +7634,7 @@ export class LumenWeaveEngine {
             ? 0.5
             : z.kind === 'blizzard'
               ? 0.4
-              : z.kind === 'iceShards'
+              : z.kind === 'iceShards' || z.kind === 'shockPatch' || z.kind === 'plasmaScar'
                 ? 0.35
                 : z.kind === 'solarBeam'
                   ? 0.2
@@ -6815,6 +7682,18 @@ export class LumenWeaveEngine {
             this.damageEnemy(en, z.dmg);
             continue;
           }
+          if (z.kind === 'shockPatch') {
+            this.damageEnemy(en, z.dmg);
+            this.applyStaticStack(en, z.dmg, 1);
+            continue;
+          }
+          if (z.kind === 'plasmaScar') {
+            en.burnSec = Math.max(en.burnSec, 2.4);
+            en.burnDps = Math.max(en.burnDps, z.dmg * 0.5);
+            this.damageEnemy(en, z.dmg);
+            this.applyStaticStack(en, z.dmg, 1);
+            continue;
+          }
           this.damageEnemy(en, z.dmg, { fromConstruct: z.fromConstruct });
           if (z.kind === 'moltenCrater' || z.kind === 'tarPuddle' || z.kind === 'scorchedEarth') {
             en.burnSec = Math.max(en.burnSec, 2.4);
@@ -6844,6 +7723,40 @@ export class LumenWeaveEngine {
       }
 
       if (z.life <= 0) {
+        if (z.kind === 'railTelegraph') {
+          // Hyper-Velocity Railgun fires 1->3 screen-piercing supersonic slugs refracting 3x through Prisms!
+          this.run.zones.splice(i, 1);
+          const ang = z.aimAngle ?? this.run.player.heading;
+          const burst = z.railBurst ?? 1;
+          this.fireVoltRailLine(this.run.player.x, this.run.player.y, ang, 580 * this.aoeMult(), z.dmg, {
+            width: z.r,
+            color: 0x38bdf8,
+            leaveIonTrail: true,
+            sonicBoom: z.railSonicBoom,
+          });
+          for (let b = 1; b < burst; b++) {
+            this.voltRailBurstQueue.push({
+              delay: b * 0.11,
+              ang: ang + (b % 2 === 1 ? 0.035 : -0.035),
+              dmg: z.dmg * 0.85,
+              sonicBoom: Boolean(z.railSonicBoom),
+              width: z.r,
+            });
+          }
+          continue;
+        }
+        if (z.kind === 'magnetarPull') {
+          // Magnetar Lance follow-up mega-railgun blast straight through the compressed cluster!
+          this.run.zones.splice(i, 1);
+          const ang = Math.atan2(z.y - this.run.player.y, z.x - this.run.player.x);
+          this.fireVoltRailLine(this.run.player.x, this.run.player.y, ang, 560 * this.aoeMult(), z.dmg, {
+            width: 22,
+            color: 0xc084fc,
+            guaranteedCrit: z.magnetarCrit,
+            leaveIonTrail: true,
+          });
+          continue;
+        }
         if (z.kind === 'prismWall') {
           // Glacial Prism Wall expiry: Lv.2+ shatters into 24 outward Ice Splinters!
           this.run.zones.splice(i, 1);
@@ -7173,8 +8086,66 @@ export class LumenWeaveEngine {
         }
       }
 
+      // Volt Spark Surge: erratic ground-crawler directional zigs!
+      if (p.isVoltSpark) {
+        p.voltErraticTimer = (p.voltErraticTimer ?? 0.25) - dt;
+        if (p.voltErraticTimer <= 0) {
+          p.voltErraticTimer = 0.22 + Math.random() * 0.22;
+          const spd = Math.hypot(p.vx, p.vy) || 300;
+          const nextAng = p.heading + (Math.random() - 0.5) * 1.45;
+          p.vx = Math.cos(nextAng) * spd;
+          p.vy = Math.sin(nextAng) * spd;
+          p.heading = nextAng;
+        }
+      }
+
       p.x += p.vx * dt * projMoveScale;
       p.y += p.vy * dt * projMoveScale;
+
+      // Volt Prismatic Refraction for Projectiles: Spark Surge duplicates 2x & Gauss Needles ricochet homing off Laser Prisms!
+      if (p.friendly && (p.isVoltSpark || p.isGaussNeedle) && !p.refracted) {
+        for (const s of this.run.summons) {
+          if (s.kind !== 'prism') continue;
+          if (Math.hypot(p.x - s.x, p.y - s.y) <= s.r + p.r + 16) {
+            p.refracted = true;
+            p.dmg *= 1.25;
+            if (p.isVoltSpark && this.run.projectiles.length < 126) {
+              p.pierce = 99;
+              p.color = 0xfde047;
+              const spd = Math.hypot(p.vx, p.vy) || 320;
+              const a1 = p.heading + 0.35;
+              const a2 = p.heading - 0.35;
+              p.vx = Math.cos(a1) * spd;
+              p.vy = Math.sin(a1) * spd;
+              p.heading = a1;
+              this.run.projectiles.push({
+                ...p,
+                id: this.nextId++,
+                vx: Math.cos(a2) * spd,
+                vy: Math.sin(a2) * spd,
+                heading: a2,
+                pierce: 99,
+                refracted: true,
+                color: 0xfde047,
+              });
+              this.events.emit({ type: 'burst', x: s.x, y: s.y, color: 0xfde047, count: 6 });
+            } else if (p.isGaussNeedle) {
+              p.homing = true;
+              p.color = 0x67e8f9;
+              const near = this.enemyHash.queryRadius(s.x, s.y, 380).filter((e) => e.hp > 0);
+              if (near.length > 0) {
+                const na = Math.atan2(near[0].y - p.y, near[0].x - p.x);
+                const spd = Math.hypot(p.vx, p.vy) || 490;
+                p.vx = Math.cos(na) * spd;
+                p.vy = Math.sin(na) * spd;
+                p.heading = na;
+              }
+              this.events.emit({ type: 'burst', x: s.x, y: s.y, color: 0x67e8f9, count: 5 });
+            }
+            break;
+          }
+        }
+      }
 
       // Glacial Prism Wall 3x Refraction Synergy: Mizu's Glacial Lances & Ice Splinters passing through split 3x!
       if (p.friendly && p.canRefract && !p.refracted && this.run.projectiles.length < 122) {
@@ -7324,18 +8295,68 @@ export class LumenWeaveEngine {
         }
       }
 
-      // Special: Volt's Ball Lightning continuously radiates radial arcs!
+      // Special: Volt's Ball Lightning Singularity zaps every foe within 150px/0.25s, pulls light mobs & explodes into 8 sparks!
       if (p.style === 'plasma') {
-        p.zapCd = (p.zapCd ?? 0) - dt;
-        if (p.zapCd <= 0) {
-          p.zapCd = 0.24;
-          const zapped = this.enemyHash.queryRadius(p.x, p.y, p.r + 75).slice(0, 3);
-          for (const en of zapped) {
-            this.run.arcs.push({ x1: p.x, y1: p.y, x2: en.x, y2: en.y, color: 0x7dd3fc, life: 0.85 });
-            this.damageEnemy(en, p.dmg);
+        const zapR = 150 * this.aoeMult();
+        if (p.plasmaPull) {
+          for (const en of this.enemyHash.queryRadius(p.x, p.y, zapR)) {
+            if (en.hp <= 0 || en.kind === 'boss' || en.kind === 'beetle') continue;
+            const dx = p.x - en.x;
+            const dy = p.y - en.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 16) {
+              en.x += (dx / d) * 85 * dt;
+              en.y += (dy / d) * 85 * dt;
+            }
           }
         }
-        if (p.life <= 0) this.run.projectiles.splice(i, 1);
+        p.zapCd = (p.zapCd ?? 0) - dt;
+        if (p.zapCd <= 0) {
+          p.zapCd = 0.25;
+          const zapped = this.enemyHash.queryRadius(p.x, p.y, zapR);
+          for (const en of zapped) {
+            if (en.hp <= 0) continue;
+            this.run.arcs.push({ x1: p.x, y1: p.y, x2: en.x, y2: en.y, color: 0x7dd3fc, life: 0.7 });
+            this.damageEnemy(en, p.dmg);
+            this.applyStaticStack(en, p.dmg, 1);
+          }
+        }
+        if (p.life <= 0) {
+          const px0 = p.x;
+          const py0 = p.y;
+          const pDmg = p.dmg;
+          const explodeSparks = p.plasmaExplodeSparks;
+          this.run.projectiles.splice(i, 1);
+          if (explodeSparks) {
+            const sparksCount = this.run.evolvedSkills.includes('volt_plasma') ? 12 : 8;
+            const toSpawn = Math.min(sparksCount, Math.max(0, 128 - this.run.projectiles.length));
+            this.events.emit({ type: 'shockwave', x: px0, y: py0, maxR: 88, color: 0x7dd3fc });
+            for (let k = 0; k < toSpawn; k++) {
+              const a = (Math.PI * 2 * k) / Math.max(1, toSpawn);
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: px0,
+                y: py0,
+                vx: Math.cos(a) * 320,
+                vy: Math.sin(a) * 320,
+                r: 5,
+                dmg: pDmg * 0.9,
+                color: 0x38bdf8,
+                life: 1.6,
+                homing: false,
+                friendly: true,
+                pierce: 1,
+                bounces: 2,
+                screenBounce: true,
+                isVoltSpark: true,
+                canRefract: true,
+                voltErraticTimer: 0.25,
+                style: 'bolt',
+                heading: a,
+              });
+            }
+          }
+        }
         continue;
       }
 
@@ -7431,6 +8452,19 @@ export class LumenWeaveEngine {
             if (p.isIceSplinter && this.run.spiritId === 'mizu') {
               this.run.rimeFocus = Math.min(50, this.run.rimeFocus + 1);
               this.rimeFocusIdleSec = 0;
+            }
+            // Volt Spark Surge & Gauss Coil-Barrage Static Charge + +2% Move Speed stacks (up to +30%)!
+            if (p.isVoltSpark || p.isGaussNeedle) {
+              this.applyStaticStack(en, hitDmg, 1);
+            }
+            if (
+              p.isGaussNeedle &&
+              this.run.spiritId === 'volt' &&
+              (this.run.skills.volt_gauss >= 3 || this.run.evolvedSkills.includes('volt_gauss'))
+            ) {
+              const cap = this.run.evolvedSkills.includes('volt_gauss') ? 20 : 15;
+              this.run.gaussSpeedStacks = Math.min(cap, this.run.gaussSpeedStacks + 1);
+              this.run.gaussSpeedSec = 3.5;
             }
             // Glacial Lance: hitting a Frozen/Brittle enemy triggers an immediate Shatter burst even if target survives!
             if (isLanceShatterCrit && en.hp > 0) {
@@ -7684,6 +8718,25 @@ export class LumenWeaveEngine {
               break;
             }
           }
+        }
+        // Volt Faraday Cage Shield Lv.2+: reflects incoming hostile bullets back as chaining lightning bolts!
+        if (
+          !remove &&
+          this.run.spiritId === 'volt' &&
+          this.run.faradayReady &&
+          (this.run.skills.volt_faraday >= 2 || this.run.evolvedSkills.includes('volt_faraday')) &&
+          Math.hypot(p.x - this.run.player.x, p.y - this.run.player.y) < p.r + this.run.player.r + 24
+        ) {
+          this.events.emit({ type: 'burst', x: p.x, y: p.y, color: 0x22d3ee, count: 6 });
+          this.fireVoltChainBolt(
+            4,
+            false,
+            false,
+            (22 + this.run.skills.volt_faraday * 6) * this.damageMultiplier(),
+            p.x,
+            p.y,
+          );
+          remove = true;
         }
         if (
           !remove &&
@@ -8021,6 +9074,12 @@ export class LumenWeaveEngine {
       if (en.frozenSec && en.frozenSec > 0) en.frozenSec = Math.max(0, en.frozenSec - dt);
       if (en.brittleSec && en.brittleSec > 0) en.brittleSec = Math.max(0, en.brittleSec - dt);
       if (en.crevasseVulnSec && en.crevasseVulnSec > 0) en.crevasseVulnSec = Math.max(0, en.crevasseVulnSec - dt);
+      if (en.staticSec && en.staticSec > 0) {
+        en.staticSec = Math.max(0, en.staticSec - dt);
+        if (en.staticSec <= 0) en.staticStacks = 0;
+      }
+      if (en.underMirrorSec && en.underMirrorSec > 0) en.underMirrorSec = Math.max(0, en.underMirrorSec - dt);
+      if (en.magnetarPulledSec && en.magnetarPulledSec > 0) en.magnetarPulledSec = Math.max(0, en.magnetarPulledSec - dt);
       if (en.markSec && en.markSec > 0) {
         en.markSec = Math.max(0, en.markSec - dt);
         if (en.markSec <= 0) {
@@ -8766,6 +9825,7 @@ export class LumenWeaveEngine {
     opts?: {
       critBonus?: number;
       minCritMult?: number;
+      stunOnCritSec?: number;
       skipChainShare?: boolean;
       skipMarkHitCount?: boolean;
       ignoreDetonate?: boolean;
@@ -8871,6 +9931,9 @@ export class LumenWeaveEngine {
       en.kbVx = (kbDx / kbD) * kbStrength;
       en.kbVy = (kbDy / kbD) * kbStrength;
     }
+    if (isCrit && opts?.stunOnCritSec && en.hp > 0 && en.kind !== 'boss') {
+      en.stunSec = Math.max(en.stunSec ?? 0, opts.stunOnCritSec);
+    }
     if (isCrit && finalDmg >= 8) {
       this.events.emit({ type: 'crit_hit', x: en.x, y: en.y, dmg: Math.round(finalDmg) });
     }
@@ -8935,6 +9998,21 @@ export class LumenWeaveEngine {
           other.burnSec = Math.max(other.burnSec, 2.5);
           other.burnDps = Math.max(other.burnDps, blastDmg * 0.35);
           this.damageEnemy(other, blastDmg, { fromConstruct: true });
+        }
+      }
+    }
+
+    // Volt Solaris Orbital Mirror (Lv.3+/Evolved): enemies killed under the mirror erupt in a blinding Prismatic Nova!
+    if ((en.underMirrorSec ?? 0) > 0) {
+      en.underMirrorSec = 0;
+      const novaR = 115 * this.aoeMult();
+      this.addSpellFx('emp_grid', en.x, en.y, novaR, 0xfde047, 0.42, 0);
+      this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: novaR, color: 0xfde047 });
+      const novaDmg = (36 + this.run.skills.volt_mirror * 10) * this.damageMultiplier();
+      for (const other of this.enemyHash.queryRadius(en.x, en.y, novaR)) {
+        if (other.id !== en.id && other.hp > 0) {
+          this.damageEnemy(other, novaDmg);
+          this.applyStaticStack(other, novaDmg, 2);
         }
       }
     }
@@ -9188,6 +10266,18 @@ export class LumenWeaveEngine {
         this.damageEnemy(en, dmg);
         if (en.hp > 0) this.applyAureliaBurn(en, 5, dmg * 0.35);
       }
+      return;
+    }
+
+    // Volt Faraday Cage Shield: absorbs 1 hit cleanly & unleashes a stunning 360° EMP Shockwave!
+    if (this.run.spiritId === 'volt' && this.run.faradayReady) {
+      const farLv = Math.max(1, this.run.skills.volt_faraday);
+      const evolved = this.run.evolvedSkills.includes('volt_faraday');
+      this.run.faradayReady = false;
+      this.run.faradayCd = (evolved ? 2.5 : Math.max(3.5, 8.0 - (farLv - 1) * 1.1)) * this.cdrMult();
+      this.run.player.invulnSec = 0.55;
+      this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'substitute' });
+      this.triggerFaradayEmp(px, py);
       return;
     }
 

@@ -207,6 +207,19 @@ export function drawEnemy(
     fx.circle(en.x, en.y, en.r + 4).stroke({ color: 0x2dd4bf, width: 1.8, alpha: 0.82 });
   }
 
+  // Volt Electromancer status cues: Static Charge pips (1..5 -> Arc Discharge!) & Magnetar pull lock ring!
+  if ((en.staticStacks ?? 0) > 0) {
+    const stacks = Math.min(5, en.staticStacks ?? 0);
+    for (let s = 0; s < stacks; s++) {
+      const px = en.x - (stacks - 1) * 3.5 + s * 7;
+      const py = en.y - en.r - 15;
+      fx.circle(px, py, 2.2).fill({ color: stacks >= 4 ? 0xfde047 : 0x22d3ee, alpha: 0.96 });
+    }
+  }
+  if ((en.magnetarPulledSec ?? 0) > 0) {
+    fx.circle(en.x, en.y, en.r + 5).stroke({ color: 0xc084fc, width: 2.0, alpha: 0.85 });
+  }
+
   // Sleek ink-framed mini health bar only when wounded on tougher enemies
   if (en.hp < en.maxHp && en.maxHp >= 10) {
     const bw = Math.max(24, en.r * 1.95);

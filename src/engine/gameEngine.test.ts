@@ -54,13 +54,13 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, Noctis 14, Aurelia 13, Mizu 13, Volt 9) and Aurelia 4 draft cards', () => {
+  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, Noctis 14, Volt 14, Aurelia 13, Mizu 13) and Aurelia 4 draft cards', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
-    expect(Object.keys(SKILL_REGISTRY).length).toBe(84);
+    expect(Object.keys(SKILL_REGISTRY).length).toBe(89);
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
       const expected =
-        id === 'kori' ? 15 : id === 'sylva' || id === 'noctis' ? 14 : id === 'aurelia' || id === 'mizu' ? 13 : 9;
+        id === 'kori' ? 15 : id === 'sylva' || id === 'noctis' || id === 'volt' ? 14 : 13;
       expect(exclusive.length).toBe(expected);
     }
 
@@ -429,27 +429,27 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawShatter).toBe(true);
     expect(sawBlizzard).toBe(true);
 
-    // 6. Volt (Storm Artificer): Laser Prism + Arc Mines + Universal Build Keystones
+    // 6. Volt (Electromancer): Refraction Prism Node + Thunderhead Storm-Cloud + Universal Build Keystones
     const volt = engine.startRun('volt');
     volt.player.hp = 999;
     volt.player.maxHp = 999;
     volt.skills.volt_prism = 2;
-    volt.skills.volt_mines = 2;
+    volt.skills.volt_storm = 2;
     volt.skills.arcaneHaste = 3;
     volt.skills.titanReach = 2;
     volt.skills.reaperCrit = 2;
     let sawPrism = false;
-    let sawMine = false;
+    let sawStorm = false;
     for (let i = 0; i < 70; i++) {
       if (volt.phase === 'draft' && volt.draftChoices.length > 0) {
         engine.pickDraftChoice(volt.draftChoices[0].skillId);
       }
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
       if (volt.summons.some((s) => s.kind === 'prism')) sawPrism = true;
-      if (volt.summons.some((s) => s.kind === 'arcMine')) sawMine = true;
+      if (volt.zones.some((z) => z.kind === 'stormCloud')) sawStorm = true;
     }
     expect(sawPrism).toBe(true);
-    expect(sawMine).toBe(true);
+    expect(sawStorm).toBe(true);
   });
 
   it('starts calm and readable at 0:00 and progressively escalates HP, speed & damage over time', () => {
@@ -1618,5 +1618,254 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawCrevasseVuln).toBe(true);
     expect(sawRimeFocus).toBe(true);
     expect(sawAvalancheComet).toBe(true);
+  });
+
+  it('runs Volt 14-skill Electromancer kit (Conductive Overload, Prismatic Refraction 3x Split, Kinetic Capacitor, Storm Clouds, Lenses, Solaris Mirror, Railgun, Gauss, Magnetar, Faraday, Arc-Blink & Overdrive)', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(6000));
+    const volt = engine.startRun('volt');
+    volt.player.hp = 1200;
+    volt.player.maxHp = 1200;
+
+    // Equip all 14 Volt skills across Arcs (4), Prisms (4), Railguns (3) & Overdrive (3)
+    volt.skills.volt_chain = 3;
+    volt.skills.volt_plasma = 3;
+    volt.skills.volt_storm = 3;
+    volt.skills.volt_spark = 3;
+    volt.skills.volt_prism = 3;
+    volt.skills.volt_lenses = 3;
+    volt.skills.volt_tribeam = 3;
+    volt.skills.volt_mirror = 3;
+    volt.skills.volt_railgun = 3;
+    volt.skills.volt_gauss = 3;
+    volt.skills.volt_magnetar = 3;
+    volt.skills.volt_faraday = 3;
+    volt.skills.volt_blink = 3;
+    volt.skills.volt_overclock = 3;
+
+    // Spawn sturdy enemies in front & around Volt
+    volt.enemies = [];
+    for (let k = 0; k < 7; k++) {
+      const a = (Math.PI * 2 * k) / 7;
+      volt.enemies.push({
+        id: 12000 + k,
+        kind: k === 0 ? 'beetle' : 'moth',
+        animPhase: 0,
+        kbVx: 0,
+        kbVy: 0,
+        x: Math.cos(a) * 140,
+        y: Math.sin(a) * 140,
+        vx: 0,
+        vy: 0,
+        r: k === 0 ? 17 : 12,
+        hp: 5000,
+        maxHp: 5000,
+        speed: 0,
+        color: 0x22d3ee,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 10,
+        shootCd: 5,
+      });
+    }
+
+    let sawKineticGain = false;
+    let sawOverdrive = false;
+    let sawStormCloud = false;
+    let sawSpark = false;
+    let sawPlasma = false;
+    let sawPrism = false;
+    let sawPrismTripwire = false;
+    let sawLensSweep = false;
+    let sawPlasmaScar = false;
+    let sawSolarisMirror = false;
+    let sawRailTelegraph = false;
+    let sawIonTrail = false;
+    let sawGaussNeedle = false;
+    let sawMagnetarPull = false;
+    let sawArmorStrip = false;
+
+    for (let i = 0; i < 120; i++) {
+      if (volt.phase === 'draft' && volt.draftChoices.length > 0) {
+        engine.pickDraftChoice(volt.draftChoices[0].skillId);
+      }
+      if (volt.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: true, dx: i % 40 < 20 ? 1 : -1, dy: 0 });
+      if (volt.kineticCharge > 10) sawKineticGain = true;
+      if (volt.overdriveSec > 0) sawOverdrive = true;
+      if (volt.zones.some((z) => z.kind === 'stormCloud')) sawStormCloud = true;
+      if (volt.projectiles.some((p) => p.isVoltSpark)) sawSpark = true;
+      if (volt.projectiles.some((p) => p.style === 'plasma')) sawPlasma = true;
+      if (volt.summons.some((s) => s.kind === 'prism')) sawPrism = true;
+      if (volt.conduitLinks.some((l) => l.kind === 'prismTripwire')) sawPrismTripwire = true;
+      if (volt.voltLensSweepSec > 0) sawLensSweep = true;
+      if (volt.zones.some((z) => z.kind === 'plasmaScar')) sawPlasmaScar = true;
+      if (volt.zones.some((z) => z.kind === 'solarisMirror')) sawSolarisMirror = true;
+      if (volt.zones.some((z) => z.kind === 'railTelegraph')) sawRailTelegraph = true;
+      if (volt.zones.some((z) => z.kind === 'ionTrail')) sawIonTrail = true;
+      if (volt.projectiles.some((p) => p.isGaussNeedle)) sawGaussNeedle = true;
+      if (volt.zones.some((z) => z.kind === 'magnetarPull')) sawMagnetarPull = true;
+      if (volt.enemies.some((e) => (e.armorShredSec ?? 0) > 0)) sawArmorStrip = true;
+    }
+
+    // Verify Prismatic Refraction 3x Railgun Beam Split + 2x Spark Duplication + Gauss Homing Ricochet directly!
+    volt.summons = [
+      {
+        id: 12500,
+        kind: 'prism',
+        x: volt.player.x + 80,
+        y: volt.player.y,
+        aimAngle: 0,
+        life: 8,
+        maxLife: 8,
+        cd: 1,
+        dmg: 20,
+        r: 16,
+        color: 0x67e8f9,
+        overchargedSec: 0,
+        recoil: 0,
+      },
+    ];
+    volt.spellFx = [];
+    volt.zones.push({
+      id: 12501,
+      kind: 'railTelegraph',
+      x: volt.player.x,
+      y: volt.player.y,
+      x2: volt.player.x + 500,
+      y2: volt.player.y,
+      r: 18,
+      poly: [],
+      life: 0.01,
+      maxLife: 0.35,
+      tickCd: 99,
+      dmg: 60,
+      color: 0x38bdf8,
+      aimAngle: 0,
+      railBurst: 1,
+      railSonicBoom: true,
+    });
+    volt.projectiles = [
+      {
+        id: 12502,
+        x: volt.player.x + 76,
+        y: volt.player.y,
+        vx: 300,
+        vy: 0,
+        r: 5.5,
+        dmg: 20,
+        color: 0x38bdf8,
+        life: 2,
+        homing: false,
+        friendly: true,
+        pierce: 1,
+        isVoltSpark: true,
+        canRefract: true,
+        style: 'bolt',
+        heading: 0,
+      },
+      {
+        id: 12503,
+        x: volt.player.x + 76,
+        y: volt.player.y,
+        vx: 450,
+        vy: 0,
+        r: 5,
+        dmg: 20,
+        color: 0x60a5fa,
+        life: 1.5,
+        homing: false,
+        friendly: true,
+        pierce: 0,
+        isGaussNeedle: true,
+        canRefract: true,
+        style: 'needle',
+        heading: 0,
+      },
+    ];
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    // 1 initial rail beam + 3 refracted diverging beams = >= 4 rail_beam spellFx!
+    expect(volt.spellFx.filter((fx) => fx.kind === 'rail_beam').length).toBeGreaterThanOrEqual(4);
+    expect(volt.projectiles.filter((p) => p.isVoltSpark && p.refracted).length).toBeGreaterThanOrEqual(2);
+    expect(volt.projectiles.some((p) => p.isGaussNeedle && p.refracted && p.homing)).toBe(true);
+
+    // Verify Faraday Cage Shield reflects incoming hostile bullet as chain lightning without breaking!
+    volt.faradayReady = true;
+    volt.faradayCd = 0;
+    volt.projectiles = [
+      {
+        id: 12510,
+        x: volt.player.x + 16,
+        y: volt.player.y,
+        vx: -120,
+        vy: 0,
+        r: 6,
+        dmg: 15,
+        color: 0xfb7185,
+        life: 2,
+        homing: false,
+        friendly: false,
+        pierce: 0,
+        style: 'bossOrb',
+        heading: Math.PI,
+      },
+    ];
+    const hpBeforeBullet = volt.player.hp;
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(volt.player.hp).toBe(hpBeforeBullet);
+    expect(volt.projectiles.some((p) => !p.friendly)).toBe(false);
+
+    // Verify Arc-Blink Surge triggers when 8+ enemies crowd Volt, blinking ~200px & leaving a blinkFence!
+    volt.blinkCd = 0;
+    volt.player.heading = 0;
+    const preBlinkX = volt.player.x;
+    for (let c = 0; c < 9; c++) {
+      const a = (Math.PI * 2 * c) / 9;
+      volt.enemies.push({
+        id: 12600 + c,
+        kind: 'moth',
+        animPhase: 0,
+        kbVx: 0,
+        kbVy: 0,
+        x: volt.player.x + Math.cos(a) * 55,
+        y: volt.player.y + Math.sin(a) * 55,
+        vx: 0,
+        vy: 0,
+        r: 12,
+        hp: 400,
+        maxHp: 400,
+        speed: 0,
+        color: 0x22d3ee,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 6,
+        shootCd: 5,
+      });
+    }
+    engine.tick(0.02, { active: false, dx: 0, dy: 0 });
+    expect(Math.abs(volt.player.x - preBlinkX)).toBeGreaterThan(170);
+    expect(volt.zones.some((z) => z.kind === 'blinkFence')).toBe(true);
+    expect(volt.blinkSpeedSec).toBeGreaterThan(1.0);
+
+    expect(sawKineticGain).toBe(true);
+    expect(sawOverdrive).toBe(true);
+    expect(sawStormCloud).toBe(true);
+    expect(sawSpark).toBe(true);
+    expect(sawPlasma).toBe(true);
+    expect(sawPrism).toBe(true);
+    expect(sawPrismTripwire).toBe(true);
+    expect(sawLensSweep).toBe(true);
+    expect(sawPlasmaScar).toBe(true);
+    expect(sawSolarisMirror).toBe(true);
+    expect(sawRailTelegraph).toBe(true);
+    expect(sawIonTrail).toBe(true);
+    expect(sawGaussNeedle).toBe(true);
+    expect(sawMagnetarPull).toBe(true);
+    expect(sawArmorStrip).toBe(true);
   });
 });

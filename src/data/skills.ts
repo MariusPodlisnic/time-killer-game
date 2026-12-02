@@ -1106,132 +1106,223 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         : `Triggers every ${Math.max(4, 8 - lv)}th Shatter, calls up to 3 comets & makes splinters home onto survivors!`,
   },
 
-  // ======================== 6. VOLT — STORM ARTIFICER (9) ========================
+  // ======================== 6. VOLT — ELECTROMANCER / ARC-TECH ARTILLERIST (14) ========================
+  // Pillar 1: Automated Chaining Lightning (Arcs — 4)
   volt_chain: {
     id: 'volt_chain',
     spiritId: 'volt',
-    name: 'Chain Lightning',
-    tag: 'SHOCK',
+    category: 'Arcs',
+    name: 'Arc-Chain Bolt',
+    tag: 'STRIKE',
     color: '#22d3ee',
     maxLevel: 5,
     evolutionName: 'Tempest Matrix',
-    evolutionDesc: 'Awakened: Blinding high-voltage arcs leap across 10 foes triggering nonstop EMP Overload!',
+    evolutionDesc: 'Awakened: Forking 14-jump hyper-arcs shred bosses with +20% unused-bounce bonus & guaranteed crit stuns!',
     describe: (lv) =>
       lv === 0
-        ? 'Fires crackling forked lightning across nearby shadows applying Static Charge stacks.'
-        : `+1 chain bounce (${lv + 4} targets) with faster high-voltage recharge.`,
-  },
-  volt_pylons: {
-    id: 'volt_pylons',
-    spiritId: 'volt',
-    name: 'Tesla Fence Grid',
-    tag: 'FENCE',
-    color: '#a78bfa',
-    maxLevel: 5,
-    evolutionName: 'Plasma Web',
-    evolutionDesc: 'Awakened: Deploys energized Tesla Towers linked by scorching electric laser fences!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Plants floating Tesla Pylons linked together by live electric fences slicing crossing foes!'
-        : `More simultaneous Tesla Pylons with longer fence reach & damage (Lv.${lv + 1}).`,
-  },
-  volt_railgun: {
-    id: 'volt_railgun',
-    spiritId: 'volt',
-    name: 'Lock-On Railgun',
-    tag: 'BEAM',
-    color: '#38bdf8',
-    maxLevel: 5,
-    evolutionName: 'Hyperion Twin-Rail',
-    evolutionDesc: 'Awakened: Fires colossal twin parallel Ion Railbeams with barrel shock-rings!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Fires a thick screen-piercing Ion Railgun plasma beam with concentric barrel shock-rings!'
-        : `Wider, deadlier Ion Railbeams with faster capacitor recharge (Lv.${lv + 1}).`,
-  },
-  volt_prism: {
-    id: 'volt_prism',
-    spiritId: 'volt',
-    name: 'Laser Prism Turret',
-    tag: 'TURRET',
-    color: '#67e8f9',
-    maxLevel: 5,
-    evolutionName: 'Hyper-Prism Array',
-    evolutionDesc: 'Awakened: Deploys spinning 4-beam crystal laser turrets slicing 360° across the arena!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Deploys a spinning crystal turret that sweeps twin 360° cyan laser beams through packs!'
-        : `More Laser Prisms with longer beam reach & faster rotation (Lv.${lv + 1}).`,
-  },
-  volt_mines: {
-    id: 'volt_mines',
-    spiritId: 'volt',
-    name: 'Arc Capacitors',
-    tag: 'MINE',
-    color: '#e879f9',
-    maxLevel: 5,
-    evolutionName: 'Voltaic Minefield',
-    evolutionDesc: 'Awakened: Drops blinking hex-capacitors exploding in 6-way EMP lightning spokes!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Drops blinking hexagonal voltaic proximity mines that detonate in radial EMP lightning!'
-        : `More active Arc Capacitors with heavier EMP blast radius (Lv.${lv + 1}).`,
+        ? 'Every 1.2s fires jagged lightning jumping 4 foes (+15% dmg per unused bounce) prioritizing Static targets.'
+        : `Up to ${Math.min(12, 4 + lv * 2)} jumps, forks into 2 chains every 3rd jump & stuns 0.2s on crits!`,
   },
   volt_plasma: {
     id: 'volt_plasma',
     spiritId: 'volt',
-    name: 'Supercell Orb',
+    category: 'Arcs',
+    name: 'Ball Lightning Singularity',
     tag: 'ORB',
     color: '#7dd3fc',
     maxLevel: 5,
     evolutionName: 'Ion Singularity',
-    evolutionDesc: 'Awakened: Fires giant slow-drifting Storm Spheres radiating continuous chain-lightning!',
+    evolutionDesc: 'Awakened: Launches 4 magnetic plasma singularities pulling hordes & bursting into 12 sparks!',
     describe: (lv) =>
       lv === 0
-        ? 'Launches slow drifting Plasma Spheres that continuously zap every shadow in radius.'
-        : `Larger Supercell Orbs firing faster radial arcs (Lv.${lv + 1}).`,
+        ? 'Every 2.6s launches a slow plasma sphere (3.5s) zapping every enemy within 150px every 0.25s.'
+        : `Fires ${lv >= 2 ? 3 : 2} spheres pulling light foes inward & detonating into 8 sparks on expiry!`,
   },
-  volt_nova: {
-    id: 'volt_nova',
+  volt_storm: {
+    id: 'volt_storm',
     spiritId: 'volt',
-    name: 'EMP Hex-Pulse',
-    tag: 'EMP',
-    color: '#c084fc',
+    category: 'Arcs',
+    name: 'Thunderhead Storm-Cloud',
+    tag: 'ZONE',
+    color: '#a78bfa',
     maxLevel: 5,
-    evolutionName: 'Singularity Coil',
-    evolutionDesc: 'Awakened: Massive electromagnetic pulses yank waves inward & fry them in EMP grids!',
+    evolutionName: 'Supercell Cataclysm',
+    evolutionDesc: 'Awakened: 4 tracking supercells rain nonstop 0.12s bolts & bridge high-voltage arcs to every Prism!',
     describe: (lv) =>
       lv === 0
-        ? 'Pulls shadows inward and erupts a sharp hexagonal cyan EMP shock-grid!'
-        : `Wider pull radius, stronger EMP grid blast & faster cadence (Lv.${lv + 1}).`,
+        ? 'Every 4.0s summons a tracking storm cloud (4.0s) striking foes with bolts & electrified patches.'
+        : `Up to ${Math.min(3, 1 + Math.floor((lv + 1) / 2))} clouds, faster bolts (0.15s) & auto-arcs into nearby Laser Prisms!`,
   },
-  volt_drones: {
-    id: 'volt_drones',
+  volt_spark: {
+    id: 'volt_spark',
     spiritId: 'volt',
-    name: 'Combat Drones',
-    tag: 'DRONE',
-    color: '#22d3ee',
+    category: 'Arcs',
+    name: 'Spark Surge',
+    tag: 'VOLLEY',
+    color: '#38bdf8',
     maxLevel: 5,
-    evolutionName: 'Overclocked Swarm',
-    evolutionDesc: 'Awakened: 4 hyperactive abyssal plasma drones orbit Volt zapping nearby foes nonstop!',
+    evolutionName: 'Voltaic Deluge',
+    evolutionDesc: 'Awakened: 20 hyper-skittering ground sparks duplicate endlessly through Laser Prisms!',
     describe: (lv) =>
       lv === 0
-        ? 'Deploys orbiting abyssal Combat Drones that automatically zap passing enemies!'
-        : `Extra Combat Drones with faster zap rate & lightning reach (Lv.${lv + 1}).`,
+        ? 'Every 1.8s releases 5 erratic screen-bouncing sparks that duplicate 2x through Laser Prisms!'
+        : `Releases ${Math.min(16, 5 + lv * 3)} sparks lasting up to 4.5s & supercharging through Laser Prisms!`,
   },
-  volt_cage: {
-    id: 'volt_cage',
+
+  // Pillar 2: Automated Laser Prisms & Geometric Beams (Prisms — 4)
+  volt_prism: {
+    id: 'volt_prism',
     spiritId: 'volt',
-    name: 'Ion Cataclysm',
-    tag: 'LOOP',
+    category: 'Prisms',
+    name: 'Refraction Prism Node',
+    tag: 'TURRET',
+    color: '#67e8f9',
+    maxLevel: 5,
+    evolutionName: 'Hyper-Prism Array',
+    evolutionDesc: 'Awakened: 7 linked crystal prisms form a blazing laser tripwire web refracting every beam 3x!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Deploys floating Laser Prisms (max 4) firing lasers & splitting Railguns/Sparks into 3 beams (+25% dmg)!'
+        : `Up to ${Math.min(6, 4 + Math.floor((lv + 1) / 2))} nodes linked by 340px laser tripwires + 3-Static expiry flash!`,
+  },
+  volt_lenses: {
+    id: 'volt_lenses',
+    spiritId: 'volt',
+    category: 'Prisms',
+    name: 'Orbital Laser-Lens Array',
+    tag: 'ORBIT',
+    color: '#2dd4bf',
+    maxLevel: 5,
+    evolutionName: 'Prismatic Halo Star',
+    evolutionDesc: 'Awakened: 6 hyper-speed orbital lenses weave a blazing geometric laser star slicing everything!',
+    describe: (lv) =>
+      lv === 0
+        ? '2 orbiting lenses sweep continuous 60° outward laser beams every 1.5s.'
+        : `${Math.min(5, 2 + lv)} lenses, +40% spin speed & interlocking cross-beams forming a laser star!`,
+  },
+  volt_tribeam: {
+    id: 'volt_tribeam',
+    spiritId: 'volt',
+    category: 'Prisms',
+    name: 'Tri-Beam Convergence',
+    tag: 'BEAM',
     color: '#e879f9',
     maxLevel: 5,
-    evolutionName: 'Storm Sovereign',
-    evolutionDesc: 'Awakened: Loop-Snaps electrify Thunder Cages calling down relentless Sky-Bolts!',
+    evolutionName: 'Prismatic Death-X',
+    evolutionDesc: 'Awakened: 6 intersecting plasma beams sear burning ground scars & chain-explode focal points!',
     describe: (lv) =>
       lv === 0
-        ? 'Charges Volt’s ribbon & Thunder Cage loops with falling Sky-Bolts & EMP surges.'
-        : `Longer Thunder Cages, stronger ribbon arcs & extra Sky-Bolts (Lv.${lv + 1}).`,
+        ? 'Every 2.4s twin flank lasers intersect 250px ahead for 300% focal crit & plasma burn!'
+        : `Fires ${lv >= 2 ? 4 : 2} double-X beams leaving plasma scars & triggering shock blasts at intersections!`,
+  },
+  volt_mirror: {
+    id: 'volt_mirror',
+    spiritId: 'volt',
+    category: 'Prisms',
+    name: 'Solaris Orbital Mirror',
+    tag: 'BEAM',
+    color: '#fde047',
+    maxLevel: 5,
+    evolutionName: 'Helios Refraction Array',
+    evolutionDesc: 'Awakened: 4 orbital mirrors melt 45% armor & detonate every kill in blinding prismatic novas!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Anchors an orbital prism above the highest-HP foe channeling a hyper-laser + 4 ground-sweeping beams!'
+        : `Deploys up to ${Math.min(3, 1 + Math.floor((lv + 1) / 2))} mirrors, strips 35% armor & erupts kills in prismatic novas!`,
+  },
+
+  // Pillar 3: Automated Railguns & Electromagnetic Artillery (Railguns — 3)
+  volt_railgun: {
+    id: 'volt_railgun',
+    spiritId: 'volt',
+    category: 'Railguns',
+    name: 'Hyper-Velocity Railgun',
+    tag: 'BEAM',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Hyperion Rail-Volley',
+    evolutionDesc: 'Awakened: 4-round hypersonic railgun salvos refract 3x through Prisms with cascading sonic booms!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.2s projects a 0.35s sightline & fires a screen-piercing rail slug that vaporizes bullets & refracts 3x!'
+        : `Faster CD (1.1s), ${lv >= 2 ? 3 : 2}-round rapid burst & sonic-boom shockwaves on every enemy pierced!`,
+  },
+  volt_gauss: {
+    id: 'volt_gauss',
+    spiritId: 'volt',
+    category: 'Railguns',
+    name: 'Gauss Coil-Barrage',
+    tag: 'VOLLEY',
+    color: '#60a5fa',
+    maxLevel: 5,
+    evolutionName: 'Hyper-Gauss Accelerator',
+    evolutionDesc: 'Awakened: 12 magnetized tungsten needles per burst with explosive plasma rounds & +40% top speed!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 0.9s fires 4 magnetized tungsten needles that ricochet homing off Laser Prisms!'
+        : `Fires ${Math.min(10, 4 + lv * 2)} needles, explosive plasma every 3rd shot & +2% move speed/hit (up to +30%)!`,
+  },
+  volt_magnetar: {
+    id: 'volt_magnetar',
+    spiritId: 'volt',
+    category: 'Railguns',
+    name: 'Magnetar Lance',
+    tag: 'LOOP',
+    color: '#c084fc',
+    maxLevel: 5,
+    evolutionName: 'Singularity Rail-Cannon',
+    evolutionDesc: 'Awakened: 4 magnetic harpoons crush entire screens together for guaranteed-crit mega-rail blasts!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Fires a magnetic harpoon yanking foes within 200px tightly inward (0.6s) then blasts a mega-railgun through!'
+        : `Up to ${Math.min(3, 1 + Math.floor((lv + 1) / 2))} harpoons, 320px pull & guaranteed critical hits on pulled foes!`,
+  },
+
+  // Pillar 4: Automated Suit Defense & Overdrive Systems (Overdrive — 3)
+  volt_faraday: {
+    id: 'volt_faraday',
+    spiritId: 'volt',
+    category: 'Overdrive',
+    name: 'Faraday Cage Shield',
+    tag: 'SHIELD',
+    color: '#22d3ee',
+    maxLevel: 5,
+    evolutionName: 'Aegis Tesla Barrier',
+    evolutionDesc: 'Awakened: 2.5s EMP shield reflects bullets as chaining lightning & grants +25% cooldown speed!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Electromagnetic barrier (8.0s CD) absorbing 1 hit & emitting a 0.8s stunning 360° EMP shockwave!'
+        : `Recharges faster (down to 3.5s), reflects enemy bullets as chain lightning & grants +15% CDR intact!`,
+  },
+  volt_blink: {
+    id: 'volt_blink',
+    spiritId: 'volt',
+    category: 'Overdrive',
+    name: 'Arc-Blink Surge',
+    tag: 'DEFENSE',
+    color: '#a78bfa',
+    maxLevel: 5,
+    evolutionName: 'Flash-Circuit Phase',
+    evolutionDesc: 'Awakened: 1.6s emergency arc-blink drops a Refraction Prism, lethal fence & +55% phase haste!',
+    describe: (lv) =>
+      lv === 0
+        ? 'When 8+ foes crowd you (4.5s CD), blinks 200px invulnerably leaving a lethal high-voltage lightning fence!'
+        : `Faster CD (2.2s), drops a Laser Prism at start point & grants +40% move speed for 1.5s!`,
+  },
+  volt_overclock: {
+    id: 'volt_overclock',
+    spiritId: 'volt',
+    category: 'Overdrive',
+    name: 'Overclock Capacitor',
+    tag: 'AURA',
+    color: '#fde047',
+    maxLevel: 5,
+    evolutionName: 'Perpetual Hyper-Core',
+    evolutionDesc: 'Awakened: 6.0s Overdrive every 4.8s with nonstop passive chain lightning & half-CD railguns!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 10s enters 3.0s Overdrive: +4 Chain jumps, 2x Prism beam width & half Railgun cooldowns!'
+        : `Lasts up to 5.0s every 6.0s & passively emits auto-targeting chain lightning every 0.3s!`,
   },
 
   // ======================== UNIVERSAL BUILD KEYSTONES (6) ========================
