@@ -402,6 +402,121 @@ export function drawAbilityZones(
         width: 1.6,
         alpha: a * 0.55,
       });
+    } else if (z.kind === 'moltenGround') {
+      // Aurelia Scorched Earth: bubbling Molten Ground lava pool (+25% Meteor crit!)
+      const pulse = 0.72 + Math.abs(Math.sin(time * 5 + z.id)) * 0.28;
+      addGlow(z.x, z.y, z.r * 1.15, 0xf97316, a * 0.34 * pulse);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x431407, alpha: a * 0.38 })
+        .stroke({ color: 0xf97316, width: 2.2, alpha: a * 0.8 });
+      zoneG.circle(z.x, z.y, z.r * 0.52).fill({ color: 0xf59e0b, alpha: a * 0.26 * pulse });
+    } else if (z.kind === 'meteorRune') {
+      // Cataclysmic Meteor 0.75s glowing solar rune circle!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      addGlow(z.x, z.y, z.r * 1.15, 0xfbbf24, 0.28 + prog * 0.5);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0xf97316, alpha: 0.1 + prog * 0.24 })
+        .stroke({ color: 0xfde047, width: 2.4, alpha: 0.92 });
+      fxG.circle(z.x, z.y, Math.max(6, z.r * prog)).stroke({ color: 0xffffff, width: 2.4, alpha: 0.95 });
+      for (let k = 0; k < 6; k++) {
+        const ang = time * 2.5 + (Math.PI * 2 * k) / 6;
+        fxG
+          .moveTo(z.x + Math.cos(ang) * z.r * 0.4, z.y + Math.sin(ang) * z.r * 0.4)
+          .lineTo(z.x + Math.cos(ang) * z.r * 0.92, z.y + Math.sin(ang) * z.r * 0.92)
+          .stroke({ color: 0xfbbf24, width: 1.6, alpha: 0.8 });
+      }
+    } else if (z.kind === 'solarBeam') {
+      // Orbital Solar Beam: continuous concentrated vertical sun-laser scorching target from the sky!
+      const pulse = 0.85 + Math.sin(time * 24 + z.id) * 0.15;
+      addGlow(z.x, z.y, z.r * 1.8, 0xfef08a, 0.58 * pulse);
+      fxG.rect(z.x - z.r * 0.65, z.y - 420, z.r * 1.3, 420).fill({ color: 0xfbbf24, alpha: 0.32 * pulse });
+      fxG.rect(z.x - z.r * 0.26, z.y - 420, z.r * 0.52, 420).fill({ color: 0xffffff, alpha: 0.88 * pulse });
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0xfbbf24, alpha: 0.28 })
+        .stroke({ color: 0xffffff, width: 2.6, alpha: 0.95 });
+    } else if (z.kind === 'flameWall') {
+      // Wildfire Trail / Flame Wall: roaring flame pillars that ignite fireballs into Blue Fire!
+      const flicker = 0.82 + Math.sin(time * 16 + z.id) * 0.18;
+      addGlow(z.x, z.y, z.r * 1.3, 0xf97316, a * 0.42 * flicker);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0xea580c, alpha: a * 0.28 })
+        .stroke({ color: 0xfde047, width: 2.0, alpha: a * 0.82 * flicker });
+      fxG.circle(z.x, z.y - 4, z.r * 0.45 * flicker).fill({ color: 0xfef08a, alpha: a * 0.55 });
+    } else if (z.kind === 'frostPatch') {
+      // Frost Nova icy floor sheet: slows enemies by 50%!
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x0ea5e9, alpha: a * 0.15 })
+        .stroke({ color: 0xbae6fd, width: 1.8, alpha: a * 0.52 });
+      for (let k = 0; k < 6; k++) {
+        const ang = (Math.PI * 2 * k) / 6 + (z.id % 5) * 0.2;
+        zoneG
+          .moveTo(z.x, z.y)
+          .lineTo(z.x + Math.cos(ang) * z.r * 0.82, z.y + Math.sin(ang) * z.r * 0.82)
+          .stroke({ color: 0xe0f2fe, width: 1.2, alpha: a * 0.42 });
+      }
+    } else if (z.kind === 'iceShards') {
+      // Permafrost Impale jagged black-ice floor hazard spikes!
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x083344, alpha: a * 0.34 })
+        .stroke({ color: 0x2dd4bf, width: 1.8, alpha: a * 0.72 });
+      for (let k = 0; k < 6; k++) {
+        const ang = (Math.PI * 2 * k) / 6 + (z.id % 4) * 0.3;
+        const rad = z.r * (0.32 + (k % 2) * 0.28);
+        const sx = z.x + Math.cos(ang) * rad;
+        const sy = z.y + Math.sin(ang) * rad;
+        zoneG
+          .poly([sx, sy - 7, sx + 4.5, sy + 4, sx - 4.5, sy + 4])
+          .fill({ color: 0x164e63, alpha: a * 0.92 })
+          .stroke({ color: 0x67e8f9, width: 1.3, alpha: a * 0.88 });
+      }
+    } else if (z.kind === 'prismWall' && z.x2 !== undefined && z.y2 !== undefined) {
+      // Glacial Prism Wall: shimmering crystalline mirror barrier that blocks foes/bullets & refracts Lances 3x!
+      const mx = (z.x + z.x2) * 0.5;
+      const my = (z.y + z.y2) * 0.5;
+      const shimmer = 0.78 + Math.sin(time * 9 + z.id) * 0.22;
+      addGlow(mx, my, Math.hypot(z.x2 - z.x, z.y2 - z.y) * 0.65, 0xbae6fd, a * 0.48 * shimmer);
+      zoneG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0x38bdf8, width: 16, alpha: a * 0.44, cap: 'round' });
+      fxG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0xe0f2fe, width: 6, alpha: a * 0.92 * shimmer, cap: 'round' });
+      fxG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0xffffff, width: 2.2, alpha: a * 0.98, cap: 'round' });
+      for (let f = 0; f <= 4; f++) {
+        const frac = f / 4;
+        const px = z.x + (z.x2 - z.x) * frac;
+        const py = z.y + (z.y2 - z.y) * frac;
+        fxG
+          .poly([px, py - 7, px + 5, py, px, py + 7, px - 5, py])
+          .fill({ color: 0xffffff, alpha: a * 0.82 * shimmer })
+          .stroke({ color: 0x67e8f9, width: 1.2, alpha: a * 0.9 });
+      }
+    } else if (z.kind === 'crevasseTelegraph' && z.x2 !== undefined && z.y2 !== undefined) {
+      // Hoarfrost Crevasse 0.4s glowing fissure line cracking across the battlefield!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      zoneG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0x2dd4bf, width: z.r * 1.4, alpha: 0.14 + prog * 0.24, cap: 'round' });
+      fxG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0x67e8f9, width: 3 + prog * 5, alpha: 0.65 + prog * 0.35, cap: 'round' });
+      fxG
+        .moveTo(z.x, z.y)
+        .lineTo(z.x2, z.y2)
+        .stroke({ color: 0xffffff, width: 1.8, alpha: 0.9, cap: 'round' });
     } else if (z.poly && z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
@@ -865,6 +980,25 @@ export function drawAbilitySummons(
         drawSprite(atlas.summons.shadowMine, sm.x, sm.y, time * 0.5, 0.36, 0.36, 1, 0xffffff);
       }
       fxG.circle(sm.x, sm.y, 3.2).fill({ color: blink > 0.5 ? 0xffffff : 0xfb7185, alpha: 0.95 });
+    } else if (sm.kind === 'fireWisp') {
+      // Aurelia Volatile Fire-Wisp sentient swirling fireball!
+      const col = sm.blueFire ? 0x38bdf8 : 0xfde047;
+      addGlow(sm.x, sm.y, 26, col, 0.55);
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.fireWisp, sm.x, sm.y, time * 5 + sm.id, 0.38, 0.38, 1, sm.blueFire ? 0x7dd3fc : 0xffffff);
+      } else {
+        entityG.circle(sm.x, sm.y, 8).fill({ color: col, alpha: 0.96 });
+      }
+      drawStarFlare(fxG, sm.x, sm.y, 9, col, 0.9, time * 7);
+    } else if (sm.kind === 'hydra') {
+      // Aurelia Cinder Hydra multi-headed fire elemental!
+      const bob = Math.sin(time * 7 + sm.id) * 2.2;
+      addGlow(sm.x, sm.y, 40, 0xf97316, 0.52);
+      entityG.ellipse(sm.x, sm.y + 13, 18, 8).fill({ color: 0x0b0812, alpha: 0.5 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.hydra, sm.x, sm.y + bob, 0, 0.54, 0.54, 1, 0xffffff);
+      }
+      drawStarFlare(fxG, sm.x, sm.y - 10 + bob, 11, 0xfde047, 0.85, time * 4);
     } else if (sm.kind === 'prism') {
       // Volt's Spinning Crystal Laser Prism Turret projecting live 360° cyan beams!
       const beams = sm.evolved ? 4 : 2;
@@ -978,6 +1112,107 @@ export function drawAbilitySummons(
       }
     }
   }
+
+  // Aurelia Pyromancer Live Auras: Solar Corona, 100% Heat Thermal Overload, Phoenix Rebirth Wings & Inferno Nova Rings!
+  if (state.spiritId === 'aurelia') {
+    const px = state.player.x;
+    const py = state.player.y;
+    const aoe = (1 + state.skills.titanReach * 0.16) * (1 + (state.heatGauge / 100) * 0.4);
+    if (state.skills.aurelia_phoenix > 0) {
+      const phEvo = state.evolvedSkills.includes('aurelia_phoenix');
+      const coronaR = (phEvo ? 175 : 105 + state.skills.aurelia_phoenix * 14) * aoe;
+      fxG
+        .circle(px, py, coronaR)
+        .fill({ color: 0xf97316, alpha: 0.06 })
+        .stroke({ color: 0xfde047, width: 2.0, alpha: 0.36 + Math.sin(time * 6) * 0.12 });
+    }
+    if (state.heatGauge >= 99) {
+      const hr = 32 + Math.sin(time * 16) * 3.5;
+      addGlow(px, py, hr * 1.9, 0xf97316, 0.55);
+      fxG.circle(px, py, hr).stroke({ color: 0xfef08a, width: 2.6, alpha: 0.85 });
+    }
+    if (state.phoenixFormSec > 0) {
+      const pr = 44 + Math.sin(time * 20) * 5;
+      addGlow(px, py, pr * 2.2, 0xfde047, 0.72);
+      fxG.circle(px, py, pr).stroke({ color: 0xfde047, width: 3.4, alpha: 0.92 });
+      drawStarFlare(fxG, px, py, 28, 0xf97316, 0.9, time * 5);
+    }
+  }
+
+  // Mizu Cryomancer Live Auras: Winter's Embrace Aura, Cryo-Crystal Orbitals, Absolute Zero Stasis Tomb & Haste!
+  if (state.spiritId === 'mizu') {
+    const px = state.player.x;
+    const py = state.player.y;
+    const aoe = 1 + state.skills.titanReach * 0.16;
+
+    const embLv = state.skills.mizu_embrace;
+    if (embLv > 0) {
+      const evolved = state.evolvedSkills.includes('mizu_embrace');
+      const embR = (evolved ? 360 : Math.min(320, 180 + (embLv - 1) * 35)) * aoe;
+      fxG
+        .circle(px, py, embR)
+        .fill({ color: 0x38bdf8, alpha: 0.045 })
+        .stroke({ color: 0x67e8f9, width: 2.0, alpha: 0.34 + Math.sin(time * 5) * 0.1 });
+      for (let f = 0; f < 6; f++) {
+        const fa = time * 0.7 + (Math.PI * 2 * f) / 6;
+        const fx = px + Math.cos(fa) * embR * 0.92;
+        const fy = py + Math.sin(fa) * embR * 0.92;
+        fxG.poly([fx, fy - 4, fx + 3, fy, fx, fy + 4, fx - 3, fy]).fill({ color: 0xe0f2fe, alpha: 0.65 });
+      }
+    }
+
+    const orbPLv = state.skills.mizu_orbitals;
+    if (orbPLv > 0) {
+      const evolved = state.evolvedSkills.includes('mizu_orbitals');
+      const count = evolved ? 7 : Math.min(6, 2 + orbPLv);
+      const orbitR = (evolved ? 94 : 74 + orbPLv * 4) * aoe;
+      for (let k = 0; k < count; k++) {
+        const a = state.orbitAngle + (Math.PI * 2 * k) / count;
+        const ox = px + Math.cos(a) * orbitR;
+        const oy = py + Math.sin(a) * orbitR;
+        addGlow(ox, oy, 22, 0x67e8f9, 0.42);
+        const spin = time * 4 + k;
+        const pts: number[] = [];
+        for (let v = 0; v < 6; v++) {
+          const va = spin + (Math.PI * 2 * v) / 6;
+          const vr = v % 2 === 0 ? 11.5 : 7.5;
+          pts.push(ox + Math.cos(va) * vr, oy + Math.sin(va) * vr);
+        }
+        entityG
+          .poly(pts)
+          .fill({ color: 0x0ea5e9, alpha: 0.84 })
+          .stroke({ color: 0xe0f2fe, width: 2.0, alpha: 0.96 });
+        fxG.circle(ox, oy, 3.2).fill({ color: 0xffffff, alpha: 0.95 });
+      }
+    }
+
+    if (state.stasisHasteSec > 0) {
+      fxG.circle(px, py, 28 + Math.sin(time * 16) * 3).stroke({ color: 0x67e8f9, width: 2.4, alpha: 0.78 });
+    }
+
+    if (state.stasisSec > 0) {
+      // Absolute Zero Stasis: unbreakable translucent hexagonal ice crystal tomb!
+      const tr = 34 + Math.sin(time * 14) * 2;
+      addGlow(px, py, tr * 2.1, 0x67e8f9, 0.72);
+      fxG
+        .poly([
+          px, py - tr * 1.25,
+          px + tr * 0.95, py - tr * 0.4,
+          px + tr * 0.85, py + tr * 0.85,
+          px, py + tr * 1.15,
+          px - tr * 0.85, py + tr * 0.85,
+          px - tr * 0.95, py - tr * 0.4,
+        ])
+        .fill({ color: 0x67e8f9, alpha: 0.36 })
+        .stroke({ color: 0xffffff, width: 3.2, alpha: 0.98 });
+      drawStarFlare(fxG, px, py, 22, 0xe0f2fe, 0.95, time * 4);
+    }
+  }
+
+  for (const nr of state.novaRings) {
+    fxG.circle(nr.x, nr.y, nr.r).stroke({ color: nr.color, width: 9 * nr.alpha + 2, alpha: nr.alpha * 0.85 });
+    fxG.circle(nr.x, nr.y, Math.max(4, nr.r - 4)).stroke({ color: 0xffffff, width: 2.4, alpha: nr.alpha });
+  }
 }
 
 /**
@@ -1061,6 +1296,23 @@ export function drawAbilityProjectiles(
         .poly([...sp(p.r * 1.45, 0), ...sp(0, -p.r * 0.9), ...sp(-p.r * 1.3, 0), ...sp(0, p.r * 0.9)])
         .fill({ color: 0xffffff, alpha: 0.98 })
         .stroke({ color: p.color, width: 1.6 });
+    } else if (p.frozenOrb) {
+      // Mizu's Primordial Frozen Orb: gleaming crystalline sphere with orbiting ice blades!
+      addGlow(p.x, p.y, p.r * 2.5, 0x38bdf8, 0.56);
+      entityG
+        .circle(p.x, p.y, p.r * 0.85)
+        .fill({ color: 0x0ea5e9, alpha: 0.84 })
+        .stroke({ color: 0xe0f2fe, width: 2.6 });
+      for (let k = 0; k < 6; k++) {
+        const a = p.heading + (Math.PI * 2 * k) / 6;
+        const bx = p.x + Math.cos(a) * (p.r + 6);
+        const by = p.y + Math.sin(a) * (p.r + 6);
+        fxG
+          .moveTo(p.x + Math.cos(a) * (p.r * 0.4), p.y + Math.sin(a) * (p.r * 0.4))
+          .lineTo(bx, by)
+          .stroke({ color: 0xbae6fd, width: 2.4, alpha: 0.92, cap: 'round' });
+      }
+      drawStarFlare(fxG, p.x, p.y, p.r * 0.9, 0xffffff, 0.95, p.heading);
     } else if (p.style === 'plasma') {
       // Volt's Unstable Ball Lightning with 2 Orbiting Electric Rings & Spark Flares!
       addGlow(p.x, p.y, p.r * 2.8, 0x22d3ee, 0.58);

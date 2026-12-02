@@ -60,15 +60,19 @@ function createZeroSkills(): Record<SkillId, number> {
     kori_smoke: 0,
     kori_ward: 0,
     kori_siphon: 0,
-    mizu_tidal: 0,
-    mizu_lotus: 0,
-    mizu_dragon: 0,
-    mizu_whirlpool: 0,
-    mizu_geyser: 0,
-    mizu_pearls: 0,
-    mizu_monsoon: 0,
     mizu_lance: 0,
+    mizu_volley: 0,
+    mizu_orb: 0,
+    mizu_impale: 0,
+    mizu_hail: 0,
+    mizu_nova: 0,
     mizu_blizzard: 0,
+    mizu_wall: 0,
+    mizu_crevasse: 0,
+    mizu_embrace: 0,
+    mizu_orbitals: 0,
+    mizu_stasis: 0,
+    mizu_avalanche: 0,
     volt_chain: 0,
     volt_pylons: 0,
     volt_plasma: 0,
@@ -106,15 +110,19 @@ function createZeroSkills(): Record<SkillId, number> {
     sylva_bulwark: 0,
     sylva_juggernaut: 0,
     sylva_bellow: 0,
-    aurelia_pillars: 0,
-    aurelia_corona: 0,
-    aurelia_embers: 0,
-    aurelia_eclipse: 0,
-    aurelia_wings: 0,
-    aurelia_flare: 0,
-    aurelia_feathers: 0,
+    aurelia_pyroblast: 0,
+    aurelia_magma: 0,
+    aurelia_living_bomb: 0,
+    aurelia_breath: 0,
+    aurelia_wisps: 0,
+    aurelia_meteor: 0,
+    aurelia_shower: 0,
     aurelia_beam: 0,
-    aurelia_sigil: 0,
+    aurelia_comet: 0,
+    aurelia_nova: 0,
+    aurelia_wall: 0,
+    aurelia_hydra: 0,
+    aurelia_phoenix: 0,
     swiftHarmony: 0,
     silkOverdrive: 0,
     arcaneHaste: 0,
@@ -257,6 +265,49 @@ export class LumenWeaveEngine {
   private cdNoctisConduitTick = 0.2;
   private cdNoctisTeslaFenceTick = 0.22;
   private cdNoctisCrystalHeal = 1.0;
+
+  // Dedicated Aurelia Pyromancer 13-skill timers & Thermal Overload queues
+  private cdAureliaPyroblast = 0.35;
+  private cdAureliaMagma = 1.1;
+  private cdAureliaLivingBomb = 1.0;
+  private cdAureliaBreath = 1.5;
+  private cdAureliaWisps = 0.5;
+  private cdAureliaMeteor = 1.7;
+  private cdAureliaShower = 1.9;
+  private cdAureliaBeam = 2.2;
+  private cdAureliaComet = 1.4;
+  private cdAureliaNova = 1.6;
+  private cdAureliaHydra = 2.0;
+  private cdAureliaCorona = 0.45;
+  private aureliaWallDistAccum = 0;
+  private lastWallX = 0;
+  private lastWallY = 0;
+  private aureliaPyroQueue: Array<{
+    delay: number;
+    dmg: number;
+    blastR: number;
+    leaveMolten: boolean;
+    critDouble: boolean;
+  }> = [];
+  private aureliaNovaQueue: Array<{ delay: number; dmg: number; lv: number; evolved: boolean }> = [];
+  private combustionDepth = 0;
+  private livingBombDepth = 0;
+
+  // Dedicated Mizu Cryomancer 13-skill timers & Shatter Cascade state
+  private cdMizuLance = 0.3;
+  private cdMizuVolley = 0.95;
+  private cdMizuOrb = 1.6;
+  private cdMizuImpale = 1.25;
+  private cdMizuHail = 0.2;
+  private cdMizuNova = 1.5;
+  private cdMizuBlizzard = 1.8;
+  private cdMizuWall = 1.9;
+  private cdMizuCrevasse = 1.35;
+  private cdMizuEmbrace = 0.35;
+  private cdMizuOrbitalBeam = 1.6;
+  private rimeFocusIdleSec = 0;
+  private shatterDepth = 0;
+  private mizuNovaShatterQueue: Array<{ delay: number; x: number; y: number; rad: number; dmg: number }> = [];
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -472,6 +523,41 @@ export class LumenWeaveEngine {
     this.cdNoctisConduitTick = 0.2;
     this.cdNoctisTeslaFenceTick = 0.22;
     this.cdNoctisCrystalHeal = 1.0;
+
+    this.cdAureliaPyroblast = 0.35;
+    this.cdAureliaMagma = 1.1;
+    this.cdAureliaLivingBomb = 1.0;
+    this.cdAureliaBreath = 1.5;
+    this.cdAureliaWisps = 0.5;
+    this.cdAureliaMeteor = 1.7;
+    this.cdAureliaShower = 1.9;
+    this.cdAureliaBeam = 2.2;
+    this.cdAureliaComet = 1.4;
+    this.cdAureliaNova = 1.6;
+    this.cdAureliaHydra = 2.0;
+    this.cdAureliaCorona = 0.45;
+    this.aureliaWallDistAccum = 0;
+    this.lastWallX = 0;
+    this.lastWallY = 0;
+    this.aureliaPyroQueue = [];
+    this.aureliaNovaQueue = [];
+    this.combustionDepth = 0;
+    this.livingBombDepth = 0;
+
+    this.cdMizuLance = 0.3;
+    this.cdMizuVolley = 0.95;
+    this.cdMizuOrb = 1.6;
+    this.cdMizuImpale = 1.25;
+    this.cdMizuHail = 0.2;
+    this.cdMizuNova = 1.5;
+    this.cdMizuBlizzard = 1.8;
+    this.cdMizuWall = 1.9;
+    this.cdMizuCrevasse = 1.35;
+    this.cdMizuEmbrace = 0.35;
+    this.cdMizuOrbitalBeam = 1.6;
+    this.rimeFocusIdleSec = 0;
+    this.shatterDepth = 0;
+    this.mizuNovaShatterQueue = [];
 
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
@@ -746,14 +832,6 @@ export class LumenWeaveEngine {
       this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 35);
     }
 
-    // Immediately summon Mizu's Spirit Dragon(s) when drafted/evolved
-    if (skillId === 'mizu_dragon') {
-      const targetDragons = this.run.evolvedSkills.includes('mizu_dragon') ? 2 : 1;
-      while (this.run.dragons.length < targetDragons) {
-        this.spawnSpiritDragon();
-      }
-    }
-
     if (this.run.spiritId === 'sylva') {
       this.syncSylvaStats();
     }
@@ -932,6 +1010,45 @@ export class LumenWeaveEngine {
     if (this.run.crystalHasteSec > 0) {
       this.run.crystalHasteSec = Math.max(0, this.run.crystalHasteSec - dt);
     }
+    if (this.run.phoenixFormSec > 0) {
+      this.run.phoenixFormSec = Math.max(0, this.run.phoenixFormSec - dt);
+    }
+    if (this.run.phoenixRebirthCd > 0) {
+      this.run.phoenixRebirthCd = Math.max(0, this.run.phoenixRebirthCd - dt);
+    }
+    if (this.run.novaSpeedSec > 0) {
+      this.run.novaSpeedSec = Math.max(0, this.run.novaSpeedSec - dt);
+    }
+    if (this.run.heatGauge > 0) {
+      this.run.heatGauge = Math.max(0, this.run.heatGauge - dt * 2.2);
+    }
+    if (this.run.stasisCd > 0) {
+      this.run.stasisCd = Math.max(0, this.run.stasisCd - dt);
+    }
+    if (this.run.stasisHasteSec > 0) {
+      this.run.stasisHasteSec = Math.max(0, this.run.stasisHasteSec - dt);
+    }
+    if (this.run.stasisSec > 0) {
+      const prevStasis = this.run.stasisSec;
+      this.run.stasisSec = Math.max(0, this.run.stasisSec - dt);
+      const regenPct = this.run.evolvedSkills.includes('mizu_stasis') ? 0.35 : 0.25;
+      this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + (this.run.player.maxHp * regenPct / 1.5) * dt);
+      if (prevStasis > 0 && this.run.stasisSec <= 0 && (this.run.skills.mizu_stasis >= 2 || this.run.evolvedSkills.includes('mizu_stasis'))) {
+        this.run.stasisHasteSec = 3.0;
+      }
+    }
+    if (this.run.rimeFocus > 0) {
+      this.rimeFocusIdleSec += dt;
+      if (this.rimeFocusIdleSec > 4.0) {
+        this.run.rimeFocus = Math.max(0, this.run.rimeFocus - dt * 6);
+      }
+    }
+    for (let i = this.run.novaRings.length - 1; i >= 0; i--) {
+      const nr = this.run.novaRings[i];
+      nr.r += (nr.maxR / 0.55) * dt;
+      nr.alpha = Math.max(0, 1 - nr.r / Math.max(1, nr.maxR));
+      if (nr.r >= nr.maxR) this.run.novaRings.splice(i, 1);
+    }
     if (this.run.rampageSec > 0) {
       const prevRampage = this.run.rampageSec;
       this.run.rampageSec = Math.max(0, this.run.rampageSec - dt);
@@ -1017,16 +1134,30 @@ export class LumenWeaveEngine {
           ? 1.65
           : 1.2 + Math.min(0.3, Math.max(0, rampageLv - 1) * 0.075)
         : 1;
+    const novaSpdMult = this.run.novaSpeedSec > 0 ? 1.2 : 1;
+    const phoenixSpdMult = this.run.phoenixFormSec > 0 ? 1.4 : 1;
+    let embraceSpdMult = 1;
+    if (this.run.spiritId === 'mizu' && (this.run.skills.mizu_embrace >= 3 || this.run.evolvedSkills.includes('mizu_embrace'))) {
+      const frozenNear = this.run.enemies.filter(
+        (e) => e.hp > 0 && ((e.frozenSec ?? 0) > 0 || (e.brittleSec ?? 0) > 0) && Math.hypot(e.x - this.run.player.x, e.y - this.run.player.y) <= 340,
+      ).length;
+      if (frozenNear >= 5) embraceSpdMult = this.run.evolvedSkills.includes('mizu_embrace') ? 1.25 : 1.15;
+    }
     const maxSpeed =
-      spirit.baseSpeed *
-      dailyOverclock *
-      hasteMult *
-      feverSpdMult *
-      shardSpdMult *
-      smokeSpdMult *
-      rampageSpdMult *
-      slipBoost *
-      (1 + this.run.skills.swiftHarmony * 0.1);
+      this.run.stasisSec > 0
+        ? 0
+        : spirit.baseSpeed *
+          dailyOverclock *
+          hasteMult *
+          feverSpdMult *
+          shardSpdMult *
+          smokeSpdMult *
+          rampageSpdMult *
+          novaSpdMult *
+          phoenixSpdMult *
+          embraceSpdMult *
+          slipBoost *
+          (1 + this.run.skills.swiftHarmony * 0.1);
 
     if (this.sylvaLeapState) {
       // Cataclysmic Leap: invulnerable airborne arc crashing directly onto the enemy clump!
@@ -1095,11 +1226,11 @@ export class LumenWeaveEngine {
     // Sample Aurora Silk Ribbon & check Loop-Snap!
     const loopBonusSkill =
       this.run.skills.kori_detonation +
-      this.run.skills.mizu_whirlpool +
+      this.run.skills.mizu_nova +
       this.run.skills.volt_cage +
       this.run.skills.noctis_recall +
       this.run.skills.sylva_tectonic +
-      this.run.skills.aurelia_eclipse;
+      this.run.skills.aurelia_meteor;
     const dailyRibbonMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.65 : 1;
     const maxRibbonPts = Math.round(
       44 *
@@ -1264,6 +1395,16 @@ export class LumenWeaveEngine {
       crystalHasteSec: 0,
       crystalGemCount: 0,
       conduitLinks: [],
+      heatGauge: 0,
+      phoenixFormSec: 0,
+      phoenixRebirthCd: 0,
+      novaSpeedSec: 0,
+      novaRings: [],
+      rimeFocus: 0,
+      shatterCount: 0,
+      stasisSec: 0,
+      stasisCd: 0,
+      stasisHasteSec: 0,
       skills,
       evolvedSkills: [],
       orbitAngle: 0,
@@ -1367,12 +1508,15 @@ export class LumenWeaveEngine {
     const feverCdr = this.run.feverSec > 0 ? 0.68 : 1;
     const shardCdr = Math.max(0.62, 1 - this.run.shadowShardStacks * 0.06);
     const crystalCdr = this.run.crystalHasteSec > 0 ? 0.9 : 1;
-    return Math.max(0.3, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr * crystalCdr);
+    const heatCdr = this.run.spiritId === 'aurelia' ? 1 - (this.run.heatGauge / 100) * 0.25 : 1;
+    const stasisCdr = this.run.stasisHasteSec > 0 ? (this.run.evolvedSkills.includes('mizu_stasis') ? 0.6 : 0.66) : 1;
+    return Math.max(0.26, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr * crystalCdr * heatCdr * stasisCdr);
   }
 
   private aoeMult(): number {
     const warriorFury = this.run.spiritId === 'sylva' ? 1 + this.run.furyGauge * 0.45 : 1;
-    return (1 + this.run.skills.titanReach * 0.16) * warriorFury;
+    const heatAoe = this.run.spiritId === 'aurelia' ? 1 + (this.run.heatGauge / 100) * 0.4 : 1;
+    return (1 + this.run.skills.titanReach * 0.16) * warriorFury * heatAoe;
   }
 
   private consumeSpellEcho(): boolean {
@@ -1730,6 +1874,11 @@ export class LumenWeaveEngine {
     if (kind === 'mineLayer') return 1;
     if (kind === 'shadowMine') return 14;
     if (kind === 'emberMite') return 18;
+    if (kind === 'fireWisp') {
+      const wLv = this.run.skills.aurelia_wisps;
+      return evolved ? 12 : Math.min(10, Math.round(4 + Math.max(0, wLv - 1) * 1.5));
+    }
+    if (kind === 'hydra') return evolved ? 3 : 2;
     if (kind === 'prism') return evolved ? 3 : 2;
     if (kind === 'banner') return 3;
     return 6;
@@ -2460,6 +2609,109 @@ export class LumenWeaveEngine {
             }
           }
         }
+      } else if (s.kind === 'fireWisp') {
+        // Aurelia Volatile Fire-Wisp: orbits Aurelia -> breaks orbit to home aggressively & explode on contact!
+        const wLv = Math.max(1, this.run.skills.aurelia_wisps);
+        const near = this.enemyHash.queryRadius(s.x, s.y, 260).filter((e) => e.hp > 0);
+        if (s.wispState !== 'chase' && near.length > 0) {
+          s.wispState = 'chase';
+        }
+        if (s.wispState === 'chase' && near.length > 0) {
+          // Lv.2+: prioritize bosses, elites, or Living Bomb hosts!
+          if (wLv >= 2 || s.evolved) {
+            near.sort((a, b) => {
+              const aPrio =
+                a.kind === 'boss' || a.kind === 'beetle' || a.kind === 'sun_golem' || (a.livingBombSec ?? 0) > 0 ? 1 : 0;
+              const bPrio =
+                b.kind === 'boss' || b.kind === 'beetle' || b.kind === 'sun_golem' || (b.livingBombSec ?? 0) > 0 ? 1 : 0;
+              if (bPrio !== aPrio) return bPrio - aPrio;
+              return Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y);
+            });
+          } else {
+            near.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+          }
+          const tgt = near[0];
+          const dx = tgt.x - s.x;
+          const dy = tgt.y - s.y;
+          const d = Math.hypot(dx, dy) || 1;
+          s.aimAngle = Math.atan2(dy, dx);
+          s.x += (dx / d) * 365 * dt;
+          s.y += (dy / d) * 365 * dt;
+
+          // Flame Wall Blue-Fire Synergy for chasing wisps!
+          if (!s.blueFire) {
+            for (const z of this.run.zones) {
+              if (z.kind === 'flameWall' && Math.hypot(z.x - s.x, z.y - s.y) <= z.r + 16) {
+                s.blueFire = true;
+                s.dmg *= 1.35;
+                s.color = 0x38bdf8;
+                break;
+              }
+            }
+          }
+
+          if (d <= tgt.r + 16) {
+            const blastR = (s.evolved ? 96 : 68) * aoe * this.getAureliaFireballBlastMult();
+            this.addSpellFx('fire_blast', s.x, s.y, blastR, s.blueFire ? 0x38bdf8 : 0xfde047, 0.34, 0);
+            for (const en of this.enemyHash.queryRadius(s.x, s.y, blastR)) {
+              if (en.hp <= 0) continue;
+              this.applyAureliaBurn(en, 2, s.dmg * 0.32);
+              this.damageEnemy(en, s.dmg);
+            }
+            this.run.summons.splice(i, 1);
+            continue;
+          }
+        } else {
+          const orbitAng = this.run.runSec * 3.4 + (s.orbitIdx ?? s.id) * 0.85;
+          const ox = px + Math.cos(orbitAng) * 58;
+          const oy = py + Math.sin(orbitAng) * 58;
+          s.x += (ox - s.x) * Math.min(1, dt * 10);
+          s.y += (oy - s.y) * Math.min(1, dt * 10);
+          s.aimAngle = orbitAng + Math.PI / 2;
+        }
+      } else if (s.kind === 'hydra') {
+        // Aurelia Cinder Hydra: 3->5 heads spitting rapid explosive firebolts or close-range flamethrower beams!
+        const hLv = Math.max(1, this.run.skills.aurelia_hydra);
+        const heads = s.heads ?? (s.evolved ? 6 : Math.min(5, 3 + Math.floor((hLv - 1) / 2)));
+        if (s.cd <= 0) {
+          const near = this.enemyHash.queryRadius(s.x, s.y, 330).filter((e) => e.hp > 0);
+          if (near.length > 0) {
+            s.cd = (s.evolved ? 0.45 : 0.65) * cdr;
+            s.recoil = 0.85;
+            for (let h = 0; h < heads; h++) {
+              const tgt = near[h % near.length];
+              const d = Math.hypot(tgt.x - s.x, tgt.y - s.y);
+              const ang = Math.atan2(tgt.y - s.y, tgt.x - s.x);
+              s.aimAngle = ang;
+              if ((hLv >= 3 || s.evolved) && d < 120) {
+                // Close-range continuous flamethrower beam!
+                this.addSpellFx('rail_beam', s.x, s.y, 12, 0xf97316, 0.24, ang, tgt.x, tgt.y);
+                this.applyAureliaBurn(tgt, 2, s.dmg * 0.38);
+                this.damageEnemy(tgt, s.dmg * 1.15);
+              } else if (this.run.projectiles.length < 115) {
+                this.run.projectiles.push({
+                  id: this.nextId++,
+                  x: s.x + Math.cos(ang) * 12,
+                  y: s.y + Math.sin(ang) * 12,
+                  vx: Math.cos(ang) * 340,
+                  vy: Math.sin(ang) * 340,
+                  r: 7,
+                  dmg: s.dmg,
+                  color: 0xfb923c,
+                  life: 1.25,
+                  homing: false,
+                  friendly: true,
+                  pierce: 0,
+                  explodeR: 48 * aoe * this.getAureliaFireballBlastMult(),
+                  burnStacksToApply: 1,
+                  isFireball: true,
+                  style: 'fireball',
+                  heading: ang,
+                });
+              }
+            }
+          }
+        }
       } else if (s.kind === 'prism') {
         // Volt's Spinning Dual/Quad Laser Prism Turret slicing 360 degrees!
         s.aimAngle += dt * (s.evolved ? 2.1 : 1.45) * speedMult;
@@ -2537,7 +2789,17 @@ export class LumenWeaveEngine {
 
       if (!s.permanent && s.life <= 0) {
         this.run.summons.splice(i, 1);
-        if (isNoctis) {
+        if (s.kind === 'hydra') {
+          // Cinder Hydra expiry detonates into a blazing Molten Ground magma pool!
+          const blastR = 92 * aoe;
+          this.addSpellFx('fire_blast', s.x, s.y, blastR, 0xf97316, 0.42, 0);
+          for (const en of this.enemyHash.queryRadius(s.x, s.y, blastR)) {
+            if (en.hp <= 0) continue;
+            this.applyAureliaBurn(en, 2, s.dmg * 0.35);
+            this.damageEnemy(en, s.dmg * 1.8);
+          }
+          this.spawnMoltenGround(s.x, s.y, 74 * aoe, 3.5, s.dmg * 0.45);
+        } else if (isNoctis) {
           this.detonateConstruct(s, 'expire');
         }
       }
@@ -3099,237 +3361,257 @@ export class LumenWeaveEngine {
     });
   }
 
-  private updateMizuKit(dt: number): void {
-    const mult = this.damageMultiplier();
+  // ===================== 2. MIZU — CRYOMANCER / GLACIAL WEAVER (13 SKILLS · 3 PILLARS) =====================
 
-    // Skill 1: Tidal Surge (concentric moonlit waves that push back & SOAK enemies!)
-    const tidLv = this.run.skills.mizu_tidal;
-    if (tidLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('mizu_tidal');
-      this.cdPrimary -= dt;
-      if (this.cdPrimary <= 0) {
-        this.cdPrimary = evolved ? 0.95 : Math.max(1.25, 2.35 - tidLv * 0.22);
-        const rad = evolved ? 185 : 122 + tidLv * 15;
-        const dmg = (evolved ? 24 : 9 + tidLv * 4) * mult;
-        this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: rad, color: 0x2dd4bf });
-        if (evolved) {
-          this.events.emit({ type: 'shockwave', x: this.run.player.x, y: this.run.player.y, maxR: rad * 0.72, color: 0xfbbf24 });
-        }
-        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
-          en.soakedSec = 4.0;
-          const ang = Math.atan2(en.y - this.run.player.y, en.x - this.run.player.x);
-          en.x += Math.cos(ang) * (evolved ? 38 : 26);
-          en.y += Math.sin(ang) * (evolved ? 38 : 26);
-          this.damageEnemy(en, dmg);
+  /** Glacial Refraction: +1% Projectile Speed per Rime Focus stack (up to +50%) */
+  private getMizuProjSpeedMult(): number {
+    return this.run.spiritId === 'mizu' ? 1 + this.run.rimeFocus * 0.01 : 1;
+  }
+
+  private isEnemyFrozenOrBrittle(en: EnemyEntity): boolean {
+    return (en.frozenSec ?? 0) > 0 || (en.brittleSec ?? 0) > 0;
+  }
+
+  /** Core Passive 1 — Chill & Deep Freeze: 3 Chill stacks encase in Solid Ice (2.0s) or Brittle on elites/bosses! */
+  private applyMizuChill(en: EnemyEntity, stacks = 1): void {
+    if (en.hp <= 0) return;
+    en.soakedSec = Math.max(en.soakedSec, 4.0);
+    const next = Math.min(3, (en.chillStacks ?? 0) + stacks);
+    en.chillStacks = next;
+    if (next >= 3 && this.run.spiritId === 'mizu') {
+      en.chillStacks = 0;
+      this.freezeEnemy(en, 2.0);
+    }
+  }
+
+  private freezeEnemy(en: EnemyEntity, dur = 2.0): void {
+    if (en.hp <= 0) return;
+    en.soakedSec = Math.max(en.soakedSec, dur + 2.0);
+    const isEliteOrBoss =
+      en.kind === 'boss' || en.kind === 'beetle' || en.kind === 'sun_golem' || en.kind === 'bramble';
+    if (isEliteOrBoss) {
+      en.brittleSec = Math.max(en.brittleSec ?? 0, dur + 0.5);
+    } else {
+      en.frozenSec = Math.max(en.frozenSec ?? 0, dur);
+    }
+  }
+
+  /**
+   * Core Passive 2 — Cascade Shatter:
+   * Launches `splinterCount` (default 6) high-velocity piercing Ice Splinters outward in a radial burst,
+   * increments Shatter counter for Avalanche Resonance & heals +1 HP inside Winter's Embrace!
+   */
+  private triggerIceShatter(
+    en: EnemyEntity,
+    splinterCount = 6,
+    opts?: { homing?: boolean; baseDmg?: number },
+  ): void {
+    if (this.shatterDepth >= 2) return;
+    this.shatterDepth += 1;
+    try {
+      const aoe = this.aoeMult();
+      const mult = this.damageMultiplier();
+      const spdMult = this.getMizuProjSpeedMult();
+      const shR = 68 * aoe;
+
+      this.addSpellFx('ice_shatter', en.x, en.y, shR, 0x67e8f9, 0.36, Math.random());
+      this.run.shatterCount += 1;
+
+      // Winter's Embrace heal: +1 HP whenever a frozen enemy shatters inside the freezing aura!
+      const embLv = this.run.skills.mizu_embrace;
+      if (embLv > 0) {
+        const embR = (this.run.evolvedSkills.includes('mizu_embrace') ? 360 : Math.min(320, 180 + (embLv - 1) * 35)) * aoe;
+        if (Math.hypot(en.x - this.run.player.x, en.y - this.run.player.y) <= embR) {
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 1);
         }
       }
-    }
 
-    // Skill 2: Blooming Lotus (glowing water-lily mines behind Mizu!)
-    const lotLv = this.run.skills.mizu_lotus;
-    if (lotLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('mizu_lotus');
-      this.cdSecondary -= dt;
-      if (this.cdSecondary <= 0 && this.run.lotuses.length < (evolved ? 10 : 6)) {
-        this.cdSecondary = evolved ? 0.8 : Math.max(1.25, 2.4 - lotLv * 0.24);
-        this.run.lotuses.push({
+      const dmg = opts?.baseDmg ?? (14 + this.run.level * 1.6) * mult;
+      const maxToSpawn = Math.min(splinterCount, Math.max(0, 130 - this.run.projectiles.length));
+      for (let s = 0; s < maxToSpawn; s++) {
+        const a = (Math.PI * 2 * s) / Math.max(1, maxToSpawn) + 0.25;
+        const spd = 345 * spdMult;
+        this.run.projectiles.push({
           id: this.nextId++,
-          x: this.run.player.x,
-          y: this.run.player.y,
-          r: evolved ? 15 : 12,
-          blastR: evolved ? 115 : 74 + lotLv * 10,
-          dmg: (evolved ? 34 : 14 + lotLv * 5) * mult,
-          life: 12,
-          pulse: 0,
-          color: 0xf9a8d4,
+          x: en.x,
+          y: en.y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          r: 5.2,
+          dmg,
+          color: 0xbae6fd,
+          life: 0.56,
+          homing: Boolean(opts?.homing),
+          friendly: true,
+          pierce: 1,
+          lastHitId: en.id,
+          isIceSplinter: true,
+          canRefract: true,
+          chillStacksToApply: 1,
+          style: 'icicle',
+          heading: a,
+        });
+      }
+
+      // Avalanche Resonance payoff: every 8th -> 4th Shatter drops colossal Glacial Comets!
+      const avLv = this.run.skills.mizu_avalanche;
+      if (avLv > 0) {
+        const evolved = this.run.evolvedSkills.includes('mizu_avalanche');
+        const threshold = evolved ? 3 : Math.max(4, 8 - (avLv - 1));
+        if (this.run.shatterCount % threshold === 0) {
+          this.triggerAvalancheComets(avLv, evolved);
+        }
+      }
+    } finally {
+      this.shatterDepth -= 1;
+    }
+  }
+
+  /** Avalanche Resonance: summons 1->3 (4 evo) Glacial Comets onto highest-HP foes unleashing 16 splinters! */
+  private triggerAvalancheComets(avLv: number, evolved: boolean): void {
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const near = this.enemyHash.queryRadius(px, py, 420).filter((e) => e.hp > 0);
+    if (near.length === 0) return;
+    near.sort((a, b) => b.hp - a.hp);
+    const comets = evolved ? 4 : avLv >= 3 ? 3 : 1;
+    const mult = this.damageMultiplier();
+    const aoe = this.aoeMult();
+    const spdMult = this.getMizuProjSpeedMult();
+    const cometDmg = (evolved ? 95 : 46 + avLv * 12) * mult;
+    const rad = (evolved ? 140 : 102 + avLv * 8) * aoe;
+    const homingSplinters = avLv >= 2 || evolved;
+
+    for (let c = 0; c < comets; c++) {
+      const tgt = near[c % near.length];
+      this.addSpellFx('meteor_drop', tgt.x, tgt.y, rad, 0x38bdf8, 0.52, 0);
+      this.addSpellFx('ice_shatter', tgt.x, tgt.y, rad, 0x67e8f9, 0.44, 0);
+      this.events.emit({ type: 'shockwave', x: tgt.x, y: tgt.y, maxR: rad * 1.15, color: 0x38bdf8 });
+      for (const en of this.enemyHash.queryRadius(tgt.x, tgt.y, rad)) {
+        if (en.hp <= 0) continue;
+        this.freezeEnemy(en, 2.2);
+        this.damageEnemy(en, cometDmg);
+      }
+      // 16 piercing (homing at Lv.2+) Glacial Comet splinters!
+      const toSpawn = Math.min(16, Math.max(0, 130 - this.run.projectiles.length));
+      for (let k = 0; k < toSpawn; k++) {
+        const a = (Math.PI * 2 * k) / Math.max(1, toSpawn);
+        const spd = 365 * spdMult;
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: tgt.x,
+          y: tgt.y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          r: 5.8,
+          dmg: cometDmg * 0.42,
+          color: 0x38bdf8,
+          life: 0.9,
+          homing: homingSplinters,
+          friendly: true,
+          pierce: 2,
+          isIceSplinter: true,
+          canRefract: true,
+          chillStacksToApply: 1,
+          style: 'icicle',
+          heading: a,
         });
       }
     }
+  }
 
-    for (let i = this.run.lotuses.length - 1; i >= 0; i--) {
-      const l = this.run.lotuses[i];
-      l.life -= dt;
-      l.pulse += dt * 4;
-      const trigger = this.enemyHash.queryRadius(l.x, l.y, l.r + 22);
-      if (trigger.length > 0 || l.life <= 0) {
-        if (trigger.length > 0) {
-          this.events.emit({ type: 'shockwave', x: l.x, y: l.y, maxR: l.blastR, color: l.color });
-          this.events.emit({ type: 'burst', x: l.x, y: l.y, color: 0xfbbf24, count: 12 });
-          for (const en of this.enemyHash.queryRadius(l.x, l.y, l.blastR)) {
-            en.soakedSec = 3.5;
-            this.damageEnemy(en, l.dmg);
-          }
-          if (this.run.evolvedSkills.includes('mizu_lotus')) {
-            this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 4);
-          }
-        }
-        this.run.lotuses.splice(i, 1);
+  /** Absolute Zero Stasis: 1.5s unbreakable crystal tomb (+25% HP regen), screen-wide freeze & shatter wave! */
+  private triggerAbsoluteZeroStasis(): void {
+    const lv = this.run.skills.mizu_stasis;
+    if (lv <= 0 || this.run.stasisCd > 0) return;
+    const evolved = this.run.evolvedSkills.includes('mizu_stasis');
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const rad = 460 * this.aoeMult();
+
+    this.run.stasisSec = 1.5;
+    this.run.stasisCd = evolved ? 12 : Math.max(15, 25 - (lv - 1) * 2.5);
+    this.run.player.invulnSec = 1.65;
+    this.clearEnemyBulletsInRadius(px, py, rad, 0x67e8f9);
+    this.run.novaRings.push({ x: px, y: py, r: 24, maxR: rad, color: 0x67e8f9, alpha: 1 });
+    this.addSpellFx('ice_shatter', px, py, 240, 0xbae6fd, 0.52, 0);
+    this.events.emit({ type: 'setpiece', title: 'ABSOLUTE ZERO!', color: 0x67e8f9 });
+
+    const tripleSplinters = lv >= 3 || evolved ? 18 : 6;
+    const waveDmg = (evolved ? 65 : 28 + lv * 8) * this.damageMultiplier();
+    for (const en of this.enemyHash.queryRadius(px, py, rad)) {
+      if (en.hp <= 0) continue;
+      const wasFrozen = this.isEnemyFrozenOrBrittle(en);
+      this.freezeEnemy(en, 2.4);
+      this.damageEnemy(en, waveDmg);
+      if (wasFrozen) {
+        this.triggerIceShatter(en, tripleSplinters);
       }
     }
+  }
 
-    // Skill 3: Spirit Dragon (independent luminous Sky Dragon swimming through flocks!)
-    const dragLv = this.run.skills.mizu_dragon;
-    const evolvedDrag = this.run.evolvedSkills.includes('mizu_dragon');
-    const boosted = this.run.ultimateActiveSec > 0;
-    for (const d of this.run.dragons) {
-      d.hitCd = Math.max(0, d.hitCd - dt);
-      let targetX = this.run.player.x + Math.cos(this.run.runSec * 1.4 + d.id) * 140;
-      let targetY = this.run.player.y + Math.sin(this.run.runSec * 1.4 + d.id) * 140;
+  private updateMizuKit(dt: number): void {
+    const mult = this.damageMultiplier();
+    const cdr = this.cdrMult();
+    const aoe = this.aoeMult();
+    const spdMult = this.getMizuProjSpeedMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
 
-      if (this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(d.x, d.y, 260);
-        const pick = near.length > 0 ? near[0] : this.run.enemies[d.id % this.run.enemies.length];
-        if (pick) {
-          targetX = pick.x;
-          targetY = pick.y;
-        }
-      }
-
-      const desired = Math.atan2(targetY - d.y, targetX - d.x);
-      let diff = desired - d.heading;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      d.heading += diff * Math.min(1, dt * 6.5);
-
-      const spd = (220 + dragLv * 20) * (boosted ? 1.4 : 1);
-      d.x += Math.cos(d.heading) * spd * dt;
-      d.y += Math.sin(d.heading) * spd * dt;
-      d.tail.push({ x: d.x, y: d.y });
-      if (d.tail.length > 18) d.tail.shift();
-
-      if (d.hitCd <= 0) {
-        const hits = this.enemyHash.queryRadius(d.x, d.y, 28);
-        if (hits.length > 0) {
-          d.hitCd = 0.18;
-          const biteDmg = (evolvedDrag ? 26 : 11 + dragLv * 5) * mult * (boosted ? 1.5 : 1);
-          for (const en of hits) {
-            this.damageEnemy(en, biteDmg);
-            this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfbbf24, count: 5 });
-          }
+    // 0. Process delayed Frost Nova 0.4s Shatter pulses
+    for (let i = this.mizuNovaShatterQueue.length - 1; i >= 0; i--) {
+      const q = this.mizuNovaShatterQueue[i];
+      q.delay -= dt;
+      if (q.delay <= 0) {
+        this.mizuNovaShatterQueue.splice(i, 1);
+        this.run.novaRings.push({ x: q.x, y: q.y, r: 20, maxR: q.rad, color: 0xbae6fd, alpha: 1 });
+        this.addSpellFx('ice_shatter', q.x, q.y, q.rad * 0.72, 0xbae6fd, 0.38, 0);
+        for (const en of this.enemyHash.queryRadius(q.x, q.y, q.rad)) {
+          if (en.hp <= 0) continue;
+          const wasFrozen = this.isEnemyFrozenOrBrittle(en);
+          this.damageEnemy(en, q.dmg);
+          if (wasFrozen) this.triggerIceShatter(en, 6);
         }
       }
     }
 
-    // Skill 5: Coral Geyser (erupting bioluminescent hydro columns under dense packs!)
-    const geyLv = this.run.skills.mizu_geyser;
-    if (geyLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('mizu_geyser');
-      this.cdAux1 -= dt;
-      if (this.cdAux1 <= 0 && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 285);
-        if (near.length > 0) {
-          this.cdAux1 = evolved ? 1.2 : Math.max(1.65, 3.0 - geyLv * 0.25);
-          const count = evolved ? 3 : geyLv >= 3 ? 2 : 1;
-          const rad = evolved ? 98 : 66 + geyLv * 7;
-          const dmg = (evolved ? 34 : 15 + geyLv * 5) * mult;
-          for (let k = 0; k < count; k++) {
-            const t = near[(k * 2) % near.length];
-            this.strikeSkyBolt(t.x, t.y, dmg, 0x38bdf8);
-            this.events.emit({ type: 'shockwave', x: t.x, y: t.y, maxR: rad, color: 0x2dd4bf });
-            for (const en of this.enemyHash.queryRadius(t.x, t.y, rad)) {
-              en.soakedSec = 4.2;
-              this.damageEnemy(en, dmg * 0.5);
-            }
-          }
-        }
-      }
-    }
+    // ================= PILLAR 1: ICE LANCES, BOLTS & SHATTER TRIGGERS (5) =================
 
-    // Skill 6: Pearl Ricochet (celestial pinball pearls bouncing rapidly across flocks!)
-    const pearlLv = this.run.skills.mizu_pearls;
-    if (pearlLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('mizu_pearls');
-      this.cdAux2 -= dt;
-      if (this.cdAux2 <= 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
-        if (near.length > 0) {
-          this.cdAux2 = evolved ? 0.95 : Math.max(1.25, 2.2 - pearlLv * 0.18);
-          const shots = evolved ? 2 : 1;
-          for (let s = 0; s < shots; s++) {
-            const t = near[s % near.length];
-            const ang = Math.atan2(t.y - this.run.player.y, t.x - this.run.player.x);
-            this.run.projectiles.push({
-              id: this.nextId++,
-              x: this.run.player.x,
-              y: this.run.player.y,
-              vx: Math.cos(ang) * 355,
-              vy: Math.sin(ang) * 355,
-              r: evolved ? 9 : 6.5,
-              dmg: (evolved ? 26 : 12 + pearlLv * 4) * mult,
-              color: 0xfde68a,
-              life: 3.2,
-              homing: false,
-              friendly: true,
-              pierce: 0,
-              bounces: evolved ? 9 : 3 + pearlLv,
-              style: 'pearl',
-              heading: ang,
-            });
-          }
-        }
-      }
-    }
-
-    // Skill 7: Icicle Deluge (radial silver frost-needles soaking/chilling everything!)
-    const monLv = this.run.skills.mizu_monsoon;
-    if (monLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('mizu_monsoon');
-      this.cdAux3 -= dt;
-      if (this.cdAux3 <= 0) {
-        this.cdAux3 = (evolved ? 0.62 : Math.max(0.95, 1.85 - monLv * 0.16)) * this.cdrMult();
-        const count = evolved ? 12 : 4 + monLv * 2;
-        const baseA = this.run.runSec * 1.4;
-        for (let k = 0; k < count; k++) {
-          const ang = baseA + (Math.PI * 2 * k) / count;
-          this.run.projectiles.push({
-            id: this.nextId++,
-            x: this.run.player.x,
-            y: this.run.player.y,
-            vx: Math.cos(ang) * 330,
-            vy: Math.sin(ang) * 330,
-            r: 5,
-            dmg: (evolved ? 17 : 8 + monLv * 2.5) * mult,
-            color: 0x99f6e4,
-            life: 0.72,
-            homing: false,
-            friendly: true,
-            pierce: evolved ? 2 : 1,
-            style: 'needle',
-            heading: ang,
-          });
-        }
-      }
-    }
-
-    // Skill 8 (Starter / NEW): Glacial Lance (piercing crystalline ice spears bursting in hex frost shatter!)
+    // 1. Glacial Lance (Starter — Facing Direction, 1->5 parallel spears, 300% Frozen crit + immediate Shatter!)
     const lanceLv = this.run.skills.mizu_lance;
     if (lanceLv > 0) {
       const evolved = this.run.evolvedSkills.includes('mizu_lance');
-      this.cdAux4 -= dt;
-      if (this.cdAux4 <= 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 330);
-        const baseAng =
-          near.length > 0
-            ? Math.atan2(near[0].y - this.run.player.y, near[0].x - this.run.player.x)
-            : this.run.player.heading;
-        this.cdAux4 = (evolved ? 0.58 : Math.max(0.85, 1.48 - lanceLv * 0.12)) * this.cdrMult();
-        const count = (evolved ? 3 : lanceLv >= 3 ? 2 : 1) + (this.consumeSpellEcho() ? 1 : 0);
+      this.cdMizuLance -= dt;
+      if (this.cdMizuLance <= 0) {
+        this.cdMizuLance = (evolved ? 0.72 : 1.1) * cdr;
+        const echoBonus = this.consumeSpellEcho() ? 2 : 0;
+        const count = (evolved ? 6 : Math.min(5, lanceLv)) + echoBonus;
+        const baseAng = this.run.player.heading;
+        const nx = -Math.sin(baseAng);
+        const ny = Math.cos(baseAng);
+        const spd = 420 * spdMult;
+        const dmg = (evolved ? 38 : 16 + lanceLv * 5) * mult;
         for (let k = 0; k < count; k++) {
-          const off = count > 1 ? (k - (count - 1) / 2) * 0.18 : 0;
-          const ang = baseAng + off;
+          const offset = (k - (count - 1) / 2) * 14;
+          const ang = baseAng + (k - (count - 1) / 2) * 0.045;
           this.run.projectiles.push({
             id: this.nextId++,
-            x: this.run.player.x + Math.cos(ang) * 14,
-            y: this.run.player.y + Math.sin(ang) * 14,
-            vx: Math.cos(ang) * 390,
-            vy: Math.sin(ang) * 390,
-            r: evolved ? 9 : 7,
-            dmg: (evolved ? 30 : 14 + lanceLv * 4.2) * mult,
+            x: px + Math.cos(baseAng) * 14 + nx * offset,
+            y: py + Math.sin(baseAng) * 14 + ny * offset,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: evolved ? 9 : 7.2,
+            dmg,
             color: 0x67e8f9,
             life: 1.35,
             homing: false,
             friendly: true,
-            pierce: evolved ? 5 : 2 + Math.floor(lanceLv / 2),
+            pierce: 2,
+            infinitePierceFrozen: lanceLv >= 2 || evolved,
+            shatterFrozen: true,
+            splitMiniSplinters: lanceLv >= 3 || evolved,
+            canRefract: true,
+            chillStacksToApply: 2,
             frostShatter: true,
             style: 'icicle',
             heading: ang,
@@ -3338,18 +3620,254 @@ export class LumenWeaveEngine {
       }
     }
 
-    // Skill 9 (NEW): Blizzard Tempest (roaming icy blizzard zone chilling & shattering packs!)
+    // 2. Rime-Shard Volley (Every 1.6s: 75° fan of 5->11 jagged icicles, screen-bounce & instant Freeze at 2+ Chill!)
+    const volLv = this.run.skills.mizu_volley;
+    if (volLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_volley');
+      this.cdMizuVolley -= dt;
+      if (this.cdMizuVolley <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 340).filter((e) => e.hp > 0);
+        near.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
+        const baseAng = near.length > 0 ? Math.atan2(near[0].y - py, near[0].x - px) : this.run.player.heading;
+        this.cdMizuVolley = (evolved ? 1.15 : 1.6) * cdr;
+        const count = evolved ? 13 : Math.min(11, 3 + volLv * 2);
+        const spread = (75 * Math.PI) / 180;
+        const spd = 365 * spdMult;
+        const dmg = (evolved ? 26 : 11 + volLv * 3.5) * mult;
+        for (let k = 0; k < count; k++) {
+          const frac = count > 1 ? k / (count - 1) - 0.5 : 0;
+          const ang = baseAng + frac * spread;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px + Math.cos(ang) * 12,
+            y: py + Math.sin(ang) * 12,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: 6,
+            dmg,
+            color: 0xbae6fd,
+            life: 1.45,
+            homing: false,
+            friendly: true,
+            pierce: 0,
+            bounces: volLv >= 2 || evolved ? 2 : 0,
+            screenBounce: volLv >= 2 || evolved,
+            knockbackForce: 115,
+            chillStacksToApply: 2,
+            freezeAtTwoChill: volLv >= 3 || evolved,
+            canRefract: true,
+            style: 'icicle',
+            heading: ang,
+          });
+        }
+      }
+    }
+
+    // 3. Frozen Orb (Every 3.4s: 1->2 slow primordial ice spheres spraying 360° spirals before shattering frost nova!)
+    const orbLv = this.run.skills.mizu_orb;
+    if (orbLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_orb');
+      this.cdMizuOrb -= dt;
+      if (this.cdMizuOrb <= 0) {
+        this.cdMizuOrb = (evolved ? 2.4 : 3.4) * cdr;
+        const count = evolved ? 3 : orbLv >= 3 ? 2 : 1;
+        const driftSpd = (orbLv >= 2 || evolved ? 72 : 102) * spdMult;
+        const dmg = (evolved ? 32 : 14 + orbLv * 4.2) * mult;
+        for (let k = 0; k < count; k++) {
+          const ang = this.run.player.heading + (Math.PI * 2 * k) / count;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: px + Math.cos(ang) * 18,
+            y: py + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * driftSpd,
+            vy: Math.sin(ang) * driftSpd,
+            r: 18,
+            dmg,
+            color: 0x38bdf8,
+            life: 3.0,
+            maxLife: 3.0,
+            homing: false,
+            friendly: true,
+            pierce: 99,
+            frozenOrb: true,
+            orbSprayCd: 0.12,
+            orbSprayAng: ang,
+            orbShatterEnd: orbLv >= 2 || evolved,
+            style: 'orb',
+            heading: ang,
+          });
+        }
+      }
+    }
+
+    // 4. Permafrost Impale (Every 2.2s: 1->5 black-ice spikes forcibly shattering Frozen targets for 12 splinters + floor shards!)
+    const impLv = this.run.skills.mizu_impale;
+    if (impLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_impale');
+      this.cdMizuImpale -= dt;
+      if (this.cdMizuImpale <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 350).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          this.cdMizuImpale = (evolved ? 1.55 : 2.2) * cdr;
+          near.sort((a, b) => {
+            const af = this.isEnemyFrozenOrBrittle(a) ? 1 : 0;
+            const bf = this.isEnemyFrozenOrBrittle(b) ? 1 : 0;
+            if (bf !== af) return bf - af;
+            return b.hp - a.hp;
+          });
+          const tgt = near[0];
+          const spikes = evolved ? 7 : impLv >= 3 ? 5 : 1;
+          const dmg = (evolved ? 64 : 28 + impLv * 8) * mult;
+          const rad = 58 * aoe;
+          const shatterCount = evolved ? 16 : 12;
+
+          for (let s = 0; s < spikes; s++) {
+            const a = (Math.PI * 2 * s) / Math.max(1, spikes - 1);
+            const sx = s === 0 ? tgt.x : tgt.x + Math.cos(a) * 54;
+            const sy = s === 0 ? tgt.y : tgt.y + Math.sin(a) * 54;
+            this.addSpellFx('ice_shatter', sx, sy, rad, 0x2dd4bf, 0.42, a);
+            this.events.emit({ type: 'shockwave', x: sx, y: sy, maxR: rad, color: 0x38bdf8 });
+            for (const en of this.enemyHash.queryRadius(sx, sy, rad)) {
+              if (en.hp <= 0) continue;
+              const wasFrozen = this.isEnemyFrozenOrBrittle(en);
+              if (en.kind !== 'boss') {
+                en.stunSec = Math.max(en.stunSec ?? 0, 0.45);
+                en.kbVx = (Math.random() - 0.5) * 140;
+                en.kbVy = -140;
+              }
+              this.applyMizuChill(en, 2);
+              this.damageEnemy(en, dmg);
+              if (wasFrozen) {
+                this.triggerIceShatter(en, shatterCount);
+              }
+            }
+            if ((impLv >= 2 || evolved) && this.run.zones.filter((z) => z.kind === 'iceShards').length < 10) {
+              this.run.zones.push({
+                id: this.nextId++,
+                kind: 'iceShards',
+                x: sx,
+                y: sy,
+                r: 44 * aoe,
+                poly: [],
+                life: 4.0,
+                maxLife: 4.0,
+                tickCd: 0.35,
+                dmg: dmg * 0.32,
+                color: 0x2dd4bf,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Hailstone Needle-Stream (Continuous 6->14 shots/sec micro-splinter gatling, ricochets & 20% armor shred!)
+    const hailLv = this.run.skills.mizu_hail;
+    if (hailLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_hail');
+      this.cdMizuHail -= dt;
+      if (this.cdMizuHail <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 330).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          const rate = evolved ? 16 : Math.min(14, 6 + (hailLv - 1) * 2);
+          this.cdMizuHail = (1 / rate) * cdr;
+          near.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
+          const tgt = near[0];
+          const ang = Math.atan2(tgt.y - py, tgt.x - px) + (Math.random() - 0.5) * 0.08;
+          const spd = 450 * spdMult;
+          if (this.run.projectiles.length < 125) {
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: px + Math.cos(ang) * 12,
+              y: py + Math.sin(ang) * 12,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              r: 4.5,
+              dmg: (evolved ? 14 : 6 + hailLv * 2) * mult,
+              color: 0xa5f3fc,
+              life: 0.85,
+              homing: false,
+              friendly: true,
+              pierce: 0,
+              bounces: hailLv >= 2 || evolved ? 2 : 0,
+              shredArmor: hailLv >= 2 || evolved,
+              isIceSplinter: true,
+              canRefract: true,
+              chillStacksToApply: 1,
+              style: 'needle',
+              heading: ang,
+            });
+          }
+        }
+      }
+    }
+
+    // ================= PILLAR 2: FREEZE FIELDS, BLIZZARDS & ICE MIRRORS (4) =================
+
+    // 6. Frost Nova (Every 3.0s: 220px->420px Freeze ring + 0.4s delayed Shatter ring + 50%-slow Frost Patch!)
+    const novLv = this.run.skills.mizu_nova;
+    if (novLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_nova');
+      this.cdMizuNova -= dt;
+      if (this.cdMizuNova <= 0) {
+        this.cdMizuNova = (evolved ? 2.1 : 3.0) * cdr;
+        const rad = (evolved ? 460 : Math.min(420, 220 + (novLv - 1) * 50)) * aoe;
+        const dmg = (evolved ? 28 : 12 + novLv * 3.5) * mult;
+        this.run.novaRings.push({ x: px, y: py, r: 18, maxR: rad, color: 0x67e8f9, alpha: 1 });
+        this.events.emit({ type: 'sfx', kind: 'ice' });
+        this.clearEnemyBulletsInRadius(px, py, rad * 0.65, 0x67e8f9);
+        for (const en of this.enemyHash.queryRadius(px, py, rad)) {
+          if (en.hp <= 0) continue;
+          this.freezeEnemy(en, 2.0);
+          this.damageEnemy(en, dmg);
+        }
+        if (novLv >= 2 || evolved) {
+          this.mizuNovaShatterQueue.push({ delay: 0.4, x: px, y: py, rad, dmg: dmg * 1.4 });
+          if (this.run.zones.filter((z) => z.kind === 'frostPatch').length < 4) {
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'frostPatch',
+              x: px,
+              y: py,
+              r: Math.min(200, rad * 0.6),
+              poly: [],
+              life: 4.0,
+              maxLife: 4.0,
+              tickCd: 0.5,
+              dmg: 0,
+              color: 0x67e8f9,
+            });
+          }
+        }
+      }
+    }
+
+    // 7. Blizzard Tempest (Every 3.5s: 1->3 active pulling hailstorms over densest clump + shattering boulders!)
     const blizLv = this.run.skills.mizu_blizzard;
     if (blizLv > 0) {
       const evolved = this.run.evolvedSkills.includes('mizu_blizzard');
-      this.cdAux5 -= dt;
+      this.cdMizuBlizzard -= dt;
+      const cap = evolved ? 4 : Math.min(3, 1 + Math.floor(blizLv / 2));
       const activeBlizz = this.run.zones.filter((z) => z.kind === 'blizzard').length;
-      if (this.cdAux5 <= 0 && activeBlizz < (evolved ? 3 : 2)) {
-        this.cdAux5 = (evolved ? 2.2 : Math.max(2.9, 4.6 - blizLv * 0.32)) * this.cdrMult();
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
-        const tx = near.length > 0 ? near[0].x : this.run.player.x + Math.cos(this.run.player.heading) * 120;
-        const ty = near.length > 0 ? near[0].y : this.run.player.y + Math.sin(this.run.player.heading) * 120;
-        const dur = evolved ? 4.8 : 3.4 + blizLv * 0.25;
+      if (this.cdMizuBlizzard <= 0 && activeBlizz < cap) {
+        this.cdMizuBlizzard = (evolved ? 2.2 : 3.5) * cdr;
+        const near = this.enemyHash.queryRadius(px, py, 340).filter((e) => e.hp > 0);
+        let tx = px + Math.cos(this.run.player.heading) * 120;
+        let ty = py + Math.sin(this.run.player.heading) * 120;
+        if (near.length > 0) {
+          let bestEn = near[0];
+          let bestC = -1;
+          for (let idx = 0; idx < Math.min(10, near.length); idx++) {
+            const c = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 95).length;
+            if (c > bestC) {
+              bestC = c;
+              bestEn = near[idx];
+            }
+          }
+          tx = bestEn.x;
+          ty = bestEn.y;
+        }
+        const dur = evolved ? 5.0 : 3.5;
         this.run.zones.push({
           id: this.nextId++,
           kind: 'blizzard',
@@ -3357,16 +3875,192 @@ export class LumenWeaveEngine {
           y: ty,
           vx: 0,
           vy: 0,
-          r: (evolved ? 115 : 74 + blizLv * 8) * this.aoeMult(),
+          r: (evolved ? 130 : 88 + blizLv * 9) * aoe,
           poly: [],
           life: dur,
           maxLife: dur,
-          tickCd: 0.24,
-          dmg: (evolved ? 20 : 8 + blizLv * 3.2) * mult,
-          color: 0x67e8f9,
+          tickCd: 0.35,
+          boulderCd: 0.8,
+          dmg: (evolved ? 24 : 10 + blizLv * 3.5) * mult,
+          color: 0x93c5fd,
         });
       }
     }
+
+    // 8. Glacial Prism Wall (Every 4.0s: 160px ahead curved mirror wall blocking foes/bullets & multiplying Lances/Splinters 3x!)
+    const wallLv = this.run.skills.mizu_wall;
+    if (wallLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_wall');
+      this.cdMizuWall -= dt;
+      if (this.cdMizuWall <= 0) {
+        this.cdMizuWall = (evolved ? 2.8 : 4.0) * cdr;
+        const heading = this.run.player.heading;
+        const wings = evolved || wallLv >= 3 ? [-0.42, 0.42] : [0];
+        for (const off of wings) {
+          const a = heading + off;
+          const cx = px + Math.cos(a) * 160;
+          const cy = py + Math.sin(a) * 160;
+          const perp = a + Math.PI / 2;
+          const halfLen = (evolved ? 72 : 54) * aoe;
+          this.run.zones.push({
+            id: this.nextId++,
+            kind: 'prismWall',
+            x: cx - Math.cos(perp) * halfLen,
+            y: cy - Math.sin(perp) * halfLen,
+            x2: cx + Math.cos(perp) * halfLen,
+            y2: cy + Math.sin(perp) * halfLen,
+            r: 22,
+            poly: [],
+            life: 4.0,
+            maxLife: 4.0,
+            tickCd: 99,
+            dmg: (evolved ? 26 : 12 + wallLv * 3) * mult,
+            color: 0xe0f2fe,
+            wallFreeze: wallLv >= 2 || evolved,
+            wallExplode: wallLv >= 2 || evolved,
+          });
+        }
+      }
+    }
+
+    // 9. Hoarfrost Crevasse (Every 2.6s: 1->3 diverging ice fissures freezing after 0.4s & amplifying dmg +40%!)
+    const crevLv = this.run.skills.mizu_crevasse;
+    if (crevLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_crevasse');
+      this.cdMizuCrevasse -= dt;
+      if (this.cdMizuCrevasse <= 0) {
+        this.cdMizuCrevasse = (evolved ? 1.85 : 2.6) * cdr;
+        const near = this.enemyHash.queryRadius(px, py, 360).filter((e) => e.hp > 0);
+        near.sort((a, b) => b.maxHp - a.maxHp);
+        const baseAng = near.length > 0 ? Math.atan2(near[0].y - py, near[0].x - px) : this.run.player.heading;
+        const rays = evolved || crevLv >= 3 ? [-0.32, 0, 0.32] : [0];
+        const len = (evolved ? 360 : 280) * aoe;
+        const dmg = (evolved ? 48 : 22 + crevLv * 6) * mult;
+        for (const off of rays) {
+          const a = baseAng + off;
+          this.run.zones.push({
+            id: this.nextId++,
+            kind: 'crevasseTelegraph',
+            x: px + Math.cos(a) * 24,
+            y: py + Math.sin(a) * 24,
+            x2: px + Math.cos(a) * len,
+            y2: py + Math.sin(a) * len,
+            r: 32 * aoe,
+            poly: [],
+            life: 0.4,
+            maxLife: 0.4,
+            tickCd: 99,
+            dmg,
+            color: 0x5eead4,
+          });
+        }
+      }
+    }
+
+    // ================= PILLAR 3: CRYO-AURAS, ORBITALS & STASIS ARTS (4) =================
+
+    // 10. Winter's Embrace (Permanent 180px->320px freezing aura auto-freezing after 1.2s + slowing enemy bullets!)
+    const embLv = this.run.skills.mizu_embrace;
+    if (embLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_embrace');
+      const embR = (evolved ? 360 : Math.min(320, 180 + (embLv - 1) * 35)) * aoe;
+      this.cdMizuEmbrace -= dt;
+      if (this.cdMizuEmbrace <= 0) {
+        this.cdMizuEmbrace = 0.35;
+        const tickDmg = (evolved ? 14 : 5 + embLv * 2) * mult;
+        for (const en of this.enemyHash.queryRadius(px, py, embR)) {
+          if (en.hp <= 0) continue;
+          en.embraceTime = (en.embraceTime ?? 0) + 0.35;
+          this.applyMizuChill(en, 1);
+          if (en.embraceTime >= 1.2) {
+            en.embraceTime = 0;
+            this.freezeEnemy(en, 2.0);
+          }
+          this.damageEnemy(en, tickDmg);
+        }
+      }
+    }
+
+    // 11. Cryo-Crystal Orbitals (3->6 rotating ice prisms blocking bullets, freezing on contact & firing shattering cryo-beams!)
+    const orbPLv = this.run.skills.mizu_orbitals;
+    if (orbPLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('mizu_orbitals');
+      const count = evolved ? 7 : Math.min(6, 2 + orbPLv);
+      const orbitR = (evolved ? 94 : 74 + orbPLv * 4) * aoe;
+      this.run.orbitAngle += (evolved ? 4.4 : 2.6 + orbPLv * 0.35) * dt;
+      const contactDmg = (evolved ? 20 : 8 + orbPLv * 3) * mult * dt * 10;
+
+      for (let k = 0; k < count; k++) {
+        const a = this.run.orbitAngle + (Math.PI * 2 * k) / count;
+        const ox = px + Math.cos(a) * orbitR;
+        const oy = py + Math.sin(a) * orbitR;
+        // Contact freeze & damage
+        for (const en of this.enemyHash.queryRadius(ox, oy, 28)) {
+          if (en.hp > 0 && Math.hypot(ox - en.x, oy - en.y) <= en.r + 14) {
+            this.freezeEnemy(en, 1.5);
+            this.damageEnemy(en, contactDmg);
+          }
+        }
+        // Block hostile enemy projectiles (& Lv.2+ fire a mini-splinter on block!)
+        for (let pi = this.run.projectiles.length - 1; pi >= 0; pi--) {
+          const pr = this.run.projectiles[pi];
+          if (!pr.friendly && Math.hypot(ox - pr.x, oy - pr.y) <= pr.r + 16) {
+            this.run.projectiles.splice(pi, 1);
+            this.events.emit({ type: 'burst', x: ox, y: oy, color: 0xc4b5fd, count: 4 });
+            if ((orbPLv >= 2 || evolved) && this.run.projectiles.length < 120) {
+              const sa = Math.atan2(oy - py, ox - px);
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: ox,
+                y: oy,
+                vx: Math.cos(sa) * 380 * spdMult,
+                vy: Math.sin(sa) * 380 * spdMult,
+                r: 5,
+                dmg: (14 + orbPLv * 4) * mult,
+                color: 0xbae6fd,
+                life: 0.7,
+                homing: true,
+                friendly: true,
+                pierce: 1,
+                isIceSplinter: true,
+                canRefract: true,
+                chillStacksToApply: 1,
+                style: 'icicle',
+                heading: sa,
+              });
+            }
+          }
+        }
+      }
+
+      // Every 2.5s: synchronized refracted cryo-beams at nearest Frozen/Brittle targets forcing Shatter!
+      this.cdMizuOrbitalBeam -= dt;
+      if (this.cdMizuOrbitalBeam <= 0) {
+        const frozenTargets = this.enemyHash
+          .queryRadius(px, py, 340)
+          .filter((e) => e.hp > 0 && this.isEnemyFrozenOrBrittle(e));
+        if (frozenTargets.length > 0) {
+          this.cdMizuOrbitalBeam = (evolved ? 1.7 : 2.5) * cdr;
+          const beamDmg = (evolved ? 38 : 16 + orbPLv * 5) * mult;
+          for (let k = 0; k < Math.min(count, frozenTargets.length); k++) {
+            const a = this.run.orbitAngle + (Math.PI * 2 * k) / count;
+            const ox = px + Math.cos(a) * orbitR;
+            const oy = py + Math.sin(a) * orbitR;
+            const tgt = frozenTargets[k % frozenTargets.length];
+            this.addSpellFx('rail_beam', ox, oy, 10, 0x67e8f9, 0.28, Math.atan2(tgt.y - oy, tgt.x - ox), tgt.x, tgt.y);
+            this.damageEnemy(tgt, beamDmg);
+            this.triggerIceShatter(tgt, 6);
+          }
+        }
+      }
+    }
+
+    // 12. Absolute Zero Stasis (Emergency <35% HP auto-trigger check!)
+    if (this.run.skills.mizu_stasis > 0 && this.run.stasisCd <= 0 && this.run.player.hp <= this.run.player.maxHp * 0.35) {
+      this.triggerAbsoluteZeroStasis();
+    }
+
+    // 13. Avalanche Resonance (triggered automatically inside triggerIceShatter every 8th->4th Shatter!)
   }
 
   // ===================== 3. VOLT (ABYSSAL MANTA) KIT =====================
@@ -4978,230 +5672,649 @@ export class LumenWeaveEngine {
     }
   }
 
-  // ===================== 6. AURELIA — CELESTIAL ARCHMAGE KIT =====================
+  // ===================== 6. AURELIA — PYROMANCER / SOLAR ARCHMAGE (13 SKILLS · 3 PILLARS) =====================
+
+  /** At 100% Heat Gauge (Thermal Overload!), ALL fireballs gain 2× explosion radius! */
+  private getAureliaFireballBlastMult(): number {
+    return this.run.spiritId === 'aurelia' && this.run.heatGauge >= 99.5 ? 2.0 : 1.0;
+  }
+
+  /** Core Passive 1 — Combustion Chain-Reaction: stacks Burn (up to 5) & Combusts at 5 stacks or burning death! */
+  private applyAureliaBurn(en: EnemyEntity, stacks = 1, dpsBase = 8): void {
+    if (en.hp <= 0) return;
+    en.burnSec = Math.max(en.burnSec, 4.0);
+    const nextStacks = Math.min(5, (en.burnStacks ?? 0) + stacks);
+    en.burnStacks = nextStacks;
+    en.burnDps = Math.max(en.burnDps, dpsBase * (1 + nextStacks * 0.22));
+    if (nextStacks >= 5 && this.run.spiritId === 'aurelia') {
+      en.burnStacks = 0;
+      this.triggerCombustion(en, false);
+    }
+  }
+
+  private triggerCombustion(en: EnemyEntity, _onDeath: boolean): void {
+    if (this.combustionDepth >= 2) return;
+    this.combustionDepth += 1;
+    try {
+      const aoe = this.aoeMult();
+      const rad = 160 * aoe;
+      const dmg = (24 + this.run.level * 2.5) * this.damageMultiplier();
+      this.addSpellFx('fire_blast', en.x, en.y, rad * 0.88, 0xf97316, 0.36, 0);
+      this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: rad, color: 0xfbbf24 });
+      for (const other of this.enemyHash.queryRadius(en.x, en.y, rad)) {
+        if (other.id === en.id || other.hp <= 0) continue;
+        this.damageEnemy(other, dmg);
+        if (other.hp > 0) {
+          this.applyAureliaBurn(other, 2, dmg * 0.25);
+        }
+      }
+    } finally {
+      this.combustionDepth -= 1;
+    }
+  }
+
+  /** Core Passive 3 — Scorched Earth: leaves Molten Ground DoT puddles (+25% crit damage from Meteors!) */
+  private spawnMoltenGround(x: number, y: number, r: number, dur = 3.0, dmg = 10): void {
+    const existing = this.run.zones.find(
+      (z) => z.kind === 'moltenGround' && Math.hypot(z.x - x, z.y - y) < Math.max(36, r * 0.55),
+    );
+    if (existing) {
+      existing.life = Math.max(existing.life, dur);
+      existing.maxLife = Math.max(existing.maxLife, dur);
+      existing.r = Math.max(existing.r, r);
+      return;
+    }
+    const pools = this.run.zones.filter((z) => z.kind === 'moltenGround');
+    if (pools.length >= 12) {
+      const idx = this.run.zones.findIndex((z) => z.kind === 'moltenGround');
+      if (idx >= 0) this.run.zones.splice(idx, 1);
+    }
+    this.run.zones.push({
+      id: this.nextId++,
+      kind: 'moltenGround',
+      x,
+      y,
+      r,
+      poly: [],
+      life: dur,
+      maxLife: dur,
+      tickCd: 0.32,
+      dmg,
+      color: 0xf97316,
+    });
+  }
+
+  /** Heals Aurelia & (Phoenix Ascension Lv.2+) fires homing Phoenix Feathers outward on every heal! */
+  private healAurelia(amount: number): void {
+    if (amount <= 0) return;
+    this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + amount);
+    const phLv = this.run.skills.aurelia_phoenix;
+    const phEvo = this.run.evolvedSkills.includes('aurelia_phoenix');
+    if ((phLv >= 2 || phEvo) && amount >= 0.4 && this.run.projectiles.length < 110) {
+      const feathers = phEvo ? 4 : 2;
+      const mult = this.damageMultiplier();
+      for (let k = 0; k < feathers; k++) {
+        const a = Math.random() * Math.PI * 2;
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: this.run.player.x,
+          y: this.run.player.y,
+          vx: Math.cos(a) * 340,
+          vy: Math.sin(a) * 340,
+          r: 6,
+          dmg: (16 + phLv * 5) * mult,
+          color: 0xfde68a,
+          life: 1.5,
+          homing: true,
+          friendly: true,
+          pierce: 1,
+          burnStacksToApply: 1,
+          style: 'feather',
+          heading: a,
+        });
+      }
+    }
+  }
+
+  /** Living Bomb detonation: AoE fire blast (+8% host Max HP at Lv.3+) spreading Living Bomb to up to 3 neighbors! */
+  private detonateLivingBomb(en: EnemyEntity): void {
+    if (this.livingBombDepth >= 3) return;
+    this.livingBombDepth += 1;
+    try {
+      const lv = Math.max(1, this.run.skills.aurelia_living_bomb);
+      const evolved = this.run.evolvedSkills.includes('aurelia_living_bomb');
+      const aoe = this.aoeMult();
+      const rad = (evolved ? 165 : 122 + lv * 8) * aoe;
+      const maxHpBonus = lv >= 3 || evolved ? en.maxHp * (evolved ? 0.12 : 0.08) : 0;
+      const blastDmg = (en.livingBombDmg ?? 26) + maxHpBonus;
+      en.livingBombSec = 0;
+
+      this.addSpellFx('fire_blast', en.x, en.y, rad * 0.9, 0xe4503f, 0.36, 0);
+      this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: rad, color: 0xfb7185 });
+
+      const maxHosts = evolved ? 16 : Math.min(12, 4 + lv * 2);
+      let currentHosts = this.run.enemies.filter((e) => e.hp > 0 && (e.livingBombSec ?? 0) > 0).length;
+      let spreadCount = 0;
+
+      for (const other of this.enemyHash.queryRadius(en.x, en.y, rad)) {
+        if (other.id === en.id || other.hp <= 0) continue;
+        this.applyAureliaBurn(other, 2, blastDmg * 0.25);
+        this.damageEnemy(other, blastDmg);
+        if (other.hp > 0 && (other.livingBombSec ?? 0) <= 0 && spreadCount < 3 && currentHosts < maxHosts) {
+          other.livingBombSec = 2.5;
+          other.livingBombDmg = en.livingBombDmg ?? 26;
+          spreadCount += 1;
+          currentHosts += 1;
+        }
+      }
+    } finally {
+      this.livingBombDepth -= 1;
+    }
+  }
+
+  /** Launches a single Pyroblast toward nearest enemy */
+  private fireSinglePyroblast(dmg: number, blastR: number, leaveMolten: boolean, critDouble: boolean): void {
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const near = this.enemyHash.queryRadius(px, py, 360).filter((e) => e.hp > 0);
+    near.sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
+    const ang = near.length > 0 ? Math.atan2(near[0].y - py, near[0].x - px) : this.run.player.heading;
+    this.run.projectiles.push({
+      id: this.nextId++,
+      x: px + Math.cos(ang) * 14,
+      y: py + Math.sin(ang) * 14,
+      vx: Math.cos(ang) * 315,
+      vy: Math.sin(ang) * 315,
+      r: 11,
+      dmg,
+      color: 0xfb7185,
+      life: 1.65,
+      homing: true,
+      friendly: true,
+      pierce: 0,
+      explodeR: blastR * this.getAureliaFireballBlastMult(),
+      knockbackForce: 135,
+      burnStacksToApply: 2,
+      leaveMoltenGround: leaveMolten,
+      critDoubleBlast: critDouble,
+      isFireball: true,
+      style: 'fireball',
+      heading: ang,
+    });
+  }
+
+  /** Inferno Nova expanding crimson ring sweeping mobs back, igniting, healing & boosting speed! */
+  private fireInfernoNovaPulse(dmg: number, lv: number, evolved: boolean): void {
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const rad = (evolved ? 340 : 250 + lv * 18) * this.aoeMult();
+    this.run.novaRings.push({ x: px, y: py, r: 18, maxR: rad, color: 0xef4444, alpha: 1 });
+    this.events.emit({ type: 'sfx', kind: 'explosion' });
+    this.clearEnemyBulletsInRadius(px, py, rad * 0.72, 0xef4444);
+
+    let ignited = 0;
+    for (const en of this.enemyHash.queryRadius(px, py, rad)) {
+      if (en.hp <= 0) continue;
+      ignited += 1;
+      if (en.kind !== 'boss') {
+        const dx = en.x - px;
+        const dy = en.y - py;
+        const d = Math.hypot(dx, dy) || 1;
+        en.kbVx = (dx / d) * 195;
+        en.kbVy = (dy / d) * 195;
+      }
+      this.applyAureliaBurn(en, 2, dmg * 0.35);
+      this.damageEnemy(en, dmg);
+    }
+
+    if (lv >= 2 || evolved) {
+      this.run.novaSpeedSec = Math.max(this.run.novaSpeedSec, 1.5);
+      const healAmt = Math.floor(ignited / 8);
+      if (healAmt > 0) this.healAurelia(healAmt);
+    }
+  }
+
   private updateAureliaKit(dt: number): void {
     const mult = this.damageMultiplier();
     const cdr = this.cdrMult();
     const aoe = this.aoeMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
 
-    // Skill 1 (Starter): Pyroblast Orb (huge magma fireballs exploding in fiery blast rings!)
-    const eLv = this.run.skills.aurelia_embers;
-    if (eLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_embers');
-      this.cdTertiary -= dt;
-      if (this.cdTertiary <= 0) {
-        this.cdTertiary = (evolved ? 0.68 : Math.max(0.95, 1.55 - eLv * 0.12)) * cdr;
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 320);
-        const baseAng =
-          near.length > 0
-            ? Math.atan2(near[0].y - this.run.player.y, near[0].x - this.run.player.x)
-            : this.run.player.heading;
-        const count = (evolved ? 3 : eLv >= 3 ? 2 : 1) + (this.consumeSpellEcho() ? 1 : 0);
-        for (let k = 0; k < count; k++) {
-          const frac = count > 1 ? k / (count - 1) - 0.5 : 0;
-          const ang = baseAng + frac * 0.42;
-          this.run.projectiles.push({
-            id: this.nextId++,
-            x: this.run.player.x,
-            y: this.run.player.y,
-            vx: Math.cos(ang) * 285,
-            vy: Math.sin(ang) * 285,
-            r: evolved ? 12 : 8.5 + eLv * 0.6,
-            dmg: (evolved ? 36 : 16 + eLv * 4.8) * mult,
-            color: 0xf97316,
-            life: 1.7,
-            homing: true,
-            friendly: true,
-            pierce: 0,
-            explodeR: (evolved ? 112 : 70 + eLv * 8) * aoe,
-            style: 'fireball',
-            heading: ang,
+    // 0A. Process queued sequential Pyroblasts
+    for (let i = this.aureliaPyroQueue.length - 1; i >= 0; i--) {
+      const q = this.aureliaPyroQueue[i];
+      q.delay -= dt;
+      if (q.delay <= 0) {
+        this.aureliaPyroQueue.splice(i, 1);
+        this.fireSinglePyroblast(q.dmg, q.blastR, q.leaveMolten, q.critDouble);
+      }
+    }
+
+    // 0B. Process queued Inferno Nova double/triple waves
+    for (let i = this.aureliaNovaQueue.length - 1; i >= 0; i--) {
+      const q = this.aureliaNovaQueue[i];
+      q.delay -= dt;
+      if (q.delay <= 0) {
+        this.aureliaNovaQueue.splice(i, 1);
+        this.fireInfernoNovaPulse(q.dmg, q.lv, q.evolved);
+      }
+    }
+
+    // ================= PILLAR 1: EXPLOSIVE FIREBALLS (5) =================
+
+    // 1. Pyroblast (Starter — Every 1.5s, 1->4 sequential explosive white-hot bolts, 140px blast, 2 Burn stacks!)
+    const pyroLv = this.run.skills.aurelia_pyroblast;
+    if (pyroLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_pyroblast');
+      this.cdAureliaPyroblast -= dt;
+      if (this.cdAureliaPyroblast <= 0) {
+        this.cdAureliaPyroblast = (evolved ? 1.05 : 1.5) * cdr;
+        const count = evolved ? 5 : Math.min(4, pyroLv);
+        const dmg = (evolved ? 46 : 20 + pyroLv * 6) * mult;
+        const blastR = 140 * (1 + (pyroLv - 1) * 0.15) * aoe;
+        const leaveMolten = pyroLv >= 2 || evolved;
+        const critDouble = pyroLv >= 3 || evolved;
+
+        this.fireSinglePyroblast(dmg, blastR, leaveMolten, critDouble);
+        for (let k = 1; k < count; k++) {
+          this.aureliaPyroQueue.push({
+            delay: k * 0.14,
+            dmg,
+            blastR,
+            leaveMolten,
+            critDouble,
           });
         }
       }
     }
 
-    // Skill 2: Cataclysm Meteor (runic summoning circle -> colossal flaming meteor & molten crater!)
-    const pLv = this.run.skills.aurelia_pillars;
-    if (pLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_pillars');
-      this.cdPrimary -= dt;
-      if (this.cdPrimary <= 0 && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 300);
-        if (near.length > 0) {
-          this.cdPrimary = (evolved ? 0.9 : Math.max(1.25, 2.2 - pLv * 0.18)) * cdr;
-          const count = (evolved ? 3 : pLv >= 3 ? 2 : 1) + (this.consumeSpellEcho() ? 1 : 0);
-          const rad = (evolved ? 105 : 68 + pLv * 7) * aoe;
-          const dmg = (evolved ? 44 : 20 + pLv * 6) * mult;
-          for (let k = 0; k < count; k++) {
-            const target = near[Math.floor(Math.random() * near.length)];
-            this.addSpellFx('meteor_drop', target.x, target.y, rad, 0xfbbf24, 0.55, 0);
-            for (const en of this.enemyHash.queryRadius(target.x, target.y, rad)) {
-              en.burnSec = 3.4;
-              en.burnDps = Math.max(en.burnDps, (6 + pLv * 2) * mult);
-              this.damageEnemy(en, dmg);
+    // 2. Rolling Magma Orb (Every 2.2s: bounces 3->7 times growing +25% per bounce, pulls & splits into 3 mini-fireballs!)
+    const magLv = this.run.skills.aurelia_magma;
+    if (magLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_magma');
+      this.cdAureliaMagma -= dt;
+      if (this.cdAureliaMagma <= 0) {
+        this.cdAureliaMagma = (evolved ? 1.55 : 2.2) * cdr;
+        const near = this.enemyHash.queryRadius(px, py, 340).filter((e) => e.hp > 0);
+        const target = near.length > 0 ? near[Math.floor(Math.random() * near.length)] : null;
+        const ang = target ? Math.atan2(target.y - py, target.x - px) : this.run.player.heading;
+        const bounces = evolved ? 8 : Math.min(7, 2 + magLv);
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: px + Math.cos(ang) * 14,
+          y: py + Math.sin(ang) * 14,
+          vx: Math.cos(ang) * 230,
+          vy: Math.sin(ang) * 230,
+          r: 12,
+          dmg: (evolved ? 44 : 20 + magLv * 5.5) * mult,
+          color: 0xf97316,
+          life: bounces * 0.44 + 0.35,
+          homing: false,
+          friendly: true,
+          pierce: 99,
+          magmaBouncesLeft: bounces,
+          magmaBounceCd: 0.34,
+          magmaBlastR: 62 * aoe,
+          magmaPull: magLv >= 2 || evolved,
+          magmaSplit: magLv >= 2 || evolved,
+          isFireball: true,
+          style: 'fireball',
+          heading: ang,
+        });
+      }
+    }
+
+    // 3. Living Bomb (Every 1.8s: ignites 2 hosts for 2.5s; spreads to 3 adjacent on expiry/death + 8% Max HP blast!)
+    const lbLv = this.run.skills.aurelia_living_bomb;
+    if (lbLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_living_bomb');
+      this.cdAureliaLivingBomb -= dt;
+      if (this.cdAureliaLivingBomb <= 0) {
+        const maxHosts = evolved ? 16 : Math.min(12, 4 + lbLv * 2);
+        let currentHosts = this.run.enemies.filter((e) => e.hp > 0 && (e.livingBombSec ?? 0) > 0).length;
+        const unmarked = this.enemyHash
+          .queryRadius(px, py, 340)
+          .filter((e) => e.hp > 0 && (e.livingBombSec ?? 0) <= 0)
+          .sort((a, b) => b.hp - a.hp);
+        if (unmarked.length > 0 && currentHosts < maxHosts) {
+          this.cdAureliaLivingBomb = (evolved ? 1.2 : 1.8) * cdr;
+          const casts = evolved ? 3 : 2;
+          const bombDmg = (evolved ? 52 : 24 + lbLv * 6.5) * mult;
+          for (let k = 0; k < Math.min(casts, unmarked.length) && currentHosts < maxHosts; k++) {
+            const tgt = unmarked[k];
+            tgt.livingBombSec = 2.5;
+            tgt.livingBombDmg = bombDmg;
+            this.applyAureliaBurn(tgt, 1, bombDmg * 0.25);
+            this.events.emit({ type: 'burst', x: tgt.x, y: tgt.y, color: 0xe4503f, count: 6 });
+            currentHosts += 1;
+          }
+        }
+      }
+    }
+
+    // 4. Dragon's Breath (Every 2.4s: 90°->180° concussive cone, 0.6s stun, wipes bullets & instant Combustion on burning!)
+    const brLv = this.run.skills.aurelia_breath;
+    if (brLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_breath');
+      this.cdAureliaBreath -= dt;
+      if (this.cdAureliaBreath <= 0) {
+        this.cdAureliaBreath = (evolved ? 1.65 : 2.4) * cdr;
+        const rad = (evolved ? 215 : 148 + brLv * 12) * aoe;
+        const halfArc = ((evolved ? 220 : Math.min(180, 90 + (brLv - 1) * 22.5)) * Math.PI) / 360;
+        const heading = this.run.player.heading;
+        const dmg = (evolved ? 54 : 24 + brLv * 7) * mult;
+
+        this.addSpellFx('melee_arc', px, py, rad, 0xfb923c, 0.34, heading);
+        if (brLv >= 2 || evolved) {
+          this.clearEnemyBulletsInRadius(px, py, rad, 0xfb923c);
+        }
+
+        for (const en of this.enemyHash.queryRadius(px, py, rad + 18)) {
+          if (en.hp <= 0) continue;
+          const dx = en.x - px;
+          const dy = en.y - py;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d > rad + en.r) continue;
+          let diff = Math.atan2(dy, dx) - heading;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) > halfArc) continue;
+
+          const wasBurning = en.burnSec > 0;
+          en.stunSec = Math.max(en.stunSec ?? 0, en.kind === 'boss' ? 0.25 : 0.6);
+          if (en.kind !== 'boss') {
+            en.kbVx = (dx / d) * 225;
+            en.kbVy = (dy / d) * 225;
+          }
+          this.damageEnemy(en, dmg);
+          if (en.hp > 0) {
+            if (wasBurning && (brLv >= 2 || evolved)) {
+              this.triggerCombustion(en, false);
+            } else {
+              this.applyAureliaBurn(en, 2, dmg * 0.3);
             }
           }
         }
       }
     }
 
-    // Skill 3: Arcane Nova (rhythmic golden runic spell rings!)
-    const cLv = this.run.skills.aurelia_corona;
-    if (cLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_corona');
-      this.cdSecondary -= dt;
-      if (this.cdSecondary <= 0) {
-        this.cdSecondary = (evolved ? 0.9 : Math.max(1.25, 2.3 - cLv * 0.2)) * cdr;
-        const rad = (evolved ? 175 : 115 + cLv * 14) * aoe;
-        const dmg = (evolved ? 26 : 11 + cLv * 3.8) * mult;
-        this.addSpellFx('fire_blast', this.run.player.x, this.run.player.y, rad, 0xfb923c, 0.42, 0);
-        for (const en of this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, rad)) {
-          en.burnSec = 3.2;
-          en.burnDps = Math.max(en.burnDps, (5 + cLv * 2) * mult);
-          this.damageEnemy(en, dmg);
+    // 5. Volatile Fire-Wisps (Every 0.8s: conjures 1->2 orbiting sentient homing fireballs, max 4->10!)
+    const wispLv = this.run.skills.aurelia_wisps;
+    if (wispLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_wisps');
+      this.cdAureliaWisps -= dt;
+      if (this.cdAureliaWisps <= 0) {
+        this.cdAureliaWisps = (evolved ? 0.55 : 0.8) * cdr;
+        const maxWisps = this.getMaxSummonsForKind('fireWisp', evolved);
+        const curWisps = this.run.summons.filter((s) => s.kind === 'fireWisp').length;
+        const toSpawn = Math.min(maxWisps - curWisps, evolved ? 3 : wispLv >= 3 ? 2 : 1);
+        for (let k = 0; k < toSpawn; k++) {
+          const ang = this.run.runSec * 3 + k * 1.4;
+          this.spawnSummon(
+            'fireWisp',
+            px + Math.cos(ang) * 52,
+            py + Math.sin(ang) * 52,
+            (evolved ? 38 : 16 + wispLv * 5) * mult,
+            0xfde047,
+            10,
+            evolved,
+            { wispState: 'orbit', orbitIdx: curWisps + k },
+          );
         }
       }
     }
 
-    // Skill 5: Inferno Cyclone (roaming blazing golden fire-tornadoes!)
-    const cycLv = this.run.skills.aurelia_wings;
-    if (cycLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_wings');
-      this.cdAux1 -= dt;
-      const activeCyclones = this.run.zones.filter((z) => z.kind === 'fireVortex').length;
-      if (this.cdAux1 <= 0 && activeCyclones < (evolved ? 3 : 2)) {
-        this.cdAux1 = (evolved ? 2.2 : Math.max(2.9, 4.8 - cycLv * 0.35)) * cdr;
-        const count = evolved ? 2 : 1;
-        for (let k = 0; k < count; k++) {
-          const ang = this.run.player.heading + (k === 0 ? 0.35 : -0.35);
-          const dur = evolved ? 4.6 : 3.2 + cycLv * 0.25;
-          this.run.zones.push({
-            id: this.nextId++,
-            kind: 'fireVortex',
-            x: this.run.player.x + Math.cos(ang) * 32,
-            y: this.run.player.y + Math.sin(ang) * 32,
-            vx: Math.cos(ang) * 115,
-            vy: Math.sin(ang) * 115,
-            r: (evolved ? 78 : 50 + cycLv * 5) * aoe,
-            poly: [],
-            life: dur,
-            maxLife: dur,
-            tickCd: 0.2,
-            dmg: (evolved ? 20 : 8 + cycLv * 3.2) * mult,
-            color: 0xf97316,
-          });
+    // ================= PILLAR 2: METEORS & CELESTIAL BOMBARDMENT (4) =================
+
+    // 6. Cataclysmic Meteor (Every 3.4s: 0.75s solar rune under densest pack -> 1..5 staggered meteors + stun + boiling lava!)
+    const metLv = this.run.skills.aurelia_meteor;
+    if (metLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_meteor');
+      this.cdAureliaMeteor -= dt;
+      if (this.cdAureliaMeteor <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 360).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          this.cdAureliaMeteor = (evolved ? 2.35 : 3.4) * cdr;
+          let bestEn = near[0];
+          let bestClump = -1;
+          for (let idx = 0; idx < Math.min(12, near.length); idx++) {
+            const c = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 95).length;
+            if (c > bestClump) {
+              bestClump = c;
+              bestEn = near[idx];
+            }
+          }
+          const drops = evolved ? 6 : metLv >= 5 ? 5 : metLv >= 3 ? 3 : 1;
+          const rad = (evolved ? 142 : 98 + metLv * 8) * aoe;
+          const dmg = (evolved ? 74 : 34 + metLv * 9.5) * mult;
+          const moltenDur = metLv >= 2 || evolved ? 6.0 : 3.0;
+          for (let k = 0; k < drops; k++) {
+            const ox = k === 0 ? 0 : Math.cos(k * 2.1) * 56;
+            const oy = k === 0 ? 0 : Math.sin(k * 2.1) * 56;
+            const delay = 0.75 + k * 0.22;
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'meteorRune',
+              x: bestEn.x + ox,
+              y: bestEn.y + oy,
+              r: rad,
+              poly: [],
+              life: delay,
+              maxLife: delay,
+              tickCd: 99,
+              dmg,
+              color: 0xfbbf24,
+              moltenDur,
+              meteorPull: metLv >= 2 || evolved,
+            });
+          }
         }
       }
     }
 
-    // Skill 6: Solar Chakram (boomerang eclipse rings!)
-    const ringLv = this.run.skills.aurelia_flare;
-    if (ringLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_flare');
-      this.cdAux2 -= dt;
-      if (this.cdAux2 <= 0) {
-        this.cdAux2 = (evolved ? 1.45 : Math.max(1.9, 3.2 - ringLv * 0.24)) * cdr;
-        const count = evolved ? 2 : 1;
+    // 7. Chaos Meteor Shower (Every 2.8s: 2->5 rolling meteors crushing lines, bowling mobs & leaving fire trails!)
+    const shLv = this.run.skills.aurelia_shower;
+    if (shLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_shower');
+      this.cdAureliaShower -= dt;
+      if (this.cdAureliaShower <= 0) {
+        this.cdAureliaShower = (evolved ? 2.0 : 2.8) * cdr;
+        const count = evolved ? 6 : Math.min(5, 1 + shLv);
+        const rollDist = evolved ? 460 : 240 + (shLv - 1) * 50;
+        const speed = 265;
+        const dmg = (evolved ? 48 : 22 + shLv * 6) * mult;
         for (let k = 0; k < count; k++) {
-          const ang = this.run.player.heading + (k === 0 ? 0 : Math.PI);
+          const dropAng = Math.random() * Math.PI * 2;
+          const dropDist = 70 + Math.random() * 145;
+          const sx = px + Math.cos(dropAng) * dropDist;
+          const sy = py + Math.sin(dropAng) * dropDist;
+          const rollAng = Math.random() * Math.PI * 2;
+          this.addSpellFx('meteor_drop', sx, sy, 52 * aoe, 0xf59e0b, 0.36, rollAng);
           this.run.projectiles.push({
             id: this.nextId++,
-            x: this.run.player.x,
-            y: this.run.player.y,
-            vx: Math.cos(ang) * 300,
-            vy: Math.sin(ang) * 300,
-            r: (evolved ? 20 : 14 + ringLv * 1.4) * aoe,
-            dmg: (evolved ? 32 : 14 + ringLv * 4.5) * mult,
-            color: 0xfde047,
-            life: 2.0,
-            maxLife: 2.0,
+            x: sx,
+            y: sy,
+            vx: Math.cos(rollAng) * speed,
+            vy: Math.sin(rollAng) * speed,
+            r: 18 * aoe,
+            dmg,
+            color: 0xf59e0b,
+            life: rollDist / speed,
             homing: false,
-            boomerang: true,
             friendly: true,
             pierce: 99,
-            style: 'chakram',
-            heading: ang,
+            rollingMeteor: true,
+            meteorTrailCd: 0.16,
+            knockbackForce: 230,
+            burnStacksToApply: 2,
+            style: 'mortarShell',
+            heading: rollAng,
           });
         }
       }
     }
 
-    // Skill 7: Arcane Barrage (rapid explosive solar bursts on enemy pockets!)
-    const rainLv = this.run.skills.aurelia_feathers;
-    if (rainLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_feathers');
-      this.cdAux3 -= dt;
-      if (this.cdAux3 <= 0 && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 300);
-        if (near.length > 0) {
-          this.cdAux3 = (evolved ? 0.42 : Math.max(0.62, 1.2 - rainLv * 0.11)) * cdr;
-          const strikes = evolved ? 3 : rainLv >= 3 ? 2 : 1;
-          const rad = 58 * aoe;
-          const dmg = (evolved ? 26 : 12 + rainLv * 4) * mult;
-          for (let s = 0; s < strikes; s++) {
-            const t = near[Math.floor(Math.random() * near.length)];
-            this.addSpellFx('fire_blast', t.x, t.y, rad, 0xfb7185, 0.34, 0);
-            for (const en of this.enemyHash.queryRadius(t.x, t.y, rad)) {
-              en.burnSec = 3.2;
-              en.burnDps = Math.max(en.burnDps, (6 + rainLv * 2) * mult);
-              this.damageEnemy(en, dmg);
-            }
-          }
-        }
-      }
-    }
-
-    // Skill 8 (NEW): Disintegration Ray (blazing piercing golden-crimson arcane prism beam!)
+    // 8. Orbital Solar Beam (Every 4.0s: 1->3 tracking vertical sun-lasers for 2.0s -> molten glass scars, -30% armor & Supernova!)
     const beamLv = this.run.skills.aurelia_beam;
     if (beamLv > 0) {
       const evolved = this.run.evolvedSkills.includes('aurelia_beam');
-      this.cdAux4 -= dt;
-      if (this.cdAux4 <= 0) {
-        this.cdAux4 = (evolved ? 1.45 : Math.max(1.9, 3.2 - beamLv * 0.25)) * cdr;
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 360);
-        const ang =
-          near.length > 0
-            ? Math.atan2(near[0].y - this.run.player.y, near[0].x - this.run.player.x)
-            : this.run.player.heading;
-        const len = (evolved ? 460 : 340 + beamLv * 24) * aoe;
-        const dmg = (evolved ? 52 : 24 + beamLv * 7) * mult;
-        const offsets = evolved ? [-18, 18] : [0];
-        const nx = -Math.sin(ang);
-        const ny = Math.cos(ang);
-        for (const off of offsets) {
-          const sx = this.run.player.x + nx * off;
-          const sy = this.run.player.y + ny * off;
-          const ex = sx + Math.cos(ang) * len;
-          const ey = sy + Math.sin(ang) * len;
-          this.addSpellFx('rail_beam', sx, sy, evolved ? 22 : 16, 0xfbbf24, 0.4, ang, ex, ey);
-          for (const en of this.run.enemies) {
-            if (en.hp > 0 && pointToSegmentDist(en.x, en.y, sx, sy, ex, ey) < en.r + 22) {
-              en.burnSec = 3.5;
-              en.burnDps = Math.max(en.burnDps, (7 + beamLv * 2) * mult);
+      this.cdAureliaBeam -= dt;
+      if (this.cdAureliaBeam <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 380).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          this.cdAureliaBeam = (evolved ? 2.8 : 4.0) * cdr;
+          near.sort((a, b) => b.hp - a.hp);
+          const count = evolved ? 4 : beamLv >= 3 ? 3 : 1;
+          const dmg = (evolved ? 38 : 16 + beamLv * 5) * mult;
+          for (let k = 0; k < count; k++) {
+            const tgt = near[k % near.length];
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'solarBeam',
+              x: tgt.x,
+              y: tgt.y,
+              r: (evolved ? 64 : 46 + beamLv * 4) * aoe,
+              poly: [],
+              life: 2.0,
+              maxLife: 2.0,
+              tickCd: 0.22,
+              scarCd: 0.35,
+              dmg,
+              color: 0xfef08a,
+              targetEnemyId: tgt.id,
+            });
+          }
+        }
+      }
+    }
+
+    // 9. Comet Barrage (Every 2.5s: diagonal blue-white comet streaking across screen; Lv.3+ X-pattern applying 5 Burn stacks!)
+    const comLv = this.run.skills.aurelia_comet;
+    if (comLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_comet');
+      this.cdAureliaComet -= dt;
+      if (this.cdAureliaComet <= 0) {
+        this.cdAureliaComet = (evolved ? 1.7 : 2.5) * cdr;
+        const base = this.run.player.heading;
+        const angles = evolved || comLv >= 3 ? [base + 0.55, base - 0.55] : [base + 0.52];
+        const centerX = px + Math.cos(base) * 115;
+        const centerY = py + Math.sin(base) * 115;
+        const halfSpan = 260 * aoe;
+        const dmg = (evolved ? 62 : 28 + comLv * 7.5) * mult;
+        const maxBurn = evolved || comLv >= 3 ? 5 : 3;
+
+        for (const a of angles) {
+          const sx = centerX - Math.cos(a) * halfSpan;
+          const sy = centerY - Math.sin(a) * halfSpan;
+          const ex = centerX + Math.cos(a) * halfSpan;
+          const ey = centerY + Math.sin(a) * halfSpan;
+          this.addSpellFx('rail_beam', sx, sy, 22, 0x38bdf8, 0.36, a, ex, ey);
+          // Chain of sonic-fire shockwaves along the entire diagonal path!
+          for (let step = 0; step <= 4; step++) {
+            const frac = step / 4;
+            const bx = sx + (ex - sx) * frac;
+            const by = sy + (ey - sy) * frac;
+            this.events.emit({ type: 'shockwave', x: bx, y: by, maxR: 72 * aoe, color: 0x38bdf8 });
+          }
+          for (const en of this.enemyHash.queryRadius(centerX, centerY, halfSpan + 40)) {
+            if (en.hp <= 0) continue;
+            if (pointToSegmentDist(en.x, en.y, sx, sy, ex, ey) <= en.r + 34 * aoe) {
               this.damageEnemy(en, dmg);
+              if (en.hp > 0) this.applyAureliaBurn(en, maxBurn, dmg * 0.3);
             }
           }
         }
       }
     }
 
-    // Skill 9 (NEW): Detonation Runes (glowing arcane trap sigils arming & chain-exploding on the floor!)
-    const sigLv = this.run.skills.aurelia_sigil;
-    if (sigLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('aurelia_sigil');
-      this.cdAux5 -= dt;
-      if (this.cdAux5 <= 0) {
-        this.cdAux5 = (evolved ? 1.15 : Math.max(1.55, 2.7 - sigLv * 0.22)) * cdr;
+    // ================= PILLAR 3: PYROMANCY, FLAME WALLS & PHOENIX ARTS (4) =================
+
+    // 10. Inferno Nova (Every 2.6s: expanding crimson ring across screen, Lv.2+ double-wave + heal + +20% speed!)
+    const novLv = this.run.skills.aurelia_nova;
+    if (novLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_nova');
+      this.cdAureliaNova -= dt;
+      if (this.cdAureliaNova <= 0) {
+        this.cdAureliaNova = (evolved ? 1.85 : 2.6) * cdr;
+        const dmg = (evolved ? 38 : 16 + novLv * 5) * mult;
+        this.fireInfernoNovaPulse(dmg, novLv, evolved);
+        if (novLv >= 2 || evolved) {
+          this.aureliaNovaQueue.push({ delay: 0.3, dmg, lv: novLv, evolved });
+        }
+        if (evolved) {
+          this.aureliaNovaQueue.push({ delay: 0.6, dmg, lv: novLv, evolved });
+        }
+      }
+    }
+
+    // 11. Wildfire Trail / Flame Wall (Moving leaves 3.5s->6s Wall of Fire turning crossing fireballs into split Blue Fire!)
+    const wallLv = this.run.skills.aurelia_wall;
+    if (wallLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_wall');
+      const moved = Math.hypot(px - this.lastWallX, py - this.lastWallY);
+      this.lastWallX = px;
+      this.lastWallY = py;
+      this.aureliaWallDistAccum += moved;
+      if (this.aureliaWallDistAccum >= 32) {
+        this.aureliaWallDistAccum = 0;
+        const walls = this.run.zones.filter((z) => z.kind === 'flameWall');
+        if (walls.length >= 16) {
+          const idx = this.run.zones.findIndex((z) => z.kind === 'flameWall');
+          if (idx >= 0) this.run.zones.splice(idx, 1);
+        }
+        const dur = evolved ? 7.5 : Math.min(6.0, 3.5 + (wallLv - 1) * 0.62);
+        this.run.zones.push({
+          id: this.nextId++,
+          kind: 'flameWall',
+          x: px,
+          y: py,
+          r: (evolved ? 48 : 30 + wallLv * 3.5) * aoe,
+          poly: [],
+          life: dur,
+          maxLife: dur,
+          tickCd: 0.3,
+          dmg: (evolved ? 22 : 9 + wallLv * 3) * mult,
+          color: 0xf97316,
+        });
+      }
+    }
+
+    // 12. Cinder Hydra (Every 4.5s: 3->5 headed fire Hydra spitting explosive firebolts & close-range flame beams!)
+    const hydLv = this.run.skills.aurelia_hydra;
+    if (hydLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_hydra');
+      this.cdAureliaHydra -= dt;
+      if (this.cdAureliaHydra <= 0) {
+        this.cdAureliaHydra = (evolved ? 3.2 : 4.5) * cdr;
+        const heads = evolved ? 6 : Math.min(5, 3 + Math.floor((hydLv - 1) / 2));
         this.spawnSummon(
-          'sigil',
-          this.run.player.x,
-          this.run.player.y,
-          (evolved ? 46 : 20 + sigLv * 6) * mult,
-          0xf97316,
-          4.2,
+          'hydra',
+          px + (Math.random() - 0.5) * 32,
+          py + (Math.random() - 0.5) * 32,
+          (evolved ? 28 : 12 + hydLv * 4) * mult,
+          0xfb923c,
+          evolved ? 11 : 8.0,
           evolved,
+          { heads },
         );
+      }
+    }
+
+    // 13. Phoenix Ascension (Permanent Solar Corona every 0.5s; Heal-Feathers & Cheat-Death Rebirth handled in healAurelia & hurtPlayer!)
+    const phLv = this.run.skills.aurelia_phoenix;
+    if (phLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('aurelia_phoenix');
+      this.cdAureliaCorona -= dt;
+      if (this.cdAureliaCorona <= 0) {
+        this.cdAureliaCorona = 0.5;
+        const rad = (evolved ? 175 : 105 + phLv * 14) * aoe;
+        const dmg = (evolved ? 24 : 9 + phLv * 3.5) * mult;
+        for (const en of this.enemyHash.queryRadius(px, py, rad)) {
+          if (en.hp <= 0) continue;
+          this.applyAureliaBurn(en, 1, dmg * 0.45);
+          this.damageEnemy(en, dmg);
+        }
       }
     }
   }
@@ -5215,11 +6328,11 @@ export class LumenWeaveEngine {
     const center = polygonCentroid(poly);
     const loopSkillLv =
       this.run.skills.kori_detonation +
-      this.run.skills.mizu_whirlpool +
+      this.run.skills.mizu_nova +
       this.run.skills.volt_cage +
       this.run.skills.noctis_recall +
       this.run.skills.sylva_tectonic +
-      this.run.skills.aurelia_eclipse;
+      this.run.skills.aurelia_meteor;
     const dailySnapMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.4 : 1;
     const sakuraSnapMult = this.run.mapId === 'sakura_shrine' ? 1.15 : 1;
     const dashCut = this.run.dashActiveSec > 0;
@@ -5337,26 +6450,30 @@ export class LumenWeaveEngine {
           });
         }
       } else if (this.run.spiritId === 'mizu') {
-        const evolved = this.run.evolvedSkills.includes('mizu_whirlpool');
-        const whirlLv = this.run.skills.mizu_whirlpool;
-        const dur = evolved ? 4.0 : 2.3 + whirlLv * 0.35;
+        const evolved = this.run.evolvedSkills.includes('mizu_nova');
+        const novLv = this.run.skills.mizu_nova;
+        const dur = evolved ? 4.2 : 2.5 + novLv * 0.35;
         this.addSpellFx('ice_shatter', center.x, center.y, center.radius + 55, 0x67e8f9, 0.45, 0);
+        for (const en of this.enemyHash.queryRadius(center.x, center.y, center.radius + 55)) {
+          if (en.hp <= 0) continue;
+          const wasFrozen = this.isEnemyFrozenOrBrittle(en);
+          this.freezeEnemy(en, 2.0);
+          if (wasFrozen) this.triggerIceShatter(en, 6);
+        }
         this.run.zones.push({
           id: this.nextId++,
           kind: 'vortex',
           x: center.x,
           y: center.y,
-          r: Math.max(95, center.radius + 45 + whirlLv * 14) * this.aoeMult(),
+          r: Math.max(95, center.radius + 45 + novLv * 14) * this.aoeMult(),
           poly,
           life: dur,
           maxLife: dur,
-          tickCd: 0.22,
-          dmg: (11 + whirlLv * 5) * this.damageMultiplier(),
+          tickCd: 0.24,
+          dmg: (12 + novLv * 5) * this.damageMultiplier(),
           color: spirit.primaryColor,
         });
-        if (whirlLv > 0) {
-          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 6);
-        }
+        this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 6);
       } else if (this.run.spiritId === 'volt') {
         const evolved = this.run.evolvedSkills.includes('volt_cage');
         const cageLv = this.run.skills.volt_cage;
@@ -5444,18 +6561,31 @@ export class LumenWeaveEngine {
         this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + Math.round(this.run.player.maxHp * 0.06));
         this.run.stoneShield = Math.min(this.run.player.maxHp, this.run.stoneShield + this.run.player.maxHp * 0.08);
       } else if (this.run.spiritId === 'aurelia') {
-        const evolved = this.run.evolvedSkills.includes('aurelia_eclipse');
-        const ecLv = this.run.skills.aurelia_eclipse;
-        const meteors = evolved ? 4 : 1 + Math.ceil(ecLv / 2);
-        this.addSpellFx('fire_blast', center.x, center.y, (center.radius + 90) * this.aoeMult(), 0xfbbf24, 0.5, 0);
+        const evolved = this.run.evolvedSkills.includes('aurelia_meteor');
+        const metLv = this.run.skills.aurelia_meteor;
+        const wallLv = this.run.skills.aurelia_wall;
+        const meteors = evolved ? 4 : 1 + Math.ceil(metLv / 2);
+        const loopR = (center.radius + 95) * this.aoeMult();
+        this.addSpellFx('fire_blast', center.x, center.y, loopR, 0xfbbf24, 0.52, 0);
+        // Wildfire Trail Loop Synergy: enclosing a loop erupts the entire interior in a colossal Pillar of Flame!
+        if (wallLv > 0) {
+          this.events.emit({ type: 'shockwave', x: center.x, y: center.y, maxR: loopR, color: 0x38bdf8 });
+          for (const en of this.enemyHash.queryRadius(center.x, center.y, loopR)) {
+            if (en.hp <= 0) continue;
+            this.applyAureliaBurn(en, 3, (14 + wallLv * 4) * this.damageMultiplier());
+            this.damageEnemy(en, (32 + wallLv * 10) * this.damageMultiplier());
+          }
+          this.spawnMoltenGround(center.x, center.y, Math.max(85, center.radius), 4.5, (14 + wallLv * 3) * this.damageMultiplier());
+        }
         for (let k = 0; k < meteors; k++) {
           const a = (Math.PI * 2 * k) / meteors;
           const dist = k === 0 ? 0 : 48;
           const mx = center.x + Math.cos(a) * dist;
           const my = center.y + Math.sin(a) * dist;
-          this.addSpellFx('meteor_drop', mx, my, 80 * this.aoeMult(), 0xfbbf24, 0.52, 0);
-          for (const en of this.enemyHash.queryRadius(mx, my, 80 * this.aoeMult())) {
-            this.damageEnemy(en, (24 + ecLv * 7) * this.damageMultiplier());
+          this.addSpellFx('meteor_drop', mx, my, 85 * this.aoeMult(), 0xfbbf24, 0.52, 0);
+          for (const en of this.enemyHash.queryRadius(mx, my, 85 * this.aoeMult())) {
+            this.applyAureliaBurn(en, 2, (12 + metLv * 3) * this.damageMultiplier());
+            this.damageEnemy(en, (28 + metLv * 7) * this.damageMultiplier());
           }
         }
       }
@@ -5482,12 +6612,67 @@ export class LumenWeaveEngine {
       z.life -= dt;
       z.tickCd -= dt;
 
-      if (z.kind === 'starfallBeacon' && z.targetEnemyId) {
+      if (z.kind === 'meteorRune') {
+        // Cataclysmic Meteor: briefly pulls edge enemies toward center right before impact!
+        if (z.meteorPull && z.life < 0.28) {
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 36)) {
+            if (en.hp <= 0 || en.kind === 'boss') continue;
+            const dx = z.x - en.x;
+            const dy = z.y - en.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 14) {
+              en.x += (dx / d) * 160 * dt;
+              en.y += (dy / d) * 160 * dt;
+            }
+          }
+        }
+      } else if (z.kind === 'solarBeam') {
+        // Orbital Solar Beam: tracks target enemy movement & scars Molten Glass along its path!
+        if (z.targetEnemyId) {
+          const tgt = this.run.enemies.find((e) => e.id === z.targetEnemyId && e.hp > 0);
+          if (tgt) {
+            z.x += (tgt.x - z.x) * Math.min(1, dt * 6.5);
+            z.y += (tgt.y - z.y) * Math.min(1, dt * 6.5);
+          }
+        }
+        z.scarCd = (z.scarCd ?? 0) - dt;
+        if (z.scarCd <= 0) {
+          z.scarCd = 0.42;
+          this.spawnMoltenGround(z.x, z.y, z.r * 0.85, 3.0, z.dmg * 0.4);
+        }
+      } else if (z.kind === 'starfallBeacon' && z.targetEnemyId) {
         // Starfall Target-Painter tracks target enemy's movement before impact!
         const tgt = this.run.enemies.find((e) => e.id === z.targetEnemyId && e.hp > 0);
         if (tgt) {
           z.x += (tgt.x - z.x) * Math.min(1, dt * 8);
           z.y += (tgt.y - z.y) * Math.min(1, dt * 8);
+        }
+      } else if (z.kind === 'prismWall') {
+        // Glacial Prism Wall physically blocks non-boss foes along its mirror facet & freezes touching foes (Lv.2+)!
+        const x2 = z.x2 ?? z.x;
+        const y2 = z.y2 ?? z.y;
+        const mx = (z.x + x2) * 0.5;
+        const my = (z.y + y2) * 0.5;
+        const halfSpan = Math.hypot(x2 - z.x, y2 - z.y) * 0.5 + 32;
+        const segDx = x2 - z.x;
+        const segDy = y2 - z.y;
+        const segLenSq = segDx * segDx + segDy * segDy || 1;
+        for (const en of this.enemyHash.queryRadius(mx, my, halfSpan)) {
+          if (en.hp <= 0 || en.kind === 'boss') continue;
+          const t = Math.max(0, Math.min(1, ((en.x - z.x) * segDx + (en.y - z.y) * segDy) / segLenSq));
+          const cx = z.x + t * segDx;
+          const cy = z.y + t * segDy;
+          const dx = en.x - cx;
+          const dy = en.y - cy;
+          const d = Math.hypot(dx, dy) || 1;
+          const minD = en.r + 14;
+          if (d < minD) {
+            en.x = cx + (dx / d) * minD;
+            en.y = cy + (dy / d) * minD;
+            if (z.wallFreeze) {
+              this.freezeEnemy(en, 1.8);
+            }
+          }
         }
       } else if (z.kind === 'rockWall') {
         // Sunder Fissure jagged rock walls physically block & funnel non-boss enemies!
@@ -5519,23 +6704,74 @@ export class LumenWeaveEngine {
         const near = this.enemyHash.queryRadius(z.x, z.y, 240);
         if (near.length > 0) {
           const ang = Math.atan2(near[0].y - z.y, near[0].x - z.x);
-          const spd = z.kind === 'blizzard' ? 92 : 135;
+          const spd = z.kind === 'blizzard' ? 88 : 135;
           z.vx = (z.vx ?? 0) + (Math.cos(ang) * spd - (z.vx ?? 0)) * Math.min(1, dt * 3);
           z.vy = (z.vy ?? 0) + (Math.sin(ang) * spd - (z.vy ?? 0)) * Math.min(1, dt * 3);
         }
         z.x += (z.vx ?? 0) * dt;
         z.y += (z.vy ?? 0) * dt;
+
+        // Blizzard Tempest Lv.2+ pulls foes inward; Lv.3+ drops heavy shattering icicle boulders every 0.8s!
+        if (z.kind === 'blizzard') {
+          const blizLv = this.run.skills.mizu_blizzard;
+          const blizEvo = this.run.evolvedSkills.includes('mizu_blizzard');
+          if (blizLv >= 2 || blizEvo) {
+            for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 28)) {
+              if (en.hp <= 0 || en.kind === 'boss') continue;
+              const dx = z.x - en.x;
+              const dy = z.y - en.y;
+              const d = Math.hypot(dx, dy) || 1;
+              if (d > 14) {
+                en.x += (dx / d) * 95 * dt;
+                en.y += (dy / d) * 95 * dt;
+              }
+            }
+          }
+          if (blizLv >= 3 || blizEvo) {
+            z.boulderCd = (z.boulderCd ?? 0.8) - dt;
+            if (z.boulderCd <= 0) {
+              z.boulderCd = 0.8;
+              const inside = this.enemyHash.queryRadius(z.x, z.y, z.r).filter((e) => e.hp > 0);
+              const tgt = inside.length > 0 ? inside[Math.floor(Math.random() * inside.length)] : undefined;
+              const bx = tgt ? tgt.x : z.x + (Math.random() - 0.5) * z.r * 0.7;
+              const by = tgt ? tgt.y : z.y + (Math.random() - 0.5) * z.r * 0.7;
+              const bR = 54 * this.aoeMult();
+              this.addSpellFx('ice_shatter', bx, by, bR, 0x38bdf8, 0.36, Math.random());
+              this.events.emit({ type: 'shockwave', x: bx, y: by, maxR: bR, color: 0x93c5fd });
+              for (const en of this.enemyHash.queryRadius(bx, by, bR)) {
+                if (en.hp <= 0) continue;
+                const wasFrozen = this.isEnemyFrozenOrBrittle(en);
+                this.freezeEnemy(en, 1.8);
+                this.damageEnemy(en, z.dmg * 2.1);
+                if (wasFrozen) this.triggerIceShatter(en, 6);
+              }
+            }
+          }
+        }
       }
 
       if (
         z.tickCd <= 0 &&
         z.kind !== 'rupture' &&
         z.kind !== 'rockWall' &&
+        z.kind !== 'prismWall' &&
+        z.kind !== 'frostPatch' &&
+        z.kind !== 'crevasseTelegraph' &&
         z.kind !== 'volcanicTelegraph' &&
         z.kind !== 'mortarTelegraph' &&
-        z.kind !== 'starfallBeacon'
+        z.kind !== 'starfallBeacon' &&
+        z.kind !== 'meteorRune'
       ) {
-        z.tickCd = z.kind === 'caltrops' || z.kind === 'moltenCrater' ? 0.5 : 0.26;
+        z.tickCd =
+          z.kind === 'caltrops' || z.kind === 'moltenCrater'
+            ? 0.5
+            : z.kind === 'blizzard'
+              ? 0.4
+              : z.kind === 'iceShards'
+                ? 0.35
+                : z.kind === 'solarBeam'
+                  ? 0.2
+                  : 0.26;
         // Defensive AoE zones dissolve enemy bullets!
         if (z.kind !== 'garden') {
           this.clearEnemyBulletsInRadius(z.x, z.y, z.r, z.color);
@@ -5547,6 +6783,36 @@ export class LumenWeaveEngine {
             en.markSlowSec = Math.max(en.markSlowSec ?? 0, 1.2);
             en.shootCd = Math.max(en.shootCd, 1.0);
             if ((en.markSec ?? 0) <= 4.0) this.applyShadowMark(en, 5.0, 1);
+            continue;
+          }
+          if (z.kind === 'solarBeam') {
+            // Ramping vertical sun-laser ticks + 30% armor shred!
+            const ramp = 1 + (1 - z.life / Math.max(0.1, z.maxLife)) * 0.85;
+            en.armorShredSec = Math.max(en.armorShredSec ?? 0, 3.0);
+            this.applyAureliaBurn(en, 1, z.dmg * 0.45);
+            this.damageEnemy(en, z.dmg * ramp);
+            continue;
+          }
+          if (z.kind === 'moltenGround') {
+            en.onMoltenSec = Math.max(en.onMoltenSec ?? 0, 1.2);
+            this.applyAureliaBurn(en, 1, z.dmg * 0.4);
+            this.damageEnemy(en, z.dmg);
+            continue;
+          }
+          if (z.kind === 'flameWall') {
+            this.applyAureliaBurn(en, 1, z.dmg * 0.5);
+            this.damageEnemy(en, z.dmg);
+            continue;
+          }
+          if (z.kind === 'blizzard') {
+            this.applyMizuChill(en, 1);
+            if (Math.random() < 0.14) this.freezeEnemy(en, 2.0);
+            this.damageEnemy(en, z.dmg);
+            continue;
+          }
+          if (z.kind === 'iceShards') {
+            this.applyMizuChill(en, 1);
+            this.damageEnemy(en, z.dmg);
             continue;
           }
           this.damageEnemy(en, z.dmg, { fromConstruct: z.fromConstruct });
@@ -5564,8 +6830,6 @@ export class LumenWeaveEngine {
           } else if (z.kind === 'fireVortex') {
             en.burnSec = 3.0;
             en.burnDps = Math.max(en.burnDps, z.dmg * 0.65);
-          } else if (z.kind === 'blizzard') {
-            en.soakedSec = 4.2;
           } else if (z.kind === 'thunderCage') {
             this.run.arcs.push({ x1: z.x, y1: z.y, x2: en.x, y2: en.y, color: z.color, life: 0.9 });
             if (Math.random() < 0.25) {
@@ -5580,6 +6844,98 @@ export class LumenWeaveEngine {
       }
 
       if (z.life <= 0) {
+        if (z.kind === 'prismWall') {
+          // Glacial Prism Wall expiry: Lv.2+ shatters into 24 outward Ice Splinters!
+          this.run.zones.splice(i, 1);
+          const x2 = z.x2 ?? z.x;
+          const y2 = z.y2 ?? z.y;
+          const mx = (z.x + x2) * 0.5;
+          const my = (z.y + y2) * 0.5;
+          this.addSpellFx('ice_shatter', mx, my, 95 * this.aoeMult(), 0xe0f2fe, 0.44, 0);
+          if (z.wallExplode) {
+            this.events.emit({ type: 'shockwave', x: mx, y: my, maxR: 120 * this.aoeMult(), color: 0xbae6fd });
+            const spd = 370 * this.getMizuProjSpeedMult();
+            const count = Math.min(24, Math.max(0, 130 - this.run.projectiles.length));
+            for (let k = 0; k < count; k++) {
+              const a = (Math.PI * 2 * k) / Math.max(1, count);
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: mx,
+                y: my,
+                vx: Math.cos(a) * spd,
+                vy: Math.sin(a) * spd,
+                r: 5.2,
+                dmg: z.dmg,
+                color: 0xe0f2fe,
+                life: 0.68,
+                homing: false,
+                friendly: true,
+                pierce: 1,
+                isIceSplinter: true,
+                refracted: true,
+                chillStacksToApply: 1,
+                style: 'icicle',
+                heading: a,
+              });
+            }
+          }
+          continue;
+        }
+        if (z.kind === 'crevasseTelegraph') {
+          // Hoarfrost Crevasse erupts along the straight ice path: freezes 2.2s & amplifies damage +40%!
+          this.run.zones.splice(i, 1);
+          const x2 = z.x2 ?? z.x;
+          const y2 = z.y2 ?? z.y;
+          const ang = Math.atan2(y2 - z.y, x2 - z.x);
+          this.addSpellFx('rail_beam', z.x, z.y, 18, 0x5eead4, 0.36, ang, x2, y2);
+          for (let s = 1; s <= 4; s++) {
+            const f = s / 4;
+            this.addSpellFx('ice_shatter', z.x + (x2 - z.x) * f, z.y + (y2 - z.y) * f, 44 * this.aoeMult(), 0x67e8f9, 0.38, ang);
+          }
+          const mx = (z.x + x2) * 0.5;
+          const my = (z.y + y2) * 0.5;
+          const halfLen = Math.hypot(x2 - z.x, y2 - z.y) * 0.5 + z.r + 24;
+          for (const en of this.enemyHash.queryRadius(mx, my, halfLen)) {
+            if (en.hp <= 0) continue;
+            if (pointToSegmentDist(en.x, en.y, z.x, z.y, x2, y2) <= en.r + z.r) {
+              en.crevasseVulnSec = Math.max(en.crevasseVulnSec ?? 0, 3.5);
+              this.freezeEnemy(en, 2.2);
+              this.damageEnemy(en, z.dmg);
+            }
+          }
+          continue;
+        }
+        if (z.kind === 'meteorRune') {
+          // Cataclysmic Meteor crashes down: massive AoE (+25% crit bonus on Molten Ground!), 0.8s stun & boiling lava pool!
+          this.run.zones.splice(i, 1);
+          this.addSpellFx('meteor_drop', z.x, z.y, z.r, 0xfbbf24, 0.52, 0);
+          this.addSpellFx('fire_blast', z.x, z.y, z.r * 0.95, 0xf97316, 0.44, 0);
+          this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: z.r * 1.15, color: 0xfbbf24 });
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 12)) {
+            if (en.hp <= 0) continue;
+            const onMolten = (en.onMoltenSec ?? 0) > 0;
+            en.stunSec = Math.max(en.stunSec ?? 0, en.kind === 'boss' ? 0.3 : 0.8);
+            const meteorDmg = onMolten ? z.dmg * 1.25 : z.dmg;
+            this.damageEnemy(en, meteorDmg, { critBonus: onMolten ? 0.35 : 0 });
+            if (en.hp > 0) this.applyAureliaBurn(en, 3, z.dmg * 0.3);
+          }
+          this.spawnMoltenGround(z.x, z.y, z.r * 0.88, z.moltenDur ?? 3.0, z.dmg * 0.25);
+          continue;
+        }
+        if (z.kind === 'solarBeam') {
+          // Orbital Solar Beam collapses into a blinding Solar Flare Supernova explosion!
+          this.run.zones.splice(i, 1);
+          const supR = z.r * 2.1;
+          this.addSpellFx('fire_blast', z.x, z.y, supR, 0xfef08a, 0.48, 0);
+          this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: supR * 1.15, color: 0xfbbf24 });
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, supR + 12)) {
+            if (en.hp <= 0) continue;
+            en.armorShredSec = Math.max(en.armorShredSec ?? 0, 4.0);
+            this.damageEnemy(en, z.dmg * 2.8);
+            if (en.hp > 0) this.applyAureliaBurn(en, 3, z.dmg * 0.4);
+          }
+          continue;
+        }
         if (z.kind === 'mortarTelegraph') {
           // Abyssal Siege Mortar shell lands: massive crater blast (2x dmg vs Gravity-slowed foes!) + 2s Scorched Earth!
           this.run.zones.splice(i, 1);
@@ -5804,8 +7160,141 @@ export class LumenWeaveEngine {
         }
       }
 
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      // Winter's Embrace Lv.2+: slows hostile enemy projectiles passing through Mizu's freezing aura by 45% (60% evolved)!
+      let projMoveScale = 1;
+      if (!p.friendly && this.run.spiritId === 'mizu') {
+        const embLv = this.run.skills.mizu_embrace;
+        const embEvo = this.run.evolvedSkills.includes('mizu_embrace');
+        if (embLv >= 2 || embEvo) {
+          const embR = (embEvo ? 360 : Math.min(320, 180 + (embLv - 1) * 35)) * this.aoeMult();
+          if (Math.hypot(p.x - this.run.player.x, p.y - this.run.player.y) <= embR) {
+            projMoveScale = embEvo ? 0.4 : 0.55;
+          }
+        }
+      }
+
+      p.x += p.vx * dt * projMoveScale;
+      p.y += p.vy * dt * projMoveScale;
+
+      // Glacial Prism Wall 3x Refraction Synergy: Mizu's Glacial Lances & Ice Splinters passing through split 3x!
+      if (p.friendly && p.canRefract && !p.refracted && this.run.projectiles.length < 122) {
+        for (const z of this.run.zones) {
+          if (z.kind !== 'prismWall') continue;
+          const x2 = z.x2 ?? z.x;
+          const y2 = z.y2 ?? z.y;
+          if (pointToSegmentDist(p.x, p.y, z.x, z.y, x2, y2) <= p.r + 16) {
+            p.refracted = true;
+            const spd = Math.hypot(p.vx, p.vy) || 360;
+            for (const off of [-0.24, 0.24]) {
+              const a = p.heading + off;
+              this.run.projectiles.push({
+                ...p,
+                id: this.nextId++,
+                vx: Math.cos(a) * spd,
+                vy: Math.sin(a) * spd,
+                heading: a,
+                refracted: true,
+                color: 0xe0f2fe,
+              });
+            }
+            this.events.emit({ type: 'burst', x: p.x, y: p.y, color: 0xe0f2fe, count: 6 });
+            break;
+          }
+        }
+      }
+
+      // Wildfire Trail / Flame Wall Blue-Fire Synergy: Aurelia's fireballs crossing her Flame Wall gain +35% dmg & split into 2!
+      if (p.friendly && p.isFireball && !p.blueFire && this.run.projectiles.length < 118) {
+        for (const z of this.run.zones) {
+          if (z.kind === 'flameWall' && Math.hypot(p.x - z.x, p.y - z.y) <= z.r + p.r + 4) {
+            p.blueFire = true;
+            p.dmg *= 1.35;
+            p.color = 0x38bdf8;
+            const spd = Math.hypot(p.vx, p.vy) || 300;
+            const a1 = p.heading + 0.22;
+            const a2 = p.heading - 0.22;
+            p.vx = Math.cos(a1) * spd;
+            p.vy = Math.sin(a1) * spd;
+            p.heading = a1;
+            this.run.projectiles.push({
+              ...p,
+              id: this.nextId++,
+              vx: Math.cos(a2) * spd,
+              vy: Math.sin(a2) * spd,
+              heading: a2,
+              blueFire: true,
+              color: 0x38bdf8,
+            });
+            this.events.emit({ type: 'burst', x: p.x, y: p.y, color: 0x38bdf8, count: 6 });
+            break;
+          }
+        }
+      }
+
+      // Rolling Magma Orb: bounces 3->7 times growing +25% larger per bounce, pulling foes & splitting on final bounce!
+      if (p.magmaBouncesLeft && p.magmaBouncesLeft > 0) {
+        p.magmaBounceCd = (p.magmaBounceCd ?? 0.34) - dt;
+        if (p.magmaBounceCd <= 0) {
+          p.magmaBouncesLeft -= 1;
+          p.magmaBounceCd = 0.36;
+          const bR = (p.magmaBlastR ?? 64) * this.getAureliaFireballBlastMult();
+          this.addSpellFx('fire_blast', p.x, p.y, bR, p.blueFire ? 0x38bdf8 : 0xf97316, 0.36, 0);
+          this.events.emit({ type: 'shockwave', x: p.x, y: p.y, maxR: bR, color: p.blueFire ? 0x38bdf8 : 0xfbbf24 });
+          for (const en of this.enemyHash.queryRadius(p.x, p.y, bR + 14)) {
+            if (en.hp <= 0) continue;
+            if (p.magmaPull && en.kind !== 'boss') {
+              const dx = p.x - en.x;
+              const dy = p.y - en.y;
+              const d = Math.hypot(dx, dy) || 1;
+              if (d > 14) {
+                en.x += (dx / d) * 28;
+                en.y += (dy / d) * 28;
+              }
+            }
+            this.applyAureliaBurn(en, 2, p.dmg * 0.3);
+            this.damageEnemy(en, p.dmg);
+          }
+          p.magmaBlastR = (p.magmaBlastR ?? 64) * 1.25; // +25% larger on every successive bounce!
+          if (p.magmaBouncesLeft === 0) {
+            if (p.magmaSplit && this.run.projectiles.length < 110) {
+              const splits = this.run.evolvedSkills.includes('aurelia_magma') ? 5 : 3;
+              for (let k = 0; k < splits; k++) {
+                const sa = p.heading + (Math.PI * 2 * k) / splits;
+                this.run.projectiles.push({
+                  id: this.nextId++,
+                  x: p.x,
+                  y: p.y,
+                  vx: Math.cos(sa) * 320,
+                  vy: Math.sin(sa) * 320,
+                  r: 7,
+                  dmg: p.dmg * 0.65,
+                  color: p.blueFire ? 0x38bdf8 : 0xfb923c,
+                  life: 0.7,
+                  homing: false,
+                  friendly: true,
+                  pierce: 0,
+                  explodeR: 54 * this.aoeMult() * this.getAureliaFireballBlastMult(),
+                  burnStacksToApply: 1,
+                  isFireball: true,
+                  blueFire: p.blueFire,
+                  style: 'fireball',
+                  heading: sa,
+                });
+              }
+            }
+            p.life = 0;
+          }
+        }
+      }
+
+      // Chaos Meteor Shower: rolling meteors lay blazing Molten Ground trails as they crush lines!
+      if (p.rollingMeteor) {
+        p.meteorTrailCd = (p.meteorTrailCd ?? 0.16) - dt;
+        if (p.meteorTrailCd <= 0) {
+          p.meteorTrailCd = 0.24;
+          this.spawnMoltenGround(p.x, p.y, 44 * this.aoeMult(), 3.0, p.dmg * 0.3);
+        }
+      }
 
       // Ricochet Kunai bounces off viewport boundaries around the player & gains +10% dmg per bounce!
       if (p.screenBounce && p.bounces && p.bounces > 0) {
@@ -5850,6 +7339,59 @@ export class LumenWeaveEngine {
         continue;
       }
 
+      // Special: Mizu's Frozen Orb continuously sprays 360° spirals of piercing ice bolts & detonates in a freezing nova!
+      if (p.frozenOrb) {
+        p.heading += dt * 4.5;
+        p.orbSprayCd = (p.orbSprayCd ?? 0.12) - dt;
+        if (p.orbSprayCd <= 0) {
+          p.orbSprayCd = 0.12;
+          p.orbSprayAng = (p.orbSprayAng ?? 0) + 0.58;
+          const spd = 345 * this.getMizuProjSpeedMult();
+          for (const off of [0, Math.PI]) {
+            if (this.run.projectiles.length >= 126) break;
+            const sa = p.orbSprayAng + off;
+            this.run.projectiles.push({
+              id: this.nextId++,
+              x: p.x,
+              y: p.y,
+              vx: Math.cos(sa) * spd,
+              vy: Math.sin(sa) * spd,
+              r: 5,
+              dmg: p.dmg * 0.72,
+              color: 0xbae6fd,
+              life: 0.62,
+              homing: false,
+              friendly: true,
+              pierce: 1,
+              canRefract: true,
+              chillStacksToApply: 1,
+              style: 'icicle',
+              heading: sa,
+            });
+          }
+        }
+        if (p.life <= 0) {
+          const ox = p.x;
+          const oy = p.y;
+          const oDmg = p.dmg;
+          const shatterEnd = p.orbShatterEnd;
+          this.run.projectiles.splice(i, 1);
+          const novaR = 135 * this.aoeMult();
+          this.run.novaRings.push({ x: ox, y: oy, r: 16, maxR: novaR, color: 0x38bdf8, alpha: 1 });
+          this.addSpellFx('ice_shatter', ox, oy, novaR * 0.85, 0x67e8f9, 0.42, 0);
+          for (const en of this.enemyHash.queryRadius(ox, oy, novaR)) {
+            if (en.hp <= 0) continue;
+            const wasFrozen = this.isEnemyFrozenOrBrittle(en);
+            this.freezeEnemy(en, 2.0);
+            this.damageEnemy(en, oDmg * 1.9);
+            if (shatterEnd && (wasFrozen || this.isEnemyFrozenOrBrittle(en))) {
+              this.triggerIceShatter(en, 6);
+            }
+          }
+        }
+        continue;
+      }
+
       let remove = p.life <= 0;
       if (p.friendly) {
         // Friendly skill projectiles intercept and vaporize colliding hostile enemy bullets!
@@ -5875,12 +7417,60 @@ export class LumenWeaveEngine {
               const perStack = this.run.evolvedSkills.includes('kori_guillotine') ? 0.75 : 0.5;
               hitDmg *= 1 + stacks * perStack;
             }
+            const wasFrozenBeforeHit = this.isEnemyFrozenOrBrittle(en);
+            const isLanceShatterCrit = Boolean(p.shatterFrozen && wasFrozenBeforeHit);
             this.damageEnemy(en, hitDmg, {
-              critBonus: p.critBonus,
+              critBonus: isLanceShatterCrit ? 1 : p.critBonus,
+              minCritMult: isLanceShatterCrit ? (this.run.evolvedSkills.includes('mizu_lance') ? 3.5 : 3.0) : undefined,
               ignoreDetonate: wasGuillotineMarked,
               fromConstruct: p.fromConstruct,
             });
             p.lastHitId = en.id;
+
+            // Glacial Refraction: each Ice Splinter hit grants +1 stack of Rime Focus (up to 50)!
+            if (p.isIceSplinter && this.run.spiritId === 'mizu') {
+              this.run.rimeFocus = Math.min(50, this.run.rimeFocus + 1);
+              this.rimeFocusIdleSec = 0;
+            }
+            // Glacial Lance: hitting a Frozen/Brittle enemy triggers an immediate Shatter burst even if target survives!
+            if (isLanceShatterCrit && en.hp > 0) {
+              this.triggerIceShatter(en, 6);
+            }
+            // Glacial Lance Lv.3+: splits off 2 mini Ice Splinters on hit!
+            if (p.splitMiniSplinters && this.run.projectiles.length < 122) {
+              const spd = 340 * this.getMizuProjSpeedMult();
+              for (const off of [-0.55, 0.55]) {
+                const sa = p.heading + off;
+                this.run.projectiles.push({
+                  id: this.nextId++,
+                  x: en.x,
+                  y: en.y,
+                  vx: Math.cos(sa) * spd,
+                  vy: Math.sin(sa) * spd,
+                  r: 4.5,
+                  dmg: p.dmg * 0.45,
+                  color: 0xbae6fd,
+                  life: 0.48,
+                  homing: false,
+                  friendly: true,
+                  pierce: 1,
+                  lastHitId: en.id,
+                  isIceSplinter: true,
+                  canRefract: true,
+                  chillStacksToApply: 1,
+                  style: 'icicle',
+                  heading: sa,
+                });
+              }
+            }
+            // Chill & Deep Freeze stacks (Rime-Shard Volley Lv.3+ instantly freezes targets at 2+ Chill stacks!)
+            if (p.chillStacksToApply && p.chillStacksToApply > 0 && en.hp > 0) {
+              if (p.freezeAtTwoChill && (en.chillStacks ?? 0) >= 2) {
+                this.freezeEnemy(en, 2.0);
+              } else {
+                this.applyMizuChill(en, p.chillStacksToApply);
+              }
+            }
 
             // Noctis construct projectile riders: stalling knockback, armor shred & elite/boss blasts!
             if (p.knockbackForce && p.knockbackForce > 0 && en.kind !== 'boss') {
@@ -5977,14 +7567,28 @@ export class LumenWeaveEngine {
                 0.42,
                 0,
               );
-              this.events.emit({ type: 'burst', x: p.x, y: p.y, color: 0xfde047, count: 12 });
+              this.events.emit({ type: 'burst', x: p.x, y: p.y, color: p.blueFire ? 0x38bdf8 : 0xfde047, count: 12 });
               for (const nearEn of this.enemyHash.queryRadius(p.x, p.y, p.explodeR)) {
-                if (nearEn.id !== en.id) this.damageEnemy(nearEn, p.dmg * 0.75);
-                if (p.style === 'fireball') {
+                if (nearEn.id !== en.id) this.damageEnemy(nearEn, p.dmg * 0.78);
+                if (p.burnStacksToApply && p.burnStacksToApply > 0) {
+                  this.applyAureliaBurn(nearEn, p.burnStacksToApply, p.dmg * 0.28);
+                } else if (p.style === 'fireball') {
                   nearEn.burnSec = 3.0;
                   nearEn.burnDps = Math.max(nearEn.burnDps, 6 * this.damageMultiplier());
                 }
               }
+              if (p.leaveMoltenGround) {
+                this.spawnMoltenGround(p.x, p.y, p.explodeR * 0.62, 3.0, p.dmg * 0.28);
+              }
+              // Pyroblast Lv.3+: critical hits trigger an immediate secondary explosion!
+              if (p.critDoubleBlast && Math.random() < 0.32 + this.run.skills.reaperCrit * 0.12) {
+                this.addSpellFx('fire_blast', p.x, p.y, p.explodeR * 0.9, 0xfef08a, 0.34, 0);
+                for (const nearEn of this.enemyHash.queryRadius(p.x, p.y, p.explodeR * 0.9)) {
+                  if (nearEn.hp > 0) this.damageEnemy(nearEn, p.dmg * 0.65);
+                }
+              }
+            } else if (p.burnStacksToApply && p.burnStacksToApply > 0) {
+              this.applyAureliaBurn(en, p.burnStacksToApply, p.dmg * 0.28);
             }
             if (p.frostShatter || p.style === 'icicle') {
               en.soakedSec = 4.2;
@@ -5998,15 +7602,22 @@ export class LumenWeaveEngine {
               this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xf472b6, count: 6 });
             }
             if (p.bounces && p.bounces > 0) {
-              // Ricochet Kunai / Celestial Pearl Pinball Ricochet!
+              // Ricochet Kunai / Hailstone Needle / Celestial Pearl Pinball Ricochet!
               p.bounces -= 1;
               if (p.bounceDmgStep) p.dmg *= 1 + p.bounceDmgStep;
               this.events.emit({ type: 'shockwave', x: en.x, y: en.y, maxR: 44, color: p.color });
-              this.events.emit({ type: 'burst', x: en.x, y: en.y, color: 0xfde68a, count: 6 });
+              this.events.emit({ type: 'burst', x: en.x, y: en.y, color: p.isIceSplinter ? 0xbae6fd : 0xfde68a, count: 6 });
               const nextTargets = this.enemyHash
                 .queryRadius(p.x, p.y, 280)
                 .filter((cand) => cand.hp > 0 && cand.id !== en.id);
-              if (p.screenBounce) {
+              if (p.isIceSplinter) {
+                // Hailstone Stream prioritizes Chilled / Frozen targets!
+                nextTargets.sort((a, b) => {
+                  const ac = (a.chillStacks ?? 0) + (this.isEnemyFrozenOrBrittle(a) ? 4 : 0);
+                  const bc = (b.chillStacks ?? 0) + (this.isEnemyFrozenOrBrittle(b) ? 4 : 0);
+                  return bc - ac;
+                });
+              } else if (p.screenBounce) {
                 // Ricochet Kunai prioritizes Marked targets first!
                 nextTargets.sort((a, b) => {
                   const am = (a.markSec ?? 0) > 0 ? 1 : 0;
@@ -6025,6 +7636,8 @@ export class LumenWeaveEngine {
                 remove = true;
               }
               break;
+            } else if (p.infinitePierceFrozen && wasFrozenBeforeHit) {
+              // Glacial Lance Lv.2+ pierces infinitely through Frozen/Brittle foes!
             } else if (p.pierce > 0) {
               p.pierce -= 1;
             } else {
@@ -6054,12 +7667,22 @@ export class LumenWeaveEngine {
           }
         }
       } else {
-        // Biome Pillars block hostile enemy projectiles for tactical cover!
+        // Biome Pillars & Glacial Prism Walls block hostile enemy projectiles for tactical cover!
         for (const obj of this.run.mapObjects) {
           if (obj.kind === 'pillar' && Math.hypot(p.x - obj.x, p.y - obj.y) < obj.r + p.r) {
             this.events.emit({ type: 'burst', x: p.x, y: p.y, color: obj.color, count: 4 });
             remove = true;
             break;
+          }
+        }
+        if (!remove) {
+          for (const z of this.run.zones) {
+            if (z.kind !== 'prismWall') continue;
+            if (pointToSegmentDist(p.x, p.y, z.x, z.y, z.x2 ?? z.x, z.y2 ?? z.y) <= p.r + 15) {
+              this.events.emit({ type: 'burst', x: p.x, y: p.y, color: 0xe0f2fe, count: 4 });
+              remove = true;
+              break;
+            }
           }
         }
         if (
@@ -6391,7 +8014,13 @@ export class LumenWeaveEngine {
       }
 
       en.hitFlash = Math.max(0, en.hitFlash - dt * 7);
-      if (en.soakedSec > 0) en.soakedSec = Math.max(0, en.soakedSec - dt);
+      if (en.soakedSec > 0) {
+        en.soakedSec = Math.max(0, en.soakedSec - dt);
+        if (en.soakedSec <= 0) en.chillStacks = 0;
+      }
+      if (en.frozenSec && en.frozenSec > 0) en.frozenSec = Math.max(0, en.frozenSec - dt);
+      if (en.brittleSec && en.brittleSec > 0) en.brittleSec = Math.max(0, en.brittleSec - dt);
+      if (en.crevasseVulnSec && en.crevasseVulnSec > 0) en.crevasseVulnSec = Math.max(0, en.crevasseVulnSec - dt);
       if (en.markSec && en.markSec > 0) {
         en.markSec = Math.max(0, en.markSec - dt);
         if (en.markSec <= 0) {
@@ -6405,6 +8034,18 @@ export class LumenWeaveEngine {
       if (en.fearSec && en.fearSec > 0) en.fearSec = Math.max(0, en.fearSec - dt);
       if (en.weakenedSec && en.weakenedSec > 0) en.weakenedSec = Math.max(0, en.weakenedSec - dt);
       if (en.gravitySlowSec && en.gravitySlowSec > 0) en.gravitySlowSec = Math.max(0, en.gravitySlowSec - dt);
+      if (en.onMoltenSec && en.onMoltenSec > 0) en.onMoltenSec = Math.max(0, en.onMoltenSec - dt);
+      if (en.livingBombSec && en.livingBombSec > 0) {
+        en.livingBombSec = Math.max(0, en.livingBombSec - dt);
+        this.damageEnemy(en, (en.livingBombDmg ?? 20) * 0.45 * dt, { critBonus: -1 });
+        if (en.hp <= 0) {
+          this.run.enemies.splice(i, 1);
+          continue;
+        }
+        if (en.livingBombSec <= 0) {
+          this.detonateLivingBomb(en);
+        }
+      }
       if (en.tauntSec && en.tauntSec > 0) {
         en.tauntSec = Math.max(0, en.tauntSec - dt);
         if (en.tauntSec <= 0) en.tauntedBySummonId = undefined;
@@ -6444,7 +8085,9 @@ export class LumenWeaveEngine {
       en.rot = ang;
 
       const grace = 1;
-      const soakSlow = en.soakedSec > 0 ? 0.82 : 1;
+      const soakSlow = en.soakedSec > 0 ? 0.85 : 1;
+      const chillSlow = 1 - Math.min(3, en.chillStacks ?? 0) * 0.15;
+      const brittleSlow = (en.brittleSec ?? 0) > 0 ? 0.55 : 1;
       const markSlow =
         (en.markSlowSec ?? 0) > 0
           ? this.run.spiritId === 'sylva'
@@ -6468,7 +8111,14 @@ export class LumenWeaveEngine {
           break;
         }
       }
-      const moveMult = soakSlow * markSlow * gravSlow * timeSlow * springSlow;
+      let frostPatchSlow = 1;
+      for (const z of this.run.zones) {
+        if (z.kind === 'frostPatch' && Math.hypot(en.x - z.x, en.y - z.y) <= z.r) {
+          frostPatchSlow = 0.5;
+          break;
+        }
+      }
+      const moveMult = soakSlow * chillSlow * brittleSlow * frostPatchSlow * markSlow * gravSlow * timeSlow * springSlow;
 
       // Smooth elastic knockback decay on every enemy
       if (Math.abs(en.kbVx) > 0.5 || Math.abs(en.kbVy) > 0.5) {
@@ -6485,8 +8135,8 @@ export class LumenWeaveEngine {
           ? this.run.summons.find((s) => s.id === en.tauntedBySummonId && s.kind === 'golem')
           : undefined;
 
-      if ((en.stunSec ?? 0) > 0) {
-        // Stunned by Earth Slam / Fault-Line Detonation / Tesla / Mortar!
+      if ((en.stunSec ?? 0) > 0 || (en.frozenSec ?? 0) > 0) {
+        // Stunned or encased in Solid Ice: completely immobilized!
       } else if ((en.fearSec ?? 0) > 0 && en.kind !== 'boss') {
         // Feared by Executioner's Guillotine blood-shockwave: flees away from Sylva!
         const fleeAng = ang + Math.PI;
@@ -6963,7 +8613,9 @@ export class LumenWeaveEngine {
       const gearMagnetBonus =
         g.kind === 'gear' && this.run.skills.noctis_salvage > 0
           ? 120 + this.run.skills.noctis_salvage * 36
-          : 0;
+          : g.kind === 'cinder'
+            ? 260
+            : 0;
       if (d < pullR + gearMagnetBonus || g.magnetized) {
         g.magnetized = true;
         const inv = d > 0.01 ? 1 / d : 0;
@@ -6976,6 +8628,9 @@ export class LumenWeaveEngine {
         this.events.emit({ type: 'gem_pickup', kind: g.kind });
         if (g.kind === 'essence') {
           this.run.runEssence += g.value;
+        } else if (g.kind === 'cinder') {
+          // Aurelia Stoke the Flame: Cinder Motes charge Heat Gauge (+40% AoE, +25% CDR, 2x blast at 100%!)
+          this.run.heatGauge = Math.min(100, this.run.heatGauge + 14);
         } else if (g.kind === 'gear') {
           // Scrap Salvage Shadow Gear: permanent +0.5% Construct Damage, -0.5s all summon CDs, every 10th triggers Orbital Starfall!
           this.run.scrapGears += 1;
@@ -7086,9 +8741,6 @@ export class LumenWeaveEngine {
         this.run.skills[pick.id] += 1;
         upgradedSkillId = pick.id;
         newLevel = this.run.skills[pick.id];
-        if (pick.id === 'mizu_dragon' && this.run.dragons.length === 0) {
-          this.spawnSpiritDragon();
-        }
         if (this.run.spiritId === 'sylva') {
           this.syncSylvaStats();
         }
@@ -7113,6 +8765,7 @@ export class LumenWeaveEngine {
     amount: number,
     opts?: {
       critBonus?: number;
+      minCritMult?: number;
       skipChainShare?: boolean;
       skipMarkHitCount?: boolean;
       ignoreDetonate?: boolean;
@@ -7120,15 +8773,19 @@ export class LumenWeaveEngine {
     },
   ): void {
     if (en.hp <= 0) return;
-    const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
+    const soakBonus = en.soakedSec > 0 ? 1.25 : 1;
     const armorShredBonus = (en.armorShredSec ?? 0) > 0 ? 1.25 : 1;
+    const crevasseBonus =
+      (en.crevasseVulnSec ?? 0) > 0 ? (this.run.evolvedSkills.includes('mizu_crevasse') ? 1.55 : 1.4) : 1;
     const isMarked = (en.markSec ?? 0) > 0;
+    const isFrozenOrBrittle = this.isEnemyFrozenOrBrittle(en);
     const constructCrit = opts?.fromConstruct ? this.getNoctisConstructCritBonus() : 0;
     const critChance =
       this.save.upgrades.critResonance * 0.07 +
       this.run.skills.reaperCrit * 0.12 +
       this.run.bloodPactStacks * 0.15 +
       (this.run.spiritId === 'kori' ? 0.08 : 0) +
+      (this.run.spiritId === 'mizu' && isFrozenOrBrittle ? 0.14 : 0) +
       constructCrit +
       (opts?.critBonus ?? 0);
     const unseenCritBonus =
@@ -7137,9 +8794,19 @@ export class LumenWeaveEngine {
           ? 0.55
           : 0.3
         : 0;
-    const critMult = 2 + this.run.skills.reaperCrit * 0.3 + this.run.bloodPactStacks * 0.4 + unseenCritBonus;
+    const frozenCritBonus = isFrozenOrBrittle ? 0.3 : 0;
+    const rimeCritBonus = this.run.spiritId === 'mizu' ? this.run.rimeFocus * 0.02 : 0;
+    const critMult = Math.max(
+      opts?.minCritMult ?? 0,
+      2 +
+        this.run.skills.reaperCrit * 0.3 +
+        this.run.bloodPactStacks * 0.4 +
+        unseenCritBonus +
+        frozenCritBonus +
+        rimeCritBonus,
+    );
     const isCrit = (opts?.critBonus ?? 0) >= 0 && critChance > 0 && Math.random() < critChance;
-    const finalDmg = amount * soakBonus * armorShredBonus * (isCrit ? critMult : 1);
+    const finalDmg = amount * soakBonus * armorShredBonus * crevasseBonus * (isCrit ? critMult : 1);
     const beforeHp = en.hp;
     en.hp -= finalDmg;
     en.hitFlash = 1;
@@ -7232,6 +8899,27 @@ export class LumenWeaveEngine {
       this.triggerShadowMarkPayoff(en, true);
     }
 
+    // Aurelia Pyromancer Core Passives on Kill: Living Bomb early detonation, Combustion, Cinder Mote & Phoenix Heal!
+    if ((en.livingBombSec ?? 0) > 0) {
+      this.detonateLivingBomb(en);
+    }
+    if (this.run.spiritId === 'aurelia' && en.burnSec > 0) {
+      this.triggerCombustion(en, true);
+      if (this.run.gems.length < 210) {
+        this.run.gems.push({
+          id: this.nextId++,
+          x: en.x,
+          y: en.y,
+          kind: 'cinder',
+          value: 1,
+          magnetized: true,
+        });
+      }
+      if (this.run.skills.aurelia_phoenix > 0) {
+        this.healAurelia(0.5);
+      }
+    }
+
     // Hellfire Brazier Turret (Lv.4+/Evolved): Burning enemies explode in dark-emerald fire on death!
     if (
       en.hellfireBurn &&
@@ -7251,29 +8939,19 @@ export class LumenWeaveEngine {
       }
     }
 
-    // Mizu Cryomancer Class Passive: Chilled enemies SHATTER on death into flying hexagonal ice splinters!
-    if (this.run.spiritId === 'mizu' && en.soakedSec > 0 && this.run.projectiles.length < 75) {
-      const shR = 64 * this.aoeMult();
-      this.addSpellFx('ice_shatter', en.x, en.y, shR, 0x67e8f9, 0.36, Math.random());
-      const splinterDmg = 12 * this.damageMultiplier();
-      for (let s = 0; s < 4; s++) {
-        const a = (Math.PI * 2 * s) / 4 + 0.4;
-        this.run.projectiles.push({
-          id: this.nextId++,
-          x: en.x,
-          y: en.y,
-          vx: Math.cos(a) * 320,
-          vy: Math.sin(a) * 320,
-          r: 5,
-          dmg: splinterDmg,
-          color: 0xbae6fd,
-          life: 0.42,
-          homing: false,
-          friendly: true,
-          pierce: 0,
-          style: 'needle',
-          heading: a,
-        });
+    // Mizu Cryomancer Core Passive — Cascade Shatter: Frozen/Brittle enemies violently Shatter into 6 piercing Ice Splinters!
+    if (this.run.spiritId === 'mizu' && this.isEnemyFrozenOrBrittle(en)) {
+      this.triggerIceShatter(en, 6);
+      // Hoarfrost Crevasse chain-shatter: killing an affected enemy shatters up to 2 nearby Frozen/Brittle foes!
+      if ((en.crevasseVulnSec ?? 0) > 0) {
+        let chained = 0;
+        for (const other of this.enemyHash.queryRadius(en.x, en.y, 150)) {
+          if (other.id !== en.id && other.hp > 0 && this.isEnemyFrozenOrBrittle(other)) {
+            this.triggerIceShatter(other, 6);
+            chained += 1;
+            if (chained >= 2) break;
+          }
+        }
       }
     }
 
@@ -7373,8 +9051,15 @@ export class LumenWeaveEngine {
   }
 
   private hurtPlayer(dmg: number): void {
-    // 1. Smoke Bomb Veil phase-cloak & Cataclysmic Leap airborne arc ignore incoming damage cleanly!
-    if (this.run.smokeCloakSec > 0 || this.run.leapAirSec > 0) return;
+    // 1. Smoke Bomb Veil, Cataclysmic Leap, Phoenix Ascension & Absolute Zero Stasis ignore incoming damage cleanly!
+    if (
+      this.run.smokeCloakSec > 0 ||
+      this.run.leapAirSec > 0 ||
+      this.run.phoenixFormSec > 0 ||
+      this.run.stasisSec > 0
+    ) {
+      return;
+    }
 
     const px = this.run.player.x;
     const py = this.run.player.y;
@@ -7476,6 +9161,46 @@ export class LumenWeaveEngine {
         this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'substitute' });
         return;
       }
+    }
+
+    // Phoenix Ascension Cheat-Death Rebirth Supernova (60s -> 35s CD, 25s evolved)!
+    if (
+      this.run.player.hp - effectiveDmg <= 0 &&
+      this.run.spiritId === 'aurelia' &&
+      this.run.skills.aurelia_phoenix > 0 &&
+      this.run.phoenixRebirthCd <= 0
+    ) {
+      const phLv = this.run.skills.aurelia_phoenix;
+      const phEvo = this.run.evolvedSkills.includes('aurelia_phoenix');
+      this.run.phoenixFormSec = 3.0;
+      this.run.phoenixRebirthCd = phEvo ? 25 : Math.max(35, 60 - (phLv - 1) * 6);
+      this.run.player.invulnSec = 3.0;
+      this.run.player.hp = Math.round(this.run.player.maxHp * 0.5);
+      this.healAurelia(1); // Triggers Phoenix Heal-Feathers!
+      const blastR = 340 * this.aoeMult();
+      this.clearEnemyBulletsInRadius(px, py, 440, 0xfde047);
+      this.addSpellFx('fire_blast', px, py, blastR, 0xfde047, 0.58, 0);
+      this.events.emit({ type: 'shockwave', x: px, y: py, maxR: blastR, color: 0xf97316 });
+      this.events.emit({ type: 'setpiece', title: 'PHOENIX REBIRTH!', color: 0xfde047 });
+      const dmg = (85 + phLv * 22) * this.damageMultiplier();
+      for (const en of this.enemyHash.queryRadius(px, py, blastR)) {
+        if (en.hp <= 0) continue;
+        this.damageEnemy(en, dmg);
+        if (en.hp > 0) this.applyAureliaBurn(en, 5, dmg * 0.35);
+      }
+      return;
+    }
+
+    // Mizu Absolute Zero Stasis auto-trigger on heavy burst (>= 22% Max HP) or dropping below 35% HP!
+    if (
+      this.run.spiritId === 'mizu' &&
+      this.run.skills.mizu_stasis > 0 &&
+      this.run.stasisCd <= 0 &&
+      (effectiveDmg >= this.run.player.maxHp * 0.22 ||
+        this.run.player.hp - effectiveDmg <= this.run.player.maxHp * 0.35)
+    ) {
+      this.triggerAbsoluteZeroStasis();
+      return;
     }
 
     this.run.player.hp = Math.max(0, this.run.player.hp - effectiveDmg);

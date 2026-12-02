@@ -2034,6 +2034,64 @@ function paintSummonSprite(kind: SummonKind): HTMLCanvasElement {
     ctx.beginPath();
     ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
     ctx.fill();
+  } else if (kind === 'fireWisp') {
+    // Sentient swirling golden-white Volatile Fire-Wisp orb!
+    const fwG = ctx.createRadialGradient(-2, -2, 1, 0, 0, 12);
+    fwG.addColorStop(0, '#ffffff');
+    fwG.addColorStop(0.42, '#fde047');
+    fwG.addColorStop(0.78, '#f97316');
+    fwG.addColorStop(1, '#7c2d12');
+    ctx.fillStyle = fwG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Swirling flame crest
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, -1.8, 0.8);
+    ctx.stroke();
+  } else if (kind === 'hydra') {
+    // Coiled 3-headed serpentine ruby-gold Cinder Hydra elemental!
+    ctx.fillStyle = '#7c2d12';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 14, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Three serpentine fiery necks + dragon heads
+    const heads: Array<[number, number]> = [
+      [-10, -10],
+      [0, -16],
+      [10, -10],
+    ];
+    for (const [hx, hy] of heads) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 5.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hx * 0.25, 6);
+      ctx.quadraticCurveTo(hx * 1.15, -2, hx, hy);
+      ctx.stroke();
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx, hy - 1, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (kind === 'prism') {
     // Brass-mounted faceted crystal Laser Prism turret!
     ctx.fillStyle = '#b47824';
@@ -2264,6 +2322,8 @@ export function getPreviewArtCache(): PreviewArtCache {
     'crystalGolem',
     'mineLayer',
     'shadowMine',
+    'fireWisp',
+    'hydra',
     'prism',
     'arcMine',
     'sigil',

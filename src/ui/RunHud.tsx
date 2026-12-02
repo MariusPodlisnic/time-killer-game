@@ -34,11 +34,12 @@ export function RunHud({
 
   // Live Class Mechanic Telemetry
   const furyPct = Math.min(100, Math.round(run.furyGauge));
-  const echoStep = run.arcaneCastCount % 4;
+  const heatPct = Math.min(100, Math.round(run.heatGauge));
   const totalSummons = run.summons.length + run.totems.length;
   const summonOvercharged = run.summons.some((s) => s.overchargedSec > 0);
   const markedCount = run.enemies.filter((e) => (e.markSec ?? 0) > 0).length;
-  const chilledCount = run.enemies.filter((e) => e.soakedSec > 0).length;
+  const frozenCount = run.enemies.filter((e) => (e.frozenSec ?? 0) > 0 || (e.brittleSec ?? 0) > 0).length;
+  const rimePct = Math.min(100, Math.round((run.rimeFocus / 50) * 100));
   const chargedCount = run.enemies.filter((e) => (e.staticStacks ?? 0) > 0).length;
 
   // Escalating Threat Tier (increments every 30s)
@@ -173,24 +174,31 @@ export function RunHud({
                 )}
 
                 {run.spiritId === 'aurelia' && (
-                  <div className="flex items-center gap-1">
-                    <span className="text-[8px] font-extrabold tracking-wider text-[#ebd08c]">
-                      ECHO
-                    </span>
-                    <div className="flex gap-0.5">
-                      {[0, 1, 2, 3].map((pip) => (
+                  <div className="flex flex-1 items-center gap-1">
+                    {run.phoenixFormSec > 0 ? (
+                      <span className="animate-pulse font-mono text-[8.5px] font-black tracking-wider text-[#fde047] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                        PHOENIX {run.phoenixFormSec.toFixed(1)}s
+                      </span>
+                    ) : (
+                      <>
                         <span
-                          key={pip}
-                          className={`h-1.5 w-2 rounded-[1px] ${
-                            pip < echoStep
-                              ? echoStep === 3
-                                ? 'bg-[#e4503f]'
-                                : 'bg-[#ebd08c]'
-                              : 'bg-white/20'
+                          className={`font-mono text-[8px] font-extrabold tracking-wider ${
+                            heatPct >= 99 ? 'animate-pulse text-[#fde047]' : 'text-[#fb923c]'
                           }`}
-                        />
-                      ))}
-                    </div>
+                        >
+                          {heatPct >= 99 ? '2× HEAT' : 'HEAT'}
+                        </span>
+                        <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#f97316] via-[#fbbf24] to-[#fef08a] transition-all duration-100"
+                            style={{ width: `${heatPct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[8px] font-extrabold text-[#fef08a]">
+                          {heatPct}%
+                        </span>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -215,9 +223,32 @@ export function RunHud({
                 )}
 
                 {run.spiritId === 'mizu' && (
-                  <span className="font-mono text-[8.5px] font-extrabold text-[#a5f3fc] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                    {chilledCount > 0 ? `CHILLED ${chilledCount}` : 'FROST SHATTER'}
-                  </span>
+                  <div className="flex flex-1 items-center gap-1">
+                    {run.stasisSec > 0 ? (
+                      <span className="animate-pulse font-mono text-[8.5px] font-black tracking-wider text-[#e0f2fe] uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+                        STASIS {run.stasisSec.toFixed(1)}s
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-mono text-[8px] font-extrabold tracking-wider text-[#67e8f9]">
+                          {run.stasisHasteSec > 0 ? 'HASTE' : 'RIME'}
+                        </span>
+                        <div className="h-1 flex-1 overflow-hidden rounded-[1px] bg-white/15">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#0ea5e9] via-[#67e8f9] to-[#e0f2fe] transition-all duration-100"
+                            style={{ width: `${rimePct}%` }}
+                          />
+                        </div>
+                        <span className="font-mono text-[8px] font-extrabold text-[#e0f2fe]">
+                          {run.rimeFocus > 0
+                            ? `${run.rimeFocus}`
+                            : frozenCount > 0
+                              ? `❄${frozenCount}`
+                              : `×${run.shatterCount}`}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 )}
 
                 {run.spiritId === 'volt' && (

@@ -86,7 +86,31 @@ type DemoArchetype =
   | 'starfall'
   | 'recall'
   | 'conduit'
-  | 'salvage';
+  | 'salvage'
+  | 'magma_bounce'
+  | 'living_bomb'
+  | 'dragon_breath'
+  | 'fire_wisps'
+  | 'meteor_drop'
+  | 'rolling_meteor'
+  | 'solar_beam'
+  | 'comet_x'
+  | 'inferno_nova'
+  | 'flame_wall'
+  | 'hydra'
+  | 'phoenix'
+  | 'ice_volley'
+  | 'frozen_orb'
+  | 'ice_impale'
+  | 'hail_stream'
+  | 'frost_nova'
+  | 'blizzard_tempest'
+  | 'prism_wall'
+  | 'hoarfrost_crevasse'
+  | 'winters_embrace'
+  | 'cryo_orbitals'
+  | 'zero_stasis'
+  | 'avalanche_comet';
 
 function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
   switch (skill.id) {
@@ -121,15 +145,12 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
     case 'sylva_bellow':
       return 'bellow';
     case 'kori_kunai':
-    case 'aurelia_feathers':
-    case 'mizu_monsoon':
       return 'volley';
     case 'kori_flicker':
       return 'blitz';
     case 'kori_guillotine':
       return 'guillotine';
     case 'kori_ricochet':
-    case 'mizu_pearls':
       return 'bounce';
     case 'kori_yoyo':
       return 'yoyo';
@@ -149,12 +170,8 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'ward';
     case 'kori_siphon':
       return 'siphon';
-    case 'aurelia_flare':
-      return 'boomerang';
     case 'volt_drones':
       return 'orbit';
-    case 'mizu_geyser':
-      return 'slam';
     case 'noctis_ballista':
     case 'volt_prism':
       return 'ballista';
@@ -173,7 +190,6 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
     case 'noctis_crystal':
       return 'crystal_golem';
     case 'noctis_mortar':
-    case 'aurelia_pillars':
       return 'mortar';
     case 'noctis_mines':
       return 'shadow_mines';
@@ -185,24 +201,63 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'conduit';
     case 'noctis_salvage':
       return 'salvage';
-    case 'mizu_dragon':
-      return 'dragon';
-    case 'aurelia_embers':
+    case 'aurelia_pyroblast':
       return 'fireball';
+    case 'aurelia_magma':
+      return 'magma_bounce';
+    case 'aurelia_living_bomb':
+      return 'living_bomb';
+    case 'aurelia_breath':
+      return 'dragon_breath';
+    case 'aurelia_wisps':
+      return 'fire_wisps';
+    case 'aurelia_meteor':
+      return 'meteor_drop';
+    case 'aurelia_shower':
+      return 'rolling_meteor';
+    case 'aurelia_beam':
+      return 'solar_beam';
+    case 'aurelia_comet':
+      return 'comet_x';
+    case 'aurelia_nova':
+      return 'inferno_nova';
+    case 'aurelia_wall':
+      return 'flame_wall';
+    case 'aurelia_hydra':
+      return 'hydra';
+    case 'aurelia_phoenix':
+      return 'phoenix';
     case 'mizu_lance':
       return 'icicle';
-    case 'aurelia_beam':
+    case 'mizu_volley':
+      return 'ice_volley';
+    case 'mizu_orb':
+      return 'frozen_orb';
+    case 'mizu_impale':
+      return 'ice_impale';
+    case 'mizu_hail':
+      return 'hail_stream';
+    case 'mizu_nova':
+      return 'frost_nova';
+    case 'mizu_blizzard':
+      return 'blizzard_tempest';
+    case 'mizu_wall':
+      return 'prism_wall';
+    case 'mizu_crevasse':
+      return 'hoarfrost_crevasse';
+    case 'mizu_embrace':
+      return 'winters_embrace';
+    case 'mizu_orbitals':
+      return 'cryo_orbitals';
+    case 'mizu_stasis':
+      return 'zero_stasis';
+    case 'mizu_avalanche':
+      return 'avalanche_comet';
     case 'volt_railgun':
       return 'beam';
-    case 'aurelia_wings':
-    case 'aurelia_corona':
-    case 'mizu_blizzard':
-    case 'mizu_tidal':
     case 'volt_plasma':
     case 'volt_nova':
       return 'zone';
-    case 'aurelia_sigil':
-    case 'mizu_lotus':
     case 'volt_mines':
       return 'trap';
     case 'volt_pylons':
@@ -406,7 +461,20 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'gatling' ||
         archetype === 'ember_mites' ||
         archetype === 'shadow_mines' ||
-        archetype === 'starfall';
+        archetype === 'starfall' ||
+        archetype === 'magma_bounce' ||
+        archetype === 'dragon_breath' ||
+        archetype === 'meteor_drop' ||
+        archetype === 'solar_beam' ||
+        archetype === 'comet_x' ||
+        archetype === 'hydra' ||
+        archetype === 'ice_volley' ||
+        archetype === 'frozen_orb' ||
+        archetype === 'ice_impale' ||
+        archetype === 'hail_stream' ||
+        archetype === 'prism_wall' ||
+        archetype === 'hoarfrost_crevasse' ||
+        archetype === 'avalanche_comet';
 
       const coords = sideCast
         ? [
@@ -536,7 +604,20 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'gatling' ||
         archetype === 'ember_mites' ||
         archetype === 'shadow_mines' ||
-        archetype === 'starfall';
+        archetype === 'starfall' ||
+        archetype === 'magma_bounce' ||
+        archetype === 'dragon_breath' ||
+        archetype === 'meteor_drop' ||
+        archetype === 'solar_beam' ||
+        archetype === 'comet_x' ||
+        archetype === 'hydra' ||
+        archetype === 'ice_volley' ||
+        archetype === 'frozen_orb' ||
+        archetype === 'ice_impale' ||
+        archetype === 'hail_stream' ||
+        archetype === 'prism_wall' ||
+        archetype === 'hoarfrost_crevasse' ||
+        archetype === 'avalanche_comet';
 
       let heroX = sideCast ? cssW * 0.22 : cx;
       let heroY = cy + Math.sin(totalTime * 3.2) * 2.5;
@@ -662,7 +743,7 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           if (lastTriggerStep !== slamIdx) {
             lastTriggerStep = slamIdx;
             shake = 5.5;
-            decalKind = skill.id === 'mizu_geyser' ? 'frost' : 'crater';
+            decalKind = spiritId === 'mizu' ? 'frost' : 'crater';
             decalX = cx;
             decalY = cy;
             decalAlpha = 1;
@@ -771,7 +852,7 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         if (local > 0.56 && lastTriggerStep !== step) {
           lastTriggerStep = step;
           shake = 4;
-          decalKind = skill.id === 'mizu_lotus' ? 'frost' : 'scorch';
+          decalKind = spiritId === 'mizu' ? 'frost' : 'scorch';
           decalX = mobs[1]?.x ?? cx;
           decalY = cy;
           decalAlpha = 0.85;
@@ -1149,6 +1230,245 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           shake = 5.2;
           mobs.forEach((m, i) => triggerHit(m, cx + 60, cy, 148 + i * 14, '#fde68a', 24));
         }
+      } else if (archetype === 'magma_bounce') {
+        // Rolling Magma Orb bouncing 3x growing larger per hop & splitting on final bounce!
+        const hop = Math.min(2, Math.floor(p * 3));
+        const local = (p * 3) % 1;
+        if (local > 0.68 && lastTriggerStep !== hop) {
+          lastTriggerStep = hop;
+          shake = 3.2 + hop * 1.4;
+          decalKind = 'scorch';
+          decalX = heroX + 60 + hop * 52;
+          decalY = cy;
+          decalAlpha = 0.85;
+          mobs.forEach((m, i) => triggerHit(m, decalX, cy, 56 + hop * 28 + i * 6, '#f97316', 18 + hop * 5));
+        }
+      } else if (archetype === 'living_bomb') {
+        // Living Bomb ticks -> explodes spreading chain bombs to adjacent mobs!
+        if (p > 0.5 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.5;
+          decalKind = 'scorch';
+          decalX = cx;
+          decalY = cy;
+          decalAlpha = 0.9;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 128 + i * 14, '#e4503f', 24));
+        }
+      } else if (archetype === 'dragon_breath') {
+        // Sudden roaring 180° flame cone stunning & Combusting mobs!
+        if (p > 0.3 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.0;
+          mobs.forEach((m, i) => triggerHit(m, heroX, cy, 112 + i * 12, '#fb923c', 30));
+        }
+      } else if (archetype === 'fire_wisps') {
+        // Orbiting painted Fire-Wisps break orbit & explode on mobs!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          shake = 2.6;
+          triggerHit(mobs[step % mobs.length], cx, cy, 74 + step * 9, '#fde047', 16);
+        }
+      } else if (archetype === 'meteor_drop') {
+        // Solar rune -> colossal Cataclysmic Meteor crashing into boiling lava!
+        if (p > 0.46 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 7.0;
+          decalKind = 'crater';
+          decalX = cssW * 0.7;
+          decalY = cy;
+          decalAlpha = 1;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, 195 + i * 16, '#fbbf24', 28));
+        }
+      } else if (archetype === 'rolling_meteor') {
+        // Burning meteors crash & roll across mobs leaving fiery trails!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          shake = 4.0;
+          mobs.forEach((m, i) => {
+            if ((i + step) % 2 === 0) triggerHit(m, cx, cy, 76 + i * 9, '#f59e0b', 26);
+          });
+        }
+      } else if (archetype === 'solar_beam') {
+        // Tracking vertical sun-laser ticks -> collapses into blinding Solar Flare Supernova!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          const isNova = step === 3;
+          if (isNova) shake = 6.5;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, isNova ? 198 + i * 14 : 42 + i * 6, '#fef08a', isNova ? 28 : 8));
+        }
+      } else if (archetype === 'comet_x') {
+        // Intersecting blue-white X-comets streaking diagonally across the arena!
+        if (p > 0.34 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.5;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.65, cy, 146 + i * 12, '#38bdf8', 24));
+        }
+      } else if (archetype === 'inferno_nova') {
+        // Double expanding crimson Inferno Nova rings pushing all mobs back!
+        const wave = p > 0.22 && p < 0.5 ? 1 : p > 0.5 && p < 0.78 ? 2 : -1;
+        if (wave > 0 && lastTriggerStep !== wave) {
+          lastTriggerStep = wave;
+          shake = 4.2;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 66 + wave * 16 + i * 6, '#ef4444', 24));
+        }
+      } else if (archetype === 'flame_wall') {
+        // Aurelia runs leaving roaring Flame Wall; fireball crossing turns Blue Fire & splits into 2!
+        heroX = cssW * 0.18 + p * cssW * 0.34;
+        heroRot = 0;
+        if (p > 0.55 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.2;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 118 + i * 11, '#38bdf8', 20));
+        }
+      } else if (archetype === 'hydra') {
+        // Painted 3-headed Cinder Hydra spitting firebolts & close flame beams!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          triggerHit(mobs[step % mobs.length], heroX + 46, cy, 58 + step * 8, '#fb923c', 14);
+        }
+      } else if (archetype === 'phoenix') {
+        // Solar Corona burns mobs -> Phoenix Rebirth Supernova + homing golden feathers!
+        if (p > 0.52 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 6.5;
+          heroScaleX = 1.24;
+          heroScaleY = 1.24;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 184 + i * 16, '#fde68a', 30));
+        }
+      } else if (archetype === 'ice_volley') {
+        // Rime-Shard Volley: 75° fan of jagged icicles bouncing & freezing mobs solid!
+        if (p > 0.34 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 3.2;
+          decalKind = 'frost';
+          decalX = cssW * 0.68;
+          decalY = cy;
+          decalAlpha = 0.85;
+          mobs.forEach((m, i) => triggerHit(m, heroX, cy, 62 + i * 9, '#bae6fd', 22));
+        }
+      } else if (archetype === 'frozen_orb') {
+        // Frozen Orb drifts forward spraying 360° spirals before popping a freezing shatter nova!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep && p < 0.78) {
+          lastTriggerStep = step;
+          triggerHit(mobs[step % mobs.length], cssW * 0.28 + p * cssW * 0.45, cy, 38 + step * 7, '#38bdf8', 10);
+        } else if (p > 0.78 && lastTriggerStep !== 9) {
+          lastTriggerStep = 9;
+          shake = 5.2;
+          decalKind = 'frost';
+          decalX = cssW * 0.72;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.72, cy, 128 + i * 14, '#67e8f9', 26));
+        }
+      } else if (archetype === 'ice_impale') {
+        // Permafrost Impale: black-ice spikes erupt under frozen pack shattering into 12 radial splinters!
+        if (p > 0.38 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.8;
+          decalKind = 'frost';
+          decalX = cssW * 0.7;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, m.x, m.y + 8, 164 + i * 15, '#2dd4bf', 24));
+        }
+      } else if (archetype === 'hail_stream') {
+        // Hailstone Stream: rapid 12-shot micro-splinter gatling ricocheting between chilled mobs!
+        const step = Math.floor(p * 10);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          triggerHit(mobs[step % mobs.length], heroX, cy, 22 + (step % 4) * 5, '#a5f3fc', 8);
+        }
+      } else if (archetype === 'frost_nova') {
+        // Frost Nova: expanding Freeze ring -> 0.4s delayed Shatter ring exploding all frozen mobs!
+        if (p > 0.22 && p < 0.52 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 3.8;
+          decalKind = 'frost';
+          decalX = cx;
+          decalY = cy;
+          decalAlpha = 0.9;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 56 + i * 7, '#67e8f9', 14));
+        } else if (p > 0.56 && lastTriggerStep !== 2) {
+          lastTriggerStep = 2;
+          shake = 5.6;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 148 + i * 12, '#e0f2fe', 26));
+        }
+      } else if (archetype === 'blizzard_tempest') {
+        // Blizzard Tempest: swirling hailstorm vortex pulling mobs inward & dropping shattering boulders!
+        const pull = Math.sin(p * Math.PI) * 0.35;
+        mobs.forEach((m) => {
+          m.x = m.baseX + (cx - m.baseX) * pull + m.kbX;
+          m.y = m.baseY + (cy - m.baseY) * pull + m.kbY;
+        });
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          if (step === 2) shake = 4.5;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, step === 2 ? 124 : 36 + i * 6, '#93c5fd', 12));
+        }
+      } else if (archetype === 'prism_wall') {
+        // Glacial Prism Wall: Glacial Lance crosses mirror barrier & splits 3x into cyan spears -> wall shatters!
+        if (p > 0.48 && p < 0.8 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.0;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.46, cy, 112 + i * 11, '#e0f2fe', 22));
+        } else if (p > 0.82 && lastTriggerStep !== 2) {
+          lastTriggerStep = 2;
+          shake = 5.0;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.46, cy, 88 + i * 9, '#67e8f9', 26));
+        }
+      } else if (archetype === 'hoarfrost_crevasse') {
+        // Hoarfrost Crevasse: 3 diverging teal fissures crack -> erupt freezing & amplifying dmg +40%!
+        if (p > 0.42 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.4;
+          decalKind = 'frost';
+          decalX = cssW * 0.68;
+          decalY = cy;
+          decalAlpha = 0.92;
+          mobs.forEach((m, i) => triggerHit(m, heroX, cy, 142 + i * 13, '#5eead4', 22));
+        }
+      } else if (archetype === 'winters_embrace') {
+        // Winter's Embrace: permanent pale-cyan freezing aura ticks & freezes surrounding mobs!
+        const step = Math.floor(p * 3);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 34 + step * 14 + i * 4, '#67e8f9', 8));
+        }
+      } else if (archetype === 'cryo_orbitals') {
+        // Cryo-Crystal Orbitals: rotating hexagonal ice prisms fire synchronized refracted shatter beams!
+        if (p > 0.5 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.2;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 116 + i * 11, '#67e8f9', 18));
+        }
+      } else if (archetype === 'zero_stasis') {
+        // Absolute Zero Stasis: incoming burst triggers crystal tomb -> screen-wide freeze & triple shatter wave!
+        if (p > 0.48 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 6.4;
+          decalKind = 'frost';
+          decalX = cx;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 196 + i * 16, '#e0f2fe', 30));
+        }
+      } else if (archetype === 'avalanche_comet') {
+        // Avalanche Resonance: frozen shatter triggers colossal cyan Glacial Comet + 16 radial Ice Splinters!
+        if (p > 0.48 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 6.8;
+          decalKind = 'frost';
+          decalX = cssW * 0.7;
+          decalY = cy;
+          decalAlpha = 1;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, 232 + i * 18, '#38bdf8', 30));
+        }
       }
 
       // 3. Draw Flowing Satin Silk Ribbon Behind Hero (Matches Live Game!)
@@ -1517,8 +1837,8 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           ctx.beginPath();
           ctx.arc(tx, ty, 44 * f, 0, Math.PI * 2);
           ctx.stroke();
-          const mx = skill.id === 'aurelia_pillars' ? tx + (1 - f) * 55 : heroX + 44 + (tx - heroX - 44) * f;
-          const my = skill.id === 'aurelia_pillars' ? ty - (1 - f) * 140 : heroY + (ty - heroY) * f - Math.sin(f * Math.PI) * 68;
+          const mx = heroX + 44 + (tx - heroX - 44) * f;
+          const my = heroY + (ty - heroY) * f - Math.sin(f * Math.PI) * 68;
           drawStarburst(ctx, mx, my, 18, '#fbbf24', 1, totalTime * 7);
         } else {
           const b = (local - 0.62) / 0.38;
@@ -2341,6 +2661,531 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           ctx.fillRect(sx2 - 14, 0, 28, cy + 14);
           ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * (1 - b * 0.4)})`;
           ctx.fillRect(sx2 - 5, 0, 10, cy + 14);
+        }
+      } else if (archetype === 'magma_bounce') {
+        // Bouncing Rolling Magma Orb growing larger on each bounce + 3-way split!
+        const hop = Math.min(2, Math.floor(p * 3));
+        const local = (p * 3) % 1;
+        const bx = heroX + 35 + (hop + local) * 56;
+        const by = cy - Math.sin(local * Math.PI) * 34;
+        drawStarburst(ctx, bx, by, 14 + hop * 4, '#f97316', 1, totalTime * 8);
+        if (local > 0.65) {
+          const b = (local - 0.65) / 0.35;
+          ctx.strokeStyle = `rgba(249, 115, 22, ${1 - b})`;
+          ctx.lineWidth = 5 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(bx, cy, 16 + (hop + 1) * 20 * b, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'living_bomb') {
+        // Pulsing crimson curse circles -> explosive chain spread!
+        mobs.forEach((m, idx) => {
+          if (p < 0.5) {
+            if (idx < 2) {
+              ctx.strokeStyle = '#e4503f';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.arc(m.x, m.y, 18 + Math.sin(totalTime * 16) * 3, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          } else {
+            const b = (p - 0.5) / 0.5;
+            ctx.strokeStyle = `rgba(228, 80, 63, ${1 - b})`;
+            ctx.lineWidth = 5 * (1 - b);
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, 16 + b * 44, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        });
+      } else if (archetype === 'dragon_breath') {
+        // Roaring wide 180° golden-orange Dragon's Breath flame cone!
+        if (p > 0.25 && p < 0.8) {
+          const f = (p - 0.25) / 0.55;
+          ctx.fillStyle = `rgba(251, 146, 60, ${0.44 * (1 - f * 0.5)})`;
+          ctx.beginPath();
+          ctx.moveTo(heroX, cy);
+          ctx.arc(heroX, cy, 45 + f * 135, -1.1, 1.1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = `rgba(254, 240, 138, ${1 - f * 0.6})`;
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+        }
+      } else if (archetype === 'fire_wisps') {
+        // Painted orbiting Fire-Wisps breaking orbit to home & explode!
+        for (let k = 0; k < 4; k++) {
+          const a = totalTime * 3.5 + (Math.PI * 2 * k) / 4;
+          const isDashing = k === Math.floor(p * 4);
+          const f = (p * 4) % 1;
+          const tgt = mobs[k % mobs.length];
+          const wx = isDashing && tgt ? cx + (tgt.x - cx) * f : cx + Math.cos(a) * 42;
+          const wy = isDashing && tgt ? cy + (tgt.y - cy) * f : cy + Math.sin(a) * 32;
+          drawSummon('fireWisp', wx, wy, totalTime * 4, 0.72);
+        }
+      } else if (archetype === 'meteor_drop') {
+        // Glowing solar rune -> colossal falling meteor -> boiling lava pool!
+        const tx = cssW * 0.7;
+        if (p < 0.46) {
+          const f = p / 0.46;
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(tx, cy, 40, 0, Math.PI * 2);
+          ctx.stroke();
+          const mx = tx + (1 - f) * 58;
+          const my = cy - (1 - f) * 125;
+          drawStarburst(ctx, mx, my, 20, '#fbbf24', 1, totalTime * 8);
+        } else {
+          const b = (p - 0.46) / 0.54;
+          ctx.fillStyle = `rgba(249, 115, 22, ${0.38 * (1 - b * 0.4)})`;
+          ctx.beginPath();
+          ctx.ellipse(tx, cy + 6, 48, 24, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(253, 224, 71, ${1 - b})`;
+          ctx.lineWidth = 6 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(tx, cy, 22 + b * 74, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'rolling_meteor') {
+        // Twin Chaos Meteors rolling across screen leaving burning fire trail!
+        for (let k = 0; k < 2; k++) {
+          const rx = cssW * 0.14 + p * cssW * 0.76;
+          const ry = cy + (k === 0 ? -24 : 24);
+          ctx.strokeStyle = 'rgba(249, 115, 22, 0.55)';
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(Math.max(cssW * 0.14, rx - 75), ry);
+          ctx.lineTo(rx, ry);
+          ctx.stroke();
+          drawStarburst(ctx, rx, ry, 16, '#f59e0b', 1, totalTime * 10);
+        }
+      } else if (archetype === 'solar_beam') {
+        // Concentrated vertical sun-laser scorching lead mob -> blinding Supernova!
+        const tx = cssW * 0.7;
+        if (p < 0.74) {
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+          ctx.fillRect(tx - 16, 0, 32, cy + 12);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.fillRect(tx - 5, 0, 10, cy + 12);
+          drawStarburst(ctx, tx, cy, 18, '#fef08a', 1, totalTime * 10);
+        } else {
+          const b = (p - 0.74) / 0.26;
+          ctx.strokeStyle = `rgba(254, 240, 138, ${1 - b})`;
+          ctx.lineWidth = 8 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(tx, cy, 24 + b * 78, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'comet_x') {
+        // Twin blue-white intersecting X-pattern comets streaking across mobs!
+        const tx = cssW * 0.65;
+        if (p > 0.28) {
+          const b = Math.min(1, (p - 0.28) / 0.72);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${1 - b * 0.7})`;
+          ctx.lineWidth = 9 * (1 - b * 0.5);
+          ctx.beginPath();
+          ctx.moveTo(tx - 88, cy - 58);
+          ctx.lineTo(tx + 88, cy + 58);
+          ctx.moveTo(tx - 88, cy + 58);
+          ctx.lineTo(tx + 88, cy - 58);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(255, 255, 255, ${1 - b * 0.6})`;
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+      } else if (archetype === 'inferno_nova') {
+        // Double expanding crimson-gold Inferno Nova rings!
+        for (const startP of [0.2, 0.48]) {
+          if (p > startP) {
+            const f = Math.min(1, (p - startP) / 0.48);
+            ctx.strokeStyle = `rgba(239, 68, 68, ${1 - f})`;
+            ctx.lineWidth = 7 * (1 - f) + 1.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 16 + f * 125, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'flame_wall') {
+        // Roaring Flame Wall behind Aurelia + fireball crossing turns Blue Fire & splits into 2!
+        for (let k = 0; k < 5; k++) {
+          const wx = cssW * 0.18 + k * 24;
+          if (wx < heroX) {
+            ctx.fillStyle = 'rgba(249, 115, 22, 0.5)';
+            ctx.beginPath();
+            ctx.arc(wx, cy, 16 + Math.sin(totalTime * 14 + k) * 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        const f = p;
+        const bx = cssW * 0.2 + f * cssW * 0.65;
+        if (bx < cssW * 0.42) {
+          drawStarburst(ctx, bx, cy, 12, '#f97316', 1, totalTime * 8);
+        } else {
+          // Split into 2 blazing cyan Blue-Fire fireballs!
+          const spread = (bx - cssW * 0.42) * 0.24;
+          drawStarburst(ctx, bx, cy - spread, 13, '#38bdf8', 1, totalTime * 10);
+          drawStarburst(ctx, bx, cy + spread, 13, '#38bdf8', 1, -totalTime * 10);
+        }
+      } else if (archetype === 'hydra') {
+        // Painted 3-headed Cinder Hydra spitting explosive firebolts & flame beams!
+        const hx = heroX + 46;
+        drawSummon('hydra', hx, cy, 0, 0.94);
+        mobs.slice(0, 3).forEach((m, k) => {
+          const f = (p * 3 + k * 0.25) % 1;
+          const fx2 = hx + (m.x - hx) * f;
+          const fy2 = cy - 8 + (m.y - cy + 8) * f;
+          drawStarburst(ctx, fx2, fy2, 9, '#fb923c', 1, totalTime * 9);
+        });
+      } else if (archetype === 'phoenix') {
+        // Golden Solar Corona + Phoenix Rebirth Supernova + flying golden feathers!
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 56 + Math.sin(totalTime * 8) * 4, 0, Math.PI * 2);
+        ctx.stroke();
+        if (p > 0.52) {
+          const b = (p - 0.52) / 0.48;
+          ctx.strokeStyle = `rgba(253, 224, 71, ${1 - b})`;
+          ctx.lineWidth = 7 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 24 + b * 95, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let k = 0; k < 6; k++) {
+            const a = (Math.PI * 2 * k) / 6;
+            drawStarburst(ctx, cx + Math.cos(a) * (20 + b * 85), cy + Math.sin(a) * (18 + b * 65), 8, '#fde68a', 1 - b, a);
+          }
+        }
+      } else if (archetype === 'ice_volley') {
+        // Wide 75° fan of 7 jagged icicles streaking into the pack & encasing them in solid ice!
+        for (let k = 0; k < 7; k++) {
+          const a = ((k / 6) - 0.5) * 1.15;
+          const dist = Math.min(cssW * 0.65, p * cssW * 1.1);
+          const ix = heroX + 12 + Math.cos(a) * dist;
+          const iy = cy + Math.sin(a) * dist;
+          ctx.save();
+          ctx.translate(ix, iy);
+          ctx.rotate(a);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(11, 0);
+          ctx.lineTo(-7, -3.5);
+          ctx.lineTo(-4, 0);
+          ctx.lineTo(-7, 3.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (p > 0.36) {
+          mobs.forEach((m) => {
+            ctx.fillStyle = 'rgba(103, 232, 249, 0.34)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.rect(m.x - 14, m.y - 16, 28, 32);
+            ctx.fill();
+            ctx.stroke();
+          });
+        }
+      } else if (archetype === 'frozen_orb') {
+        // Primordial spinning Frozen Orb drifting forward, spraying 360° spirals & popping a freezing nova!
+        if (p < 0.78) {
+          const f = p / 0.78;
+          const ox = heroX + 24 + f * (cssW * 0.52);
+          ctx.fillStyle = 'rgba(14, 165, 233, 0.78)';
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(ox, cy, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          for (let k = 0; k < 6; k++) {
+            const a = totalTime * 5 + (Math.PI * 2 * k) / 6;
+            const r = 16 + ((totalTime * 120 + k * 14) % 52);
+            drawStarburst(ctx, ox + Math.cos(a) * r, cy + Math.sin(a) * r, 5, '#bae6fd', 0.9, a);
+          }
+        } else {
+          const b = (p - 0.78) / 0.22;
+          const ox = cssW * 0.72;
+          ctx.strokeStyle = `rgba(103, 232, 249, ${1 - b})`;
+          ctx.lineWidth = 7 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(ox, cy, 18 + b * 74, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = (Math.PI * 2 * k) / 8;
+            drawStarburst(ctx, ox + Math.cos(a) * (16 + b * 68), cy + Math.sin(a) * (16 + b * 55), 7, '#e0f2fe', 1 - b, a);
+          }
+        }
+      } else if (archetype === 'ice_impale') {
+        // Jagged black-ice crystal spikes erupting beneath frozen mobs & launching 12 radial Ice Splinters!
+        const tx = cssW * 0.7;
+        if (p < 0.38) {
+          mobs.forEach((m) => {
+            ctx.fillStyle = 'rgba(103, 232, 249, 0.35)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 1.8;
+            ctx.strokeRect(m.x - 13, m.y - 15, 26, 30);
+          });
+        } else {
+          const b = (p - 0.38) / 0.62;
+          for (let s = 0; s < 5; s++) {
+            const sx2 = tx + (s - 2) * 24;
+            const sy2 = cy + (s % 2 === 0 ? -12 : 14);
+            ctx.fillStyle = `rgba(22, 78, 99, ${0.95 * (1 - b * 0.5)})`;
+            ctx.strokeStyle = '#67e8f9';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx2, sy2 - 28 * Math.min(1, b * 3));
+            ctx.lineTo(sx2 + 10, sy2 + 10);
+            ctx.lineTo(sx2 - 10, sy2 + 10);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          for (let k = 0; k < 12; k++) {
+            const a = (Math.PI * 2 * k) / 12;
+            const spx = tx + Math.cos(a) * (14 + b * 82);
+            const spy = cy + Math.sin(a) * (12 + b * 62);
+            drawStarburst(ctx, spx, spy, 6, '#bae6fd', 1 - b, a);
+          }
+        }
+      } else if (archetype === 'hail_stream') {
+        // High-rate gatling stream of cyan micro-splinters ricocheting between mobs!
+        for (let k = 0; k < 8; k++) {
+          const f = (p * 3 + k * 0.14) % 1;
+          const tgt = mobs[k % mobs.length];
+          const hx = heroX + 14 + (tgt.x - heroX - 14) * f;
+          const hy = cy + (tgt.y - cy) * f;
+          ctx.strokeStyle = '#a5f3fc';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(hx - 10, hy);
+          ctx.lineTo(hx + 6, hy);
+          ctx.stroke();
+        }
+      } else if (archetype === 'frost_nova') {
+        // Expanding cyan Freeze ring -> 0.4s delayed Shatter ring exploding all frozen mobs into splinters!
+        if (p > 0.18 && p < 0.65) {
+          const f = (p - 0.18) / 0.47;
+          ctx.strokeStyle = `rgba(103, 232, 249, ${1 - f})`;
+          ctx.lineWidth = 6 * (1 - f) + 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 16 + f * 115, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (p > 0.24 && p < 0.6) {
+          mobs.forEach((m) => {
+            ctx.fillStyle = 'rgba(103, 232, 249, 0.36)';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2;
+            ctx.fillRect(m.x - 13, m.y - 15, 26, 30);
+            ctx.strokeRect(m.x - 13, m.y - 15, 26, 30);
+          });
+        }
+        if (p > 0.56) {
+          const b = (p - 0.56) / 0.44;
+          ctx.strokeStyle = `rgba(224, 242, 254, ${1 - b})`;
+          ctx.lineWidth = 5 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cx, cy, 20 + b * 120, 0, Math.PI * 2);
+          ctx.stroke();
+          mobs.forEach((m) => {
+            for (let k = 0; k < 4; k++) {
+              const a = (Math.PI * 2 * k) / 4 + 0.3;
+              drawStarburst(ctx, m.x + Math.cos(a) * b * 40, m.y + Math.sin(a) * b * 32, 6, '#bae6fd', 1 - b, a);
+            }
+          });
+        }
+      } else if (archetype === 'blizzard_tempest') {
+        // Swirling hailstorm vortex with rotating 6-arm snowflake + falling shattering icicle boulder!
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.18)';
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 68, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const a = totalTime * 2.2 + (Math.PI * 2 * k) / 6;
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.65)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58);
+          ctx.stroke();
+        }
+        if (p > 0.42 && p < 0.72) {
+          const f = (p - 0.42) / 0.3;
+          drawStarburst(ctx, cx + 18, cy - 42 + f * 44, 14, '#e0f2fe', 1, totalTime * 8);
+        }
+      } else if (archetype === 'prism_wall') {
+        // Shimmering crystal mirror barrier ahead of Mizu: 1 Glacial Lance crosses -> refracts into 3x cyan spears!
+        const wx = cssW * 0.46;
+        if (p < 0.82) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.moveTo(wx, cy - 48);
+          ctx.lineTo(wx, cy + 48);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          // Single Glacial Lance approaching wall -> 3 refracted spears emerging!
+          const lx = heroX + 18 + (p / 0.82) * (cssW * 0.66);
+          if (lx < wx) {
+            ctx.strokeStyle = '#67e8f9';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(lx - 18, cy);
+            ctx.lineTo(lx + 10, cy);
+            ctx.stroke();
+          } else {
+            const after = lx - wx;
+            for (const slope of [-0.32, 0, 0.32]) {
+              const ry = cy + after * slope;
+              ctx.strokeStyle = '#e0f2fe';
+              ctx.lineWidth = 3.6;
+              ctx.beginPath();
+              ctx.moveTo(lx - 16, ry - slope * 16);
+              ctx.lineTo(lx + 10, ry + slope * 10);
+              ctx.stroke();
+            }
+          }
+        } else {
+          // Wall shatters into 16 outward Ice Splinters!
+          const b = (p - 0.82) / 0.18;
+          for (let k = 0; k < 12; k++) {
+            const a = (Math.PI * 2 * k) / 12;
+            drawStarburst(ctx, wx + Math.cos(a) * b * 85, cy + Math.sin(a) * b * 65, 6, '#bae6fd', 1 - b, a);
+          }
+        }
+      } else if (archetype === 'hoarfrost_crevasse') {
+        // 3 diverging teal ice fissures crack across the floor -> erupt in crystal pillars!
+        const rays = [-0.28, 0, 0.28];
+        rays.forEach((off) => {
+          const ex = heroX + Math.cos(off) * (cssW * 0.68);
+          const ey = cy + Math.sin(off) * (cssW * 0.68);
+          ctx.strokeStyle = p < 0.42 ? 'rgba(94, 234, 212, 0.55)' : `rgba(103, 232, 249, ${1 - (p - 0.42) / 0.58})`;
+          ctx.lineWidth = p < 0.42 ? 4 : 11;
+          ctx.beginPath();
+          ctx.moveTo(heroX + 16, cy);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+      } else if (archetype === 'winters_embrace') {
+        // Permanent pale-cyan freezing aura encasing surrounding mobs + slowing a crimson bullet!
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 74 + Math.sin(totalTime * 6) * 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Slowed crimson bullet drifting slowly inside aura
+        const bx = cx + 68 - p * 44;
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(bx, cy - 12, 6, 0, Math.PI * 2);
+        ctx.fill();
+        mobs.forEach((m) => {
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(m.x - 13, m.y - 15, 26, 30);
+        });
+      } else if (archetype === 'cryo_orbitals') {
+        // 4 Rotating hexagonal ice prisms around Mizu firing synchronized cyan shatter beams into frozen mobs!
+        for (let k = 0; k < 4; k++) {
+          const a = totalTime * 3.2 + (Math.PI * 2 * k) / 4;
+          const ox = cx + Math.cos(a) * 44;
+          const oy = cy + Math.sin(a) * 38;
+          ctx.fillStyle = '#0ea5e9';
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let v = 0; v < 6; v++) {
+            const va = a + (Math.PI * 2 * v) / 6;
+            const px2 = ox + Math.cos(va) * 8;
+            const py2 = oy + Math.sin(va) * 8;
+            if (v === 0) ctx.moveTo(px2, py2);
+            else ctx.lineTo(px2, py2);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          if (p > 0.5 && p < 0.78 && mobs[k]) {
+            ctx.strokeStyle = '#67e8f9';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.moveTo(ox, oy);
+            ctx.lineTo(mobs[k].x, mobs[k].y);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'zero_stasis') {
+        // Incoming strike -> glowing hexagonal crystal tomb encasing Mizu -> screen-wide Absolute Zero shatter wave!
+        if (p < 0.36) {
+          const f = p / 0.36;
+          const bx = cssW * 0.86 - (cssW * 0.86 - (cx + 24)) * f;
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(bx, cy, 7, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Unbreakable diamond-faceted crystal tomb!
+          ctx.fillStyle = 'rgba(103, 232, 249, 0.42)';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 32);
+          ctx.lineTo(cx + 24, cy - 10);
+          ctx.lineTo(cx + 20, cy + 24);
+          ctx.lineTo(cx, cy + 32);
+          ctx.lineTo(cx - 20, cy + 24);
+          ctx.lineTo(cx - 24, cy - 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          if (p > 0.46) {
+            const b = (p - 0.46) / 0.54;
+            ctx.strokeStyle = `rgba(103, 232, 249, ${1 - b})`;
+            ctx.lineWidth = 8 * (1 - b);
+            ctx.beginPath();
+            ctx.arc(cx, cy, 22 + b * 130, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'avalanche_comet') {
+        // Colossal Glacial Comet slamming from sky onto frozen mob pack unleashing 16 radial Ice Splinters!
+        const tx = cssW * 0.7;
+        if (p < 0.48) {
+          const f = p / 0.48;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(tx, cy, 42, 0, Math.PI * 2);
+          ctx.stroke();
+          const mx = tx + (1 - f) * 58;
+          const my = cy - (1 - f) * 125;
+          drawStarburst(ctx, mx, my, 22, '#67e8f9', 1, totalTime * 8);
+        } else {
+          const b = (p - 0.48) / 0.52;
+          ctx.strokeStyle = `rgba(103, 232, 249, ${1 - b})`;
+          ctx.lineWidth = 7 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(tx, cy, 20 + b * 82, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let k = 0; k < 16; k++) {
+            const a = (Math.PI * 2 * k) / 16;
+            drawStarburst(ctx, tx + Math.cos(a) * (14 + b * 88), cy + Math.sin(a) * (12 + b * 68), 6, '#bae6fd', 1 - b, a);
+          }
         }
       }
 

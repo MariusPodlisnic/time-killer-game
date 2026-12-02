@@ -54,12 +54,14 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, Noctis 14, 9 each for others) and Aurelia 4 draft cards', () => {
+  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, Noctis 14, Aurelia 13, Mizu 13, Volt 9) and Aurelia 4 draft cards', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
-    expect(Object.keys(SKILL_REGISTRY).length).toBe(76);
+    expect(Object.keys(SKILL_REGISTRY).length).toBe(84);
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
-      expect(exclusive.length).toBe(id === 'kori' ? 15 : id === 'sylva' || id === 'noctis' ? 14 : 9);
+      const expected =
+        id === 'kori' ? 15 : id === 'sylva' || id === 'noctis' ? 14 : id === 'aurelia' || id === 'mizu' ? 13 : 9;
+      expect(exclusive.length).toBe(expected);
     }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
@@ -375,30 +377,30 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawCrater).toBe(true);
     expect(sawRockWall).toBe(true);
 
-    // 4. Aurelia (Celestial Archmage): Pyroblast Orb + Cataclysm Meteor + Arcane Trap Sigil
+    // 4. Aurelia (Pyromancer): Pyroblast + Cataclysmic Meteor + Cinder Hydra
     const aurelia = engine.startRun('aurelia');
     aurelia.player.hp = 999;
     aurelia.player.maxHp = 999;
-    aurelia.skills.aurelia_pillars = 2;
-    aurelia.skills.aurelia_sigil = 2;
+    aurelia.skills.aurelia_meteor = 2;
+    aurelia.skills.aurelia_hydra = 2;
     aurelia.enemies[0].x = 130;
     aurelia.enemies[0].y = 0;
     aurelia.enemies[0].hp = 500;
     let sawFireball = false;
     let sawMeteor = false;
-    let sawSigil = false;
-    for (let i = 0; i < 70; i++) {
+    let sawHydra = false;
+    for (let i = 0; i < 85; i++) {
       if (aurelia.phase === 'draft' && aurelia.draftChoices.length > 0) {
         engine.pickDraftChoice(aurelia.draftChoices[0].skillId);
       }
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
       if (aurelia.projectiles.some((p) => p.style === 'fireball' && (p.explodeR ?? 0) > 0)) sawFireball = true;
-      if (aurelia.spellFx.some((fx) => fx.kind === 'meteor_drop')) sawMeteor = true;
-      if (aurelia.summons.some((s) => s.kind === 'sigil')) sawSigil = true;
+      if (aurelia.spellFx.some((fx) => fx.kind === 'meteor_drop') || aurelia.zones.some((z) => z.kind === 'meteorRune')) sawMeteor = true;
+      if (aurelia.summons.some((s) => s.kind === 'hydra')) sawHydra = true;
     }
     expect(sawFireball).toBe(true);
     expect(sawMeteor).toBe(true);
-    expect(sawSigil).toBe(true);
+    expect(sawHydra).toBe(true);
 
     // 5. Mizu (Cryomancer): Glacial Lance icicles + Blizzard zone + Glacial Shatter on chilled death
     const mizu = engine.startRun('mizu');
@@ -410,6 +412,7 @@ describe('LumenWeaveEngine unique character kits', () => {
     mizu.enemies[0].hp = 10;
     mizu.enemies[0].speed = 0;
     mizu.enemies[0].soakedSec = 4;
+    mizu.enemies[0].frozenSec = 2;
     let sawIcicle = false;
     let sawShatter = false;
     let sawBlizzard = false;
@@ -752,10 +755,10 @@ describe('LumenWeaveEngine unique character kits', () => {
     const aurelia = engine.startRun('aurelia');
     aurelia.player.hp = 999;
     aurelia.player.maxHp = 999;
-    aurelia.skills.aurelia_pillars = 2;
+    aurelia.skills.aurelia_meteor = 2;
     aurelia.enemies[0].x = 120;
     aurelia.enemies[0].y = 0;
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < 65; i++) {
       if (aurelia.phase === 'draft' && aurelia.draftChoices.length > 0) engine.pickDraftChoice(aurelia.draftChoices[0].skillId);
       engine.tick(0.05, { active: false, dx: 0, dy: 0 });
     }
@@ -1019,8 +1022,8 @@ describe('LumenWeaveEngine unique character kits', () => {
       vx: 0,
       vy: 0,
       r: 17,
-      hp: 1500,
-      maxHp: 1500,
+      hp: 4000,
+      maxHp: 4000,
       speed: 20,
       color: 0xa855f7,
       rot: 0,
@@ -1050,7 +1053,7 @@ describe('LumenWeaveEngine unique character kits', () => {
         engine.pickDraftChoice(sylva.draftChoices[0].skillId);
       }
       if (sylva.phase === 'chest') engine.dismissChest();
-      engine.tick(0.05, { active: true, dx: 1, dy: 0 });
+      engine.tick(0.05, { active: true, dx: i % 30 < 15 ? 1 : -1, dy: 0 });
       if (sylva.zones.some((z) => z.kind === 'rupture')) sawRupture = true;
       if (sylva.spellFx.some((fx) => fx.kind === 'fire_blast')) sawFaultDetonation = true;
       if (sylva.enemies.some((e) => (e.bleedSec ?? 0) > 0)) sawBleed = true;
@@ -1070,7 +1073,10 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sylva.gritMax).toBeGreaterThan(0);
 
     // Verify Haymaker Grit stores pre-armor damage & Bulwark retaliates on taking a hit!
-    sylva.leapAirSec = 0;
+    sylva.skills.sylva_leap = 0;
+    for (let w = 0; w < 20 && sylva.leapAirSec > 0; w++) {
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
     sylva.rampageSec = 0;
     sylva.stoneShield = 0;
     sylva.player.invulnSec = 0;
@@ -1291,5 +1297,326 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawConduit).toBe(true);
     expect(sawArcaneShield).toBe(true);
     expect(sawGear).toBe(true);
+  });
+
+  it('runs Aurelia 13-skill Pyromancer kit (Combustion, Heat Gauge, Molten Ground, Fireballs, Meteors, Flame Wall Blue-Fire & Phoenix Rebirth)', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const aurelia = engine.startRun('aurelia');
+    aurelia.player.hp = 999;
+    aurelia.player.maxHp = 999;
+
+    // Equip all 13 Aurelia skills across Fireballs (5), Meteors (4) & Pyromancy (4)
+    aurelia.skills.aurelia_pyroblast = 3;
+    aurelia.skills.aurelia_magma = 3;
+    aurelia.skills.aurelia_living_bomb = 3;
+    aurelia.skills.aurelia_breath = 3;
+    aurelia.skills.aurelia_wisps = 3;
+    aurelia.skills.aurelia_meteor = 3;
+    aurelia.skills.aurelia_shower = 3;
+    aurelia.skills.aurelia_beam = 3;
+    aurelia.skills.aurelia_comet = 3;
+    aurelia.skills.aurelia_nova = 3;
+    aurelia.skills.aurelia_wall = 3;
+    aurelia.skills.aurelia_hydra = 3;
+    aurelia.skills.aurelia_phoenix = 3;
+
+    // Seed sturdy clustered enemies + 1 frail burning enemy to trigger Cinder Mote drop
+    aurelia.enemies = Array.from({ length: 6 }, (_, idx) => ({
+      id: 10100 + idx,
+      kind: 'beetle' as const,
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: 95 + (idx % 3) * 34,
+      y: -36 + Math.floor(idx / 3) * 72,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: idx === 0 ? 12 : 1600,
+      maxHp: 1600,
+      speed: 20,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: idx === 0 ? 4 : 0,
+      burnDps: idx === 0 ? 10 : 0,
+      xpValue: 15,
+      shootCd: 8,
+    }));
+    aurelia.player.heading = 0;
+
+    let sawMagma = false;
+    let sawLivingBomb = false;
+    let sawWisp = false;
+    let sawMeteorRune = false;
+    let sawRollingMeteor = false;
+    let sawSolarBeam = false;
+    let sawNovaRing = false;
+    let sawFlameWall = false;
+    let sawHydra = false;
+    let sawMoltenGround = false;
+    let sawHeatGain = false;
+
+    for (let i = 0; i < 125; i++) {
+      if (aurelia.phase === 'draft' && aurelia.draftChoices.length > 0) {
+        engine.pickDraftChoice(aurelia.draftChoices[0].skillId);
+      }
+      if (aurelia.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: true, dx: 1, dy: 0 });
+      if (aurelia.projectiles.some((p) => (p.magmaBouncesLeft ?? 0) > 0)) sawMagma = true;
+      if (aurelia.enemies.some((e) => (e.livingBombSec ?? 0) > 0)) sawLivingBomb = true;
+      if (aurelia.summons.some((s) => s.kind === 'fireWisp')) sawWisp = true;
+      if (aurelia.zones.some((z) => z.kind === 'meteorRune')) sawMeteorRune = true;
+      if (aurelia.projectiles.some((p) => p.rollingMeteor)) sawRollingMeteor = true;
+      if (aurelia.zones.some((z) => z.kind === 'solarBeam')) sawSolarBeam = true;
+      if (aurelia.novaRings.length > 0) sawNovaRing = true;
+      if (aurelia.zones.some((z) => z.kind === 'flameWall')) sawFlameWall = true;
+      if (aurelia.summons.some((s) => s.kind === 'hydra')) sawHydra = true;
+      if (aurelia.zones.some((z) => z.kind === 'moltenGround')) sawMoltenGround = true;
+      if (aurelia.heatGauge > 0) sawHeatGain = true;
+    }
+
+    // Verify Flame Wall Blue-Fire split synergy directly!
+    aurelia.zones.push({
+      id: 10200,
+      kind: 'flameWall',
+      x: aurelia.player.x + 50,
+      y: aurelia.player.y,
+      r: 40,
+      poly: [],
+      life: 4,
+      maxLife: 4,
+      tickCd: 1,
+      dmg: 10,
+      color: 0xf97316,
+    });
+    aurelia.projectiles = [
+      {
+        id: 10201,
+        x: aurelia.player.x + 48,
+        y: aurelia.player.y,
+        vx: 200,
+        vy: 0,
+        r: 10,
+        dmg: 30,
+        color: 0xfb7185,
+        life: 1.5,
+        homing: false,
+        friendly: true,
+        pierce: 0,
+        isFireball: true,
+        style: 'fireball',
+        heading: 0,
+      },
+    ];
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(aurelia.projectiles.filter((p) => p.blueFire).length).toBeGreaterThanOrEqual(2);
+
+    // Verify Phoenix Ascension Cheat-Death Supernova saves Aurelia from lethal damage!
+    aurelia.phoenixRebirthCd = 0;
+    aurelia.phoenixFormSec = 0;
+    aurelia.player.invulnSec = 0;
+    aurelia.player.hp = 5;
+    aurelia.enemies.push({
+      id: 10202,
+      kind: 'beetle',
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: aurelia.player.x,
+      y: aurelia.player.y,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 500,
+      maxHp: 500,
+      speed: 0,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 5,
+    });
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(aurelia.phase).toBe('playing');
+    expect(aurelia.phoenixFormSec).toBeGreaterThan(2);
+    expect(aurelia.player.hp).toBeGreaterThan(aurelia.player.maxHp * 0.45);
+    expect(aurelia.phoenixRebirthCd).toBeGreaterThan(30);
+
+    expect(sawMagma).toBe(true);
+    expect(sawLivingBomb).toBe(true);
+    expect(sawWisp).toBe(true);
+    expect(sawMeteorRune).toBe(true);
+    expect(sawRollingMeteor).toBe(true);
+    expect(sawSolarBeam).toBe(true);
+    expect(sawNovaRing).toBe(true);
+    expect(sawFlameWall).toBe(true);
+    expect(sawHydra).toBe(true);
+    expect(sawMoltenGround).toBe(true);
+    expect(sawHeatGain).toBe(true);
+  });
+
+  it('runs Mizu 13-skill Cryomancer kit (Deep Freeze, Brittle Elites, Cascade Shatter, Rime Focus, Prism Wall 3x Refraction, Crevasse, Stasis & Avalanche Comets)', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(5000));
+    const mizu = engine.startRun('mizu');
+    mizu.player.hp = 900;
+    mizu.player.maxHp = 900;
+
+    // Equip all 13 Mizu skills across Lances (5), Fields (4) & Cryo (4)
+    mizu.skills.mizu_lance = 3;
+    mizu.skills.mizu_volley = 3;
+    mizu.skills.mizu_orb = 3;
+    mizu.skills.mizu_impale = 3;
+    mizu.skills.mizu_hail = 2;
+    mizu.skills.mizu_nova = 3;
+    mizu.skills.mizu_blizzard = 3;
+    mizu.skills.mizu_wall = 3;
+    mizu.skills.mizu_crevasse = 3;
+    mizu.skills.mizu_embrace = 3;
+    mizu.skills.mizu_orbitals = 3;
+    mizu.skills.mizu_stasis = 3;
+    mizu.skills.mizu_avalanche = 3;
+
+    // Spawn a ring of sturdy moths (can be Frozen solid) + an armored elite Beetle (becomes Brittle!)
+    mizu.enemies = [];
+    for (let k = 0; k < 8; k++) {
+      const a = (Math.PI * 2 * k) / 8;
+      mizu.enemies.push({
+        id: 11000 + k,
+        kind: k === 0 ? 'beetle' : 'moth',
+        animPhase: 0,
+        kbVx: 0,
+        kbVy: 0,
+        x: Math.cos(a) * 115,
+        y: Math.sin(a) * 115,
+        vx: 0,
+        vy: 0,
+        r: k === 0 ? 17 : 12,
+        hp: 4000,
+        maxHp: 4000,
+        speed: 0,
+        color: 0x67e8f9,
+        rot: 0,
+        hitFlash: 0,
+        soakedSec: 0,
+        burnSec: 0,
+        burnDps: 0,
+        xpValue: 10,
+        shootCd: 5,
+      });
+    }
+
+    let sawFrozen = false;
+    let sawBrittle = false;
+    let sawFrozenOrb = false;
+    let sawIceShards = false;
+    let sawFrostPatch = false;
+    let sawBlizzard = false;
+    let sawPrismWall = false;
+    let sawCrevasse = false;
+    let sawCrevasseVuln = false;
+    let sawRimeFocus = false;
+    let sawAvalancheComet = false;
+
+    for (let i = 0; i < 120; i++) {
+      if (mizu.phase === 'draft' && mizu.draftChoices.length > 0) {
+        engine.pickDraftChoice(mizu.draftChoices[0].skillId);
+      }
+      if (mizu.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: true, dx: i % 40 < 20 ? 1 : -1, dy: 0 });
+      if (mizu.enemies.some((e) => (e.frozenSec ?? 0) > 0)) sawFrozen = true;
+      if (mizu.enemies.some((e) => (e.brittleSec ?? 0) > 0)) sawBrittle = true;
+      if (mizu.projectiles.some((p) => p.frozenOrb)) sawFrozenOrb = true;
+      if (mizu.zones.some((z) => z.kind === 'iceShards')) sawIceShards = true;
+      if (mizu.zones.some((z) => z.kind === 'frostPatch')) sawFrostPatch = true;
+      if (mizu.zones.some((z) => z.kind === 'blizzard')) sawBlizzard = true;
+      if (mizu.zones.some((z) => z.kind === 'prismWall')) sawPrismWall = true;
+      if (mizu.zones.some((z) => z.kind === 'crevasseTelegraph')) sawCrevasse = true;
+      if (mizu.enemies.some((e) => (e.crevasseVulnSec ?? 0) > 0)) sawCrevasseVuln = true;
+      if (mizu.rimeFocus > 0) sawRimeFocus = true;
+      if (mizu.spellFx.some((fx) => fx.kind === 'meteor_drop' && fx.color === 0x38bdf8)) sawAvalancheComet = true;
+    }
+
+    // Verify Glacial Prism Wall 3x Refraction Synergy directly!
+    mizu.zones.push({
+      id: 11200,
+      kind: 'prismWall',
+      x: mizu.player.x + 60,
+      y: mizu.player.y - 60,
+      x2: mizu.player.x + 60,
+      y2: mizu.player.y + 60,
+      r: 22,
+      poly: [],
+      life: 0.05,
+      maxLife: 4,
+      tickCd: 99,
+      dmg: 25,
+      color: 0xe0f2fe,
+      wallFreeze: true,
+      wallExplode: true,
+    });
+    mizu.projectiles = [
+      {
+        id: 11201,
+        x: mizu.player.x + 58,
+        y: mizu.player.y,
+        vx: 300,
+        vy: 0,
+        r: 7,
+        dmg: 35,
+        color: 0x67e8f9,
+        life: 1.2,
+        homing: false,
+        friendly: true,
+        pierce: 2,
+        canRefract: true,
+        style: 'icicle',
+        heading: 0,
+      },
+    ];
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(mizu.projectiles.filter((p) => p.refracted).length).toBeGreaterThanOrEqual(3);
+
+    // Let the Prism Wall expire & explode into 24 outward Ice Splinters!
+    mizu.projectiles = [];
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(mizu.projectiles.filter((p) => p.isIceSplinter).length).toBeGreaterThanOrEqual(20);
+
+    // Verify Absolute Zero Stasis auto-triggers on low HP, encases Mizu invulnerable, heals HP & grants Stasis Haste!
+    mizu.stasisCd = 0;
+    mizu.stasisSec = 0;
+    mizu.stasisHasteSec = 0;
+    mizu.player.invulnSec = 0;
+    mizu.player.hp = mizu.player.maxHp * 0.3;
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(mizu.stasisSec).toBeGreaterThan(1.3);
+    const hpAtStasisStart = mizu.player.hp;
+    // Tick through full 1.5s Stasis tomb to emerge with healed HP + 3.0s Cooldown Haste!
+    for (let t = 0; t < 35; t++) {
+      if (mizu.phase === 'draft' && mizu.draftChoices.length > 0) {
+        engine.pickDraftChoice(mizu.draftChoices[0].skillId);
+      }
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    }
+    expect(mizu.stasisSec).toBe(0);
+    expect(mizu.player.hp).toBeGreaterThan(hpAtStasisStart + 100);
+    expect(mizu.stasisHasteSec).toBeGreaterThan(2.0);
+
+    expect(mizu.shatterCount).toBeGreaterThan(0);
+    expect(sawFrozen).toBe(true);
+    expect(sawBrittle).toBe(true);
+    expect(sawFrozenOrb).toBe(true);
+    expect(sawIceShards).toBe(true);
+    expect(sawFrostPatch).toBe(true);
+    expect(sawBlizzard).toBe(true);
+    expect(sawPrismWall).toBe(true);
+    expect(sawCrevasse).toBe(true);
+    expect(sawCrevasseVuln).toBe(true);
+    expect(sawRimeFocus).toBe(true);
+    expect(sawAvalancheComet).toBe(true);
   });
 });

@@ -1038,8 +1038,14 @@ export class PixiStageRenderer {
     this.entityGraphics.clear();
     drawMapObjects(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
-    // XP, Essence Gems, Kori Shadow Shards & Noctis Scrap Salvage Shadow Gears!
+    // XP, Essence Gems, Kori Shadow Shards, Noctis Shadow Gears & Aurelia Cinder Motes!
     for (const g of state.gems) {
+      if (g.kind === 'cinder') {
+        this.addGlow(g.x, g.y, 18, 0xf97316, 0.58);
+        this.entityGraphics.circle(g.x, g.y, 4.6).fill({ color: 0xf97316, alpha: 0.96 });
+        this.fxGraphics.circle(g.x, g.y, 2.2).fill({ color: 0xfef08a, alpha: 0.95 });
+        continue;
+      }
       if (g.kind === 'gear') {
         this.addGlow(g.x, g.y, 20, 0xc4b5fd, 0.52);
         this.entityGraphics
@@ -1147,7 +1153,7 @@ export class PixiStageRenderer {
         .fill({ color: 0x0b0812, alpha: 0.55 })
         .stroke({ color: 0xf97316, width: 1.8, alpha: 0.72 });
     }
-    const spiritScale = state.rampageSec > 0 ? 1.25 : 1;
+    const spiritScale = state.rampageSec > 0 ? 1.25 : state.phoenixFormSec > 0 ? 1.18 : 1;
     drawSpiritAnimal(
       this.entityGraphics,
       this.fxGraphics,
@@ -1157,10 +1163,10 @@ export class PixiStageRenderer {
         y: state.player.y - leapLift,
         heading: state.player.heading,
         time: this.time,
-        hurt: state.player.invulnSec > 0 && state.dashActiveSec <= 0 && state.smokeCloakSec <= 0,
+        hurt: state.player.invulnSec > 0 && state.dashActiveSec <= 0 && state.smokeCloakSec <= 0 && state.phoenixFormSec <= 0,
         alpha: state.smokeCloakSec > 0 ? 0.5 : 1,
         speedRatio,
-        ultActive: state.ultimateActiveSec > 0 || state.feverSec > 0 || state.rampageSec > 0,
+        ultActive: state.ultimateActiveSec > 0 || state.feverSec > 0 || state.rampageSec > 0 || state.phoenixFormSec > 0,
         scale: spiritScale,
       },
       addGlowBound,

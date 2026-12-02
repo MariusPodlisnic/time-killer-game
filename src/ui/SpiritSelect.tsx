@@ -20,8 +20,8 @@ const BRIEF_SUMMARY: Record<SpiritId, string> = {
   kori: 'Assassin — chains Shadow Marks with melee slashes, kunai & clones.',
   sylva: 'Juggernaut — scales axe cleaves & earth slams from Max HP, Armor & Grit.',
   noctis: 'Shadow-Engineer — deploys ballistas, turrets, golems & orbital artillery.',
-  aurelia: 'Explosive fireballs, meteors & 4 draft picks.',
-  mizu: 'Freezes enemies & shatters ice splinters.',
+  aurelia: 'Pyromancer — chains Burn Combustions, Heat Overload, fireballs & meteors.',
+  mizu: 'Cryomancer — freezes hordes solid & chains refracting Ice Splinter shatters.',
   volt: 'Chain lightning, laser prisms & railguns.',
 };
 

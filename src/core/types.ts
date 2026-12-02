@@ -70,16 +70,20 @@ export type SkillId =
   | 'kori_smoke'
   | 'kori_ward'
   | 'kori_siphon'
-  // Mizu — Cryomancer / Tide Mage (9)
-  | 'mizu_tidal'
-  | 'mizu_lotus'
-  | 'mizu_dragon'
-  | 'mizu_whirlpool'
-  | 'mizu_geyser'
-  | 'mizu_pearls'
-  | 'mizu_monsoon'
+  // Mizu — Cryomancer / Glacial Weaver (13: 5 Lances · 4 Fields · 4 Cryo)
   | 'mizu_lance'
+  | 'mizu_volley'
+  | 'mizu_orb'
+  | 'mizu_impale'
+  | 'mizu_hail'
+  | 'mizu_nova'
   | 'mizu_blizzard'
+  | 'mizu_wall'
+  | 'mizu_crevasse'
+  | 'mizu_embrace'
+  | 'mizu_orbitals'
+  | 'mizu_stasis'
+  | 'mizu_avalanche'
   // Volt — Storm Artificer / Technomancer (9)
   | 'volt_chain'
   | 'volt_pylons'
@@ -120,16 +124,20 @@ export type SkillId =
   | 'sylva_bulwark'
   | 'sylva_juggernaut'
   | 'sylva_bellow'
-  // Aurelia — Celestial Archmage / Elementalist (9)
-  | 'aurelia_pillars'
-  | 'aurelia_corona'
-  | 'aurelia_embers'
-  | 'aurelia_eclipse'
-  | 'aurelia_wings'
-  | 'aurelia_flare'
-  | 'aurelia_feathers'
+  // Aurelia — Pyromancer / Solar Archmage (13: 5 Fireballs · 4 Meteors · 4 Pyromancy)
+  | 'aurelia_pyroblast'
+  | 'aurelia_magma'
+  | 'aurelia_living_bomb'
+  | 'aurelia_breath'
+  | 'aurelia_wisps'
+  | 'aurelia_meteor'
+  | 'aurelia_shower'
   | 'aurelia_beam'
-  | 'aurelia_sigil'
+  | 'aurelia_comet'
+  | 'aurelia_nova'
+  | 'aurelia_wall'
+  | 'aurelia_hydra'
+  | 'aurelia_phoenix'
   // Universal Build-Defining Keystones (6)
   | 'swiftHarmony'
   | 'silkOverdrive'
@@ -377,6 +385,17 @@ export interface EnemyEntity {
   hellfireBurn?: boolean;
   tauntedBySummonId?: number;
   tauntSec?: number;
+  /** Aurelia Pyromancer statuses: Burn stacks (Combusts at 5!), Living Bomb fuse & Molten Ground exposure */
+  burnStacks?: number;
+  livingBombSec?: number;
+  livingBombDmg?: number;
+  onMoltenSec?: number;
+  /** Mizu Cryomancer statuses: Chill stacks (Freezes at 3!), Solid Ice Frozen, Boss/Elite Brittle, Crevasse +40% vuln & Winter's Embrace exposure */
+  chillStacks?: number;
+  frozenSec?: number;
+  brittleSec?: number;
+  crevasseVulnSec?: number;
+  embraceTime?: number;
   /** Volt Storm-Artificer Static Charge stacks (pops at 3!) */
   staticStacks?: number;
   xpValue: number;
@@ -450,13 +469,39 @@ export interface ProjectileEntity {
   knockbackForce?: number;
   shredArmor?: boolean;
   fromConstruct?: boolean;
+  /** Aurelia Pyromancer projectiles: Burn stacks, Molten Ground craters, crit double-blast, Rolling Magma, Rolling Meteor & Blue-Fire Wall split */
+  burnStacksToApply?: number;
+  leaveMoltenGround?: boolean;
+  critDoubleBlast?: boolean;
+  isFireball?: boolean;
+  blueFire?: boolean;
+  magmaBouncesLeft?: number;
+  magmaBounceCd?: number;
+  magmaBlastR?: number;
+  magmaPull?: boolean;
+  magmaSplit?: boolean;
+  rollingMeteor?: boolean;
+  meteorTrailCd?: number;
+  /** Mizu Cryomancer projectiles: Ice Splinters, Prism Wall 3x refraction, Glacial Lance shatter & Frozen Orb */
+  isIceSplinter?: boolean;
+  canRefract?: boolean;
+  refracted?: boolean;
+  chillStacksToApply?: number;
+  shatterFrozen?: boolean;
+  infinitePierceFrozen?: boolean;
+  splitMiniSplinters?: boolean;
+  freezeAtTwoChill?: boolean;
+  frozenOrb?: boolean;
+  orbSprayCd?: number;
+  orbSprayAng?: number;
+  orbShatterEnd?: boolean;
 }
 
 export interface GemEntity {
   id: number;
   x: number;
   y: number;
-  kind: 'xp' | 'essence' | 'shard' | 'gear';
+  kind: 'xp' | 'essence' | 'shard' | 'gear' | 'cinder';
   value: number;
   magnetized: boolean;
 }
@@ -556,9 +601,19 @@ export interface ActiveZone {
     | 'scorchedEarth'
     | 'mortarTelegraph'
     | 'starfallBeacon'
-    | 'radiationZone';
+    | 'radiationZone'
+    | 'moltenGround'
+    | 'meteorRune'
+    | 'solarBeam'
+    | 'flameWall'
+    | 'iceShards'
+    | 'frostPatch'
+    | 'prismWall'
+    | 'crevasseTelegraph';
   x: number;
   y: number;
+  x2?: number;
+  y2?: number;
   vx?: number;
   vy?: number;
   r: number;
@@ -570,10 +625,16 @@ export interface ActiveZone {
   color: number;
   /** Optional chain flag for Volcanic Upheaval */
   canChain?: boolean;
-  /** Optional target tracking & wave count for Starfall Target-Painter / Siege Mortar */
+  /** Optional target tracking & wave count for Starfall Target-Painter / Siege Mortar / Solar Beam / Cataclysmic Meteor / Blizzard / Prism Wall */
   targetEnemyId?: number;
   remainingWaves?: number;
   fromConstruct?: boolean;
+  scarCd?: number;
+  moltenDur?: number;
+  meteorPull?: boolean;
+  boulderCd?: number;
+  wallFreeze?: boolean;
+  wallExplode?: boolean;
 }
 
 export type SummonKind =
@@ -588,6 +649,8 @@ export type SummonKind =
   | 'crystalGolem'
   | 'mineLayer'
   | 'shadowMine'
+  | 'fireWisp'
+  | 'hydra'
   | 'prism'
   | 'arcMine'
   | 'sigil'
@@ -608,7 +671,7 @@ export interface SummonEntity {
   overchargedSec: number;
   recoil: number;
   evolved?: boolean;
-  /** Noctis construct fields: Golem HP tanking, shot counters, Overclock Aura status & mine-homing */
+  /** Noctis & Aurelia construct fields */
   hp?: number;
   maxHp?: number;
   shotCount?: number;
@@ -616,6 +679,9 @@ export interface SummonEntity {
   orbitIdx?: number;
   overclockedAura?: boolean;
   permanent?: boolean;
+  wispState?: 'orbit' | 'chase';
+  heads?: number;
+  blueFire?: boolean;
 }
 
 export type SpellFxKind =
@@ -802,6 +868,16 @@ export interface RunState {
   crystalHasteSec: number; // Noctis Soul-Crystal Golem +10% attack speed buff on 10 XP gems
   crystalGemCount: number; // XP gems harvested toward next Crystal Haste trigger
   conduitLinks: Array<{ x1: number; y1: number; x2: number; y2: number; kind: 'conduit' | 'teslaFence' }>;
+  heatGauge: number; // Aurelia Stoke the Flame 0..100 (+40% AoE, +25% CDR, 2x fireball blast at 100%!)
+  phoenixFormSec: number; // Aurelia Phoenix Ascension 3s invulnerable rebirth flight
+  phoenixRebirthCd: number; // 60s -> 35s rebirth cooldown
+  novaSpeedSec: number; // Aurelia Inferno Nova +20% movement speed window
+  novaRings: Array<{ x: number; y: number; r: number; maxR: number; color: number; alpha: number }>;
+  rimeFocus: number; // Mizu Glacial Refraction 0..50 stacks (+1% proj speed & +2% crit dmg per stack!)
+  shatterCount: number; // Total Shatter bursts -> triggers Avalanche Resonance every 8th->4th!
+  stasisSec: number; // Mizu Absolute Zero Stasis 1.5s crystal tomb invuln + regen
+  stasisCd: number; // 25s -> 15s cooldown
+  stasisHasteSec: number; // 3.0s of +50% cooldown speed upon emerging!
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
   orbitAngle: number;
@@ -830,7 +906,7 @@ export type GameEvent =
   | { type: 'burst'; x: number; y: number; color: number; count: number }
   | { type: 'ward_block'; x: number; y: number; kind: 'substitute' | 'smoke' | 'evade' }
   | { type: 'player_hit'; x: number; y: number }
-  | { type: 'gem_pickup'; kind: 'xp' | 'essence' | 'shard' | 'gear' }
+  | { type: 'gem_pickup'; kind: 'xp' | 'essence' | 'shard' | 'gear' | 'cinder' }
   | { type: 'level_up'; level: number }
   | { type: 'biome_shift'; biomeName: string }
   | { type: 'boss_spawn'; name: string }

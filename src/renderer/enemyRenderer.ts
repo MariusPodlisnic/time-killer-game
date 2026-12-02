@@ -160,6 +160,52 @@ export function drawEnemy(
   if ((en.weakenedSec ?? 0) > 0) {
     fx.circle(en.x, en.y, en.r + 3).stroke({ color: 0x38bdf8, width: 1.3, alpha: 0.55 });
   }
+  // Aurelia Living Bomb pulsing explosive ring & Burn Stack pips (1..5 -> Combusts!)
+  if ((en.livingBombSec ?? 0) > 0) {
+    const pulse = 0.65 + Math.abs(Math.sin(time * 12)) * 0.35;
+    fx.circle(en.x, en.y, en.r + 6 * pulse).stroke({ color: 0xe4503f, width: 2.2, alpha: 0.92 });
+  }
+  if ((en.burnStacks ?? 0) > 0) {
+    const stacks = Math.min(5, en.burnStacks ?? 0);
+    for (let s = 0; s < stacks; s++) {
+      const px = en.x - (stacks - 1) * 3.5 + s * 7;
+      const py = en.y - en.r - 15;
+      fx.circle(px, py, 2.2).fill({ color: stacks >= 4 ? 0xfef08a : 0xf97316, alpha: 0.95 });
+    }
+  }
+
+  // Mizu Cryomancer status cues: Solid Ice crystal encasement, Brittle cyan shell, Crevasse mark & Chill pips!
+  if ((en.frozenSec ?? 0) > 0) {
+    const cr = en.r + 5;
+    fx.poly([
+      en.x, en.y - cr * 1.15,
+      en.x + cr * 0.92, en.y - cr * 0.42,
+      en.x + cr * 0.85, en.y + cr * 0.82,
+      en.x, en.y + cr * 1.05,
+      en.x - cr * 0.85, en.y + cr * 0.82,
+      en.x - cr * 0.92, en.y - cr * 0.42,
+    ])
+      .fill({ color: 0x67e8f9, alpha: 0.34 })
+      .stroke({ color: 0xe0f2fe, width: 2.2, alpha: 0.94 });
+    // Specular ice gleam slash across crystal block
+    fx.moveTo(en.x - cr * 0.45, en.y - cr * 0.55)
+      .lineTo(en.x + cr * 0.35, en.y + cr * 0.25)
+      .stroke({ color: 0xffffff, width: 1.8, alpha: 0.72 });
+  } else if ((en.brittleSec ?? 0) > 0) {
+    const pulse = 0.78 + Math.sin(time * 10) * 0.22;
+    fx.circle(en.x, en.y, en.r + 5).stroke({ color: 0x38bdf8, width: 2.6, alpha: 0.9 * pulse });
+    fx.circle(en.x, en.y, en.r + 8).stroke({ color: 0xe0f2fe, width: 1.3, alpha: 0.65 });
+  } else if ((en.chillStacks ?? 0) > 0) {
+    const stacks = Math.min(3, en.chillStacks ?? 0);
+    for (let s = 0; s < stacks; s++) {
+      const px = en.x - (stacks - 1) * 4 + s * 8;
+      const py = en.y - en.r - 15;
+      fx.poly([px, py - 3, px + 2.6, py, px, py + 3, px - 2.6, py]).fill({ color: 0x67e8f9, alpha: 0.95 });
+    }
+  }
+  if ((en.crevasseVulnSec ?? 0) > 0) {
+    fx.circle(en.x, en.y, en.r + 4).stroke({ color: 0x2dd4bf, width: 1.8, alpha: 0.82 });
+  }
 
   // Sleek ink-framed mini health bar only when wounded on tougher enemies
   if (en.hp < en.maxHp && en.maxHp >= 10) {

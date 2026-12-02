@@ -692,260 +692,418 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         : 'Double gear drops, wide magnet pull & every 10th gear triggers a free Orbital Starfall strike!',
   },
 
-  // ======================== 4. AURELIA — CELESTIAL ARCHMAGE (9) ========================
-  aurelia_embers: {
-    id: 'aurelia_embers',
+  // ======================== 4. AURELIA — PYROMANCER / SOLAR ARCHMAGE (13 SKILLS · 3 PILLARS) ========================
+  // --- PILLAR 1: EXPLOSIVE FIREBALLS (5) ---
+  aurelia_pyroblast: {
+    id: 'aurelia_pyroblast',
     spiritId: 'aurelia',
-    name: 'Pyroblast Orb',
+    category: 'Fireballs',
+    name: 'Pyroblast',
     tag: 'FIREBALL',
     color: '#fb7185',
     maxLevel: 5,
-    evolutionName: 'Cataclysm Pyroblast',
-    evolutionDesc: 'Awakened: Launches giant molten magma fireballs erupting in massive fiery explosions!',
+    evolutionName: 'Supernova Pyroblast',
+    evolutionDesc: 'Awakened: Unleashes 5 white-hot Pyroblasts with huge Molten craters & chained crit blasts!',
     describe: (lv) =>
       lv === 0
-        ? 'Hurls blazing magma fireballs that detonate on impact in fiery explosive rings!'
-        : `Bigger Pyroblast explosions with extra fireballs & Solar Burn (Lv.${lv + 1}).`,
+        ? 'Every 1.5s, hurls a white-hot fireball (140px blast) knocking small mobs back & applying 2 Burn stacks.'
+        : `Fires ${Math.min(4, 1 + lv)} sequential Pyroblasts, +60% radius, Molten Ground crater & crit double-blasts!`,
   },
-  aurelia_pillars: {
-    id: 'aurelia_pillars',
+  aurelia_magma: {
+    id: 'aurelia_magma',
     spiritId: 'aurelia',
-    name: 'Cataclysm Meteor',
+    category: 'Fireballs',
+    name: 'Rolling Magma Orb',
+    tag: 'BOUNCE',
+    color: '#f97316',
+    maxLevel: 5,
+    evolutionName: 'Volcanic Pinball',
+    evolutionDesc: 'Awakened: Bounces 8 times growing colossal with every hop & splitting into 5 magma fireballs!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.2s, lobs a magma orb bouncing 3 times—exploding 25% larger on every single bounce!'
+        : `Bounces ${Math.min(7, 3 + lv)} times, pulls foes toward each bounce & splits into 3 mini-fireballs on final hop!`,
+  },
+  aurelia_living_bomb: {
+    id: 'aurelia_living_bomb',
+    spiritId: 'aurelia',
+    category: 'Fireballs',
+    name: 'Living Bomb',
+    tag: 'CURSE',
+    color: '#e4503f',
+    maxLevel: 5,
+    evolutionName: 'Chain Inferno',
+    evolutionDesc: 'Awakened: Infects 16 foes simultaneously dealing +12% Max HP detonation blasts spreading forever!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 1.8s, ignites 2 foes for 2.5s; on expiry or death they detonate, spreading Living Bomb to 3 adjacent foes.'
+        : `Infects up to ${Math.min(12, 4 + lv * 2)} hosts, spreads infinitely & deals +8% host Max HP blast damage!`,
+  },
+  aurelia_breath: {
+    id: 'aurelia_breath',
+    spiritId: 'aurelia',
+    category: 'Fireballs',
+    name: "Dragon's Breath",
+    tag: 'CONE',
+    color: '#fb923c',
+    maxLevel: 5,
+    evolutionName: 'Solar Drake Roar',
+    evolutionDesc: 'Awakened: 220° roaring concussive blast wiping enemy bullets & instant-Combusting all burning foes!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.4s, exhales a 90° roaring flame cone knocking foes back & stunning them for 0.6s.'
+        : `Expands toward 180°, vaporizes enemy projectiles & instantly triggers Combustion on burning targets!`,
+  },
+  aurelia_wisps: {
+    id: 'aurelia_wisps',
+    spiritId: 'aurelia',
+    category: 'Fireballs',
+    name: 'Volatile Fire-Wisps',
+    tag: 'WISPS',
+    color: '#fde047',
+    maxLevel: 5,
+    evolutionName: 'Sunfire Swarm',
+    evolutionDesc: 'Awakened: Up to 12 sentient fire-wisps hunting bosses & Living Bombs with huge thermal blasts!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 0.8s, conjures orbiting fireballs (max 4) that break orbit to home & explode on nearby foes.'
+        : `Up to ${Math.min(10, 4 + lv * 1.5)} orbiting wisps, spawns 2 per cycle & hunts bosses, elites & Living Bombs!`,
+  },
+
+  // --- PILLAR 2: METEORS & CELESTIAL BOMBARDMENT (4) ---
+  aurelia_meteor: {
+    id: 'aurelia_meteor',
+    spiritId: 'aurelia',
+    category: 'Meteors',
+    name: 'Cataclysmic Meteor',
     tag: 'METEOR',
     color: '#fbbf24',
     maxLevel: 5,
-    evolutionName: 'Armageddon',
-    evolutionDesc: 'Awakened: Drops triple blazing Arcane Meteors leaving scorching craters across waves!',
+    evolutionName: 'Armageddon Skyfall',
+    evolutionDesc: 'Awakened: Drops 6 staggered colossal meteors pulling waves inward into huge boiling lava fields!',
     describe: (lv) =>
       lv === 0
-        ? 'Draws a glowing rune circle & drops a blazing Arcane Meteor leaving a molten crater!'
-        : `More frequent, wider Cataclysm Meteors with intense crater burn (Lv.${lv + 1}).`,
+        ? 'Every 3.4s, inscribes a solar rune under the densest pack; 0.75s later a meteor slams down stunning 0.8s + lava pool.'
+        : `Drops ${Math.min(5, 1 + lv)} staggered meteors, doubles lava duration & pulls rune-edge foes inward!`,
+  },
+  aurelia_shower: {
+    id: 'aurelia_shower',
+    spiritId: 'aurelia',
+    category: 'Meteors',
+    name: 'Chaos Meteor Shower',
+    tag: 'ROLLING',
+    color: '#f59e0b',
+    maxLevel: 5,
+    evolutionName: 'Planetary Rain',
+    evolutionDesc: 'Awakened: 6 giant rolling meteors bowling whole waves across the screen in blazing magma rivers!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.8s, rains 2 burning meteors that roll 240px forward crushing lines & leaving blazing fire trails.'
+        : `Drops ${Math.min(5, 2 + lv)} rolling meteors traveling across half the screen & bowling lightweight foes aside!`,
   },
   aurelia_beam: {
     id: 'aurelia_beam',
     spiritId: 'aurelia',
-    name: 'Disintegration Ray',
+    category: 'Meteors',
+    name: 'Orbital Solar Beam',
     tag: 'BEAM',
     color: '#fef08a',
     maxLevel: 5,
-    evolutionName: 'Solar Prism Cannon',
-    evolutionDesc: 'Awakened: Fires twin blinding golden arcane beams melting straight through dense waves!',
+    evolutionName: 'Helios Orbital Array',
+    evolutionDesc: 'Awakened: 4 tracking sun-lasers carving molten glass scars, shredding 30% armor & going Supernova!',
     describe: (lv) =>
       lv === 0
-        ? 'Channels a piercing golden-crimson arcane ray vaporizing every enemy along its line!'
-        : `Wider, deadlier Disintegration Rays with faster arcane recharge (Lv.${lv + 1}).`,
+        ? 'Every 4s, locks a tracking vertical sun-laser onto the highest-HP foe for 2s before collapsing in a Supernova!'
+        : lv >= 2
+          ? 'Splits into 3 simultaneous tracking beams, scars molten glass along the ground & shreds 30% armor!'
+          : 'Leaves molten glass scars along its path, strips 30% armor & bigger Supernova blast!',
   },
-  aurelia_sigil: {
-    id: 'aurelia_sigil',
+  aurelia_comet: {
+    id: 'aurelia_comet',
     spiritId: 'aurelia',
-    name: 'Detonation Runes',
-    tag: 'TRAP',
-    color: '#f97316',
+    category: 'Meteors',
+    name: 'Comet Barrage',
+    tag: 'COMET',
+    color: '#38bdf8',
     maxLevel: 5,
-    evolutionName: 'Runic Chain-Blast',
-    evolutionDesc: 'Awakened: Scribes blazing arcane floor seals that arm & explode in colossal fire pillars!',
+    evolutionName: 'Star-Crossed Comet',
+    evolutionDesc: 'Awakened: Intersecting blue-white X-comets applying instant max Burn stacks & chained Combustions!',
     describe: (lv) =>
       lv === 0
-        ? 'Scribes glowing explosive arcane trap sigils on the ground that detonate approaching foes!'
-        : `More active Detonation Runes with bigger fiery blast rings (Lv.${lv + 1}).`,
-  },
-  aurelia_corona: {
-    id: 'aurelia_corona',
-    spiritId: 'aurelia',
-    name: 'Arcane Nova',
-    tag: 'NOVA',
-    color: '#fb923c',
-    maxLevel: 5,
-    evolutionName: 'Dyson Crown',
-    evolutionDesc: 'Awakened: Molten-gold arcane spell rings continuously ignite & vaporize nearby packs!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Radiates rhythmic golden arcane spell rings around Aurelia igniting nearby shadows.'
-        : `Wider Arcane Nova rings with heavier Solar Burn damage (Lv.${lv + 1}).`,
-  },
-  aurelia_wings: {
-    id: 'aurelia_wings',
-    spiritId: 'aurelia',
-    name: 'Inferno Cyclone',
-    tag: 'TORNADO',
-    color: '#f59e0b',
-    maxLevel: 5,
-    evolutionName: 'Solar Tempest',
-    evolutionDesc: 'Awakened: Summons twin roaming blazing fire-whirlwinds carving through the arena!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Conjures a roaming blazing fire-tornado that hunts flocks & ignites everything inside.'
-        : `Larger, faster Inferno Cyclones with scorching vortex ticks (Lv.${lv + 1}).`,
-  },
-  aurelia_flare: {
-    id: 'aurelia_flare',
-    spiritId: 'aurelia',
-    name: 'Solar Chakram',
-    tag: 'BOOMERANG',
-    color: '#fde047',
-    maxLevel: 5,
-    evolutionName: 'Double Corona',
-    evolutionDesc: 'Awakened: Fires twin colossal blazing solar rings boomeranging back scorching waves twice!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Hurls a blazing golden eclipse ring outward that whips back scorching foes twice.'
-        : `Wider Solar Chakrams with heavier burn on both passes (Lv.${lv + 1}).`,
-  },
-  aurelia_feathers: {
-    id: 'aurelia_feathers',
-    spiritId: 'aurelia',
-    name: 'Arcane Barrage',
-    tag: 'RAIN',
-    color: '#fda4af',
-    maxLevel: 5,
-    evolutionName: 'Skyfire Apocalypse',
-    evolutionDesc: 'Awakened: Saturates enemy pockets around Aurelia in nonstop explosive arcane missiles!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Rains rapid explosive solar-arcane bursts onto surrounding enemy clusters.'
-        : `Faster Arcane Barrages with extra fiery blasts (Lv.${lv + 1}).`,
-  },
-  aurelia_eclipse: {
-    id: 'aurelia_eclipse',
-    spiritId: 'aurelia',
-    name: 'Supernova Ritual',
-    tag: 'LOOP',
-    color: '#fef08a',
-    maxLevel: 5,
-    evolutionName: 'Supernova Dawn',
-    evolutionDesc: 'Awakened: Closed loops ignite in giant Arcane Seals calling down 4 Cataclysm Meteors!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Turns Loop-Snaps into blazing Arcane Seals dropping bonus Cataclysm Meteors.'
-        : `Longer Corona Silk, extra Meteors & massive supernova blast (Lv.${lv + 1}).`,
+        ? 'Every 2.5s, a hyper-velocity blue-white comet streaks diagonally across the screen in sonic-fire shockwaves.'
+        : lv >= 2
+          ? 'Fires twin intersecting X-pattern comets instantly applying maximum (5) Burn stacks!'
+          : 'Wider comet shockwave chain applying heavy Burn stacks across the entire screen!',
   },
 
-  // ======================== 5. MIZU — CRYOMANCER (9) ========================
+  // --- PILLAR 3: PYROMANCY, FLAME WALLS & PHOENIX ARTS (4) ---
+  aurelia_nova: {
+    id: 'aurelia_nova',
+    spiritId: 'aurelia',
+    category: 'Pyromancy',
+    name: 'Inferno Nova',
+    tag: 'NOVA',
+    color: '#ef4444',
+    maxLevel: 5,
+    evolutionName: 'Crimson Eclipse Nova',
+    evolutionDesc: 'Awakened: Triple expanding fire rings sweeping the arena, healing HP & turbocharging speed!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.6s, pulses an expanding ring of crimson flame across the screen igniting & pushing back swarms.'
+        : 'Fires a double-wave pulse (0.3s apart), heals +1 HP per 8 foes ignited & grants +20% speed for 1.5s!',
+  },
+  aurelia_wall: {
+    id: 'aurelia_wall',
+    spiritId: 'aurelia',
+    category: 'Pyromancy',
+    name: 'Wildfire Trail',
+    tag: 'WALL',
+    color: '#34d399',
+    maxLevel: 5,
+    evolutionName: 'Blue-Flame Conflagration',
+    evolutionDesc: 'Awakened: 7.5s wide Flame Wall turning fireballs into split Blue-Fire blasts & loop fire-pillars!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Moving leaves a 3.5s Wall of Fire; your own fireballs crossing it catch Blue Fire (+35% dmg & split in 2)!'
+        : `Wider, longer Flame Wall (up to 6s) & enclosing a closed ribbon loop erupts the entire interior in flame!`,
+  },
+  aurelia_hydra: {
+    id: 'aurelia_hydra',
+    spiritId: 'aurelia',
+    category: 'Pyromancy',
+    name: 'Cinder Hydra',
+    tag: 'HYDRA',
+    color: '#fb923c',
+    maxLevel: 5,
+    evolutionName: 'Infernal Leviathan Hydra',
+    evolutionDesc: 'Awakened: 6-headed Cinder Hydras firing flame beams, firebolts & exploding into huge magma pools!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 4.5s, summons a 3-headed fire Hydra (max 2, lasts 8s) whose heads spit rapid explosive firebolts.'
+        : `Grows to ${Math.min(5, 3 + Math.ceil(lv / 2))} heads, blasts close-range flame beams & erupts into lava on expiry!`,
+  },
+  aurelia_phoenix: {
+    id: 'aurelia_phoenix',
+    spiritId: 'aurelia',
+    category: 'Pyromancy',
+    name: 'Phoenix Ascension',
+    tag: 'REBIRTH',
+    color: '#fde68a',
+    maxLevel: 5,
+    evolutionName: 'Immortal Sunbird',
+    evolutionDesc: 'Awakened: Huge Solar Corona, homing Phoenix Feathers on every heal & 25s Cheat-Death Supernova!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Permanent Solar Corona burns foes & heals 0.5 HP per burning kill. Lethal damage triggers Phoenix Rebirth (60s CD)!'
+        : `Wider corona, fires homing Phoenix Feathers whenever you heal & lowers rebirth CD to ${Math.max(35, 60 - lv * 6)}s!`,
+  },
+
+  // ======================== 5. MIZU — CRYOMANCER / GLACIAL WEAVER (13 SKILLS · 3 PILLARS) ========================
+  // --- PILLAR 1: ICE LANCES, BOLTS & SHATTER TRIGGERS (5) ---
   mizu_lance: {
     id: 'mizu_lance',
     spiritId: 'mizu',
+    category: 'Lances',
     name: 'Glacial Lance',
-    tag: 'FROST',
+    tag: 'SHATTER',
     color: '#67e8f9',
     maxLevel: 5,
     evolutionName: 'Absolute Zero Spear',
-    evolutionDesc: 'Awakened: Fires triple piercing hexagonal ice spears that shatter into frost bursts on hit!',
+    evolutionDesc: 'Awakened: 6 parallel infinite-pierce lances dealing 350% Frozen crit & cascading mini-splinters!',
     describe: (lv) =>
       lv === 0
-        ? 'Fires crisp crystalline ice spears that pierce, Chill & erupt in hexagonal frost shatters!'
-        : `+1 Glacial Lance with higher pierce & frost shatter burst (Lv.${lv + 1}).`,
+        ? 'Every 1.1s, fires a piercing ice spear (2 Chill). Deals 300% crit & instant Shatter vs Frozen foes!'
+        : `Fires ${Math.min(5, 1 + lv)} parallel lances, infinite pierce through Frozen foes & splits 2 mini-splinters on hit!`,
+  },
+  mizu_volley: {
+    id: 'mizu_volley',
+    spiritId: 'mizu',
+    category: 'Lances',
+    name: 'Rime-Shard Volley',
+    tag: 'VOLLEY',
+    color: '#bae6fd',
+    maxLevel: 5,
+    evolutionName: 'Boreal Shotgun',
+    evolutionDesc: 'Awakened: 13 screen-bouncing icicles instantly Freezing Chilled packs across the arena!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 1.6s, fires a 75° fan of 5 jagged icicles knocking lightweight mobs back & applying 2 Chill stacks.'
+        : `Fires ${Math.min(11, 5 + lv * 2)} icicles bouncing off screen edges & instantly Freezing targets at 2+ Chill!`,
+  },
+  mizu_orb: {
+    id: 'mizu_orb',
+    spiritId: 'mizu',
+    category: 'Lances',
+    name: 'Frozen Orb',
+    tag: 'ORB',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Primordial Winter',
+    evolutionDesc: 'Awakened: Releases 3 slow-drifting Frozen Orbs carpeting the screen in bolts & massive Shatter novas!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 3.4s, glides a primordial ice sphere spraying 360° piercing ice bolts before detonating in a frost nova.'
+        : lv >= 2
+          ? 'Releases 2 opposite slow-drifting orbs whose final nova shatters every Frozen foe inside!'
+          : 'Slower drift speed for higher bolt density & final nova shatters all Frozen targets!',
+  },
+  mizu_impale: {
+    id: 'mizu_impale',
+    spiritId: 'mizu',
+    category: 'Lances',
+    name: 'Permafrost Impale',
+    tag: 'SPIKE',
+    color: '#2dd4bf',
+    maxLevel: 5,
+    evolutionName: 'Glacial Cataclysm',
+    evolutionDesc: 'Awakened: 7-spike black-ice eruption shattering Frozen foes into 16 splinters & floor shard fields!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 2.2s, erupts a black-ice spike under the toughest/Frozen foe for double Shatter splinters (12)!'
+        : `Erupts a 5-spike star cluster knocking foes back & leaving jagged floor ice shards!`,
+  },
+  mizu_hail: {
+    id: 'mizu_hail',
+    spiritId: 'mizu',
+    category: 'Lances',
+    name: 'Hailstone Stream',
+    tag: 'RAPID',
+    color: '#a5f3fc',
+    maxLevel: 5,
+    evolutionName: 'Sub-Zero Minigun',
+    evolutionDesc: 'Awakened: 16 hyper-cooled ricocheting needles/sec shredding armor & triggering nonstop Shatters!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Rapidly fires 6 hyper-cooled ice needles/sec at the closest threat, stacking Chill & shattering.'
+        : `Up to ${Math.min(14, 6 + lv * 2)} shots/sec, ricochets twice to Chilled targets & shreds 20% armor!`,
+  },
+
+  // --- PILLAR 2: FREEZE FIELDS, BLIZZARDS & ICE MIRRORS (4) ---
+  mizu_nova: {
+    id: 'mizu_nova',
+    spiritId: 'mizu',
+    category: 'Fields',
+    name: 'Frost Nova',
+    tag: 'FREEZE',
+    color: '#67e8f9',
+    maxLevel: 5,
+    evolutionName: 'Glacial Zero Nova',
+    evolutionDesc: 'Awakened: 460px twin Freeze-then-Shatter rings locking & detonating the entire screen!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 3s, pulses a 220px sub-zero mist ring instantly Freezing every enemy caught inside for 2s.'
+        : `Expands toward 420px, fires a 0.4s delayed Shatter pulse & leaves a 50%-slow frost patch!`,
   },
   mizu_blizzard: {
     id: 'mizu_blizzard',
     spiritId: 'mizu',
+    category: 'Fields',
     name: 'Blizzard Tempest',
     tag: 'STORM',
-    color: '#bae6fd',
+    color: '#93c5fd',
     maxLevel: 5,
     evolutionName: 'Permafrost Vortex',
-    evolutionDesc: 'Awakened: Conjures roaming icy blizzards freezing waves solid & shattering crystals!',
+    evolutionDesc: 'Awakened: Up to 4 pulling Blizzards raining shattering icicle boulders nonstop!',
     describe: (lv) =>
       lv === 0
-        ? 'Summons a roaming icy blizzard zone that rains frost shards & deeply Chills flocks!'
-        : `Larger, longer-lasting Blizzards with heavy frost tick damage (Lv.${lv + 1}).`,
+        ? 'Every 3.5s, summons a hailstorm over the densest pack (3.5s) stacking Chill & freezing foes solid.'
+        : `Up to ${Math.min(3, 1 + Math.ceil(lv / 2))} active Blizzards pulling foes inward & dropping shattering icicle boulders!`,
   },
-  mizu_tidal: {
-    id: 'mizu_tidal',
+  mizu_wall: {
+    id: 'mizu_wall',
     spiritId: 'mizu',
-    name: 'Frost-Tide Wave',
-    tag: 'WAVE',
-    color: '#2dd4bf',
+    category: 'Fields',
+    name: 'Glacial Prism Wall',
+    tag: 'MIRROR',
+    color: '#e0f2fe',
     maxLevel: 5,
-    evolutionName: 'Abyssal Tsunami',
-    evolutionDesc: 'Awakened: Relentless twin frost-water tsunamis knock back swarms & Chill (+40% dmg)!',
+    evolutionName: 'Crystal Kaleidoscope',
+    evolutionDesc: 'Awakened: V-shaped mirror ice barriers refracting shots 3× & exploding into 32 Ice Splinters!',
     describe: (lv) =>
       lv === 0
-        ? 'Emits sweeping turquoise frost-water waves that push back swarms & apply Chill.'
-        : `Larger, faster Frost-Tide Waves with heavier impact (Lv.${lv + 1}).`,
+        ? 'Every 4s, raises a mirror-ice wall blocking foes/bullets; your Lances & Splinters crossing it multiply 3×!'
+        : lv >= 2
+          ? 'Deploys 2 angled V-funnel walls, freezes touching foes & explodes into 24 Ice Splinters on expiry!'
+          : 'Freezes touching enemies & explodes into 24 outward Ice Splinters when expiring!',
   },
-  mizu_lotus: {
-    id: 'mizu_lotus',
+  mizu_crevasse: {
+    id: 'mizu_crevasse',
     spiritId: 'mizu',
-    name: 'Frost-Lotus Mine',
-    tag: 'TRAP',
-    color: '#f9a8d4',
-    maxLevel: 5,
-    evolutionName: 'Glacial Reef',
-    evolutionDesc: 'Awakened: Trails rapid clusters of crystalline ice-lotuses that shatter & heal Mizu!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Plants shimmering frost-lotus mines that erupt in hexagonal ice-shatter rings!'
-        : `Faster Frost-Lotus blooms with bigger shatter blast radius (Lv.${lv + 1}).`,
-  },
-  mizu_dragon: {
-    id: 'mizu_dragon',
-    spiritId: 'mizu',
-    name: 'Celestial Sky Dragon',
-    tag: 'SUMMON',
-    color: '#fbbf24',
-    maxLevel: 5,
-    evolutionName: 'Twin Ice Dragons',
-    evolutionDesc: 'Awakened: Two luminous golden Sky Dragons hunt across the battlefield tearing through waves!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Summons an independent orientally sculpted Sky Dragon swimming swiftly through flocks.'
-        : `Faster, fiercer Sky Dragon with heavier glacial bite damage (Lv.${lv + 1}).`,
-  },
-  mizu_geyser: {
-    id: 'mizu_geyser',
-    spiritId: 'mizu',
-    name: 'Glacial Geyser',
-    tag: 'ERUPT',
-    color: '#38bdf8',
-    maxLevel: 5,
-    evolutionName: 'Abyssal Trench',
-    evolutionDesc: 'Awakened: Erupts triple towering frost-water columns freezing & shattering packs!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Summons erupting aqua-ice geysers beneath enemy clusters that blast & Chill foes.'
-        : `More frequent, wider Glacial Geysers with frost shatters (Lv.${lv + 1}).`,
-  },
-  mizu_pearls: {
-    id: 'mizu_pearls',
-    spiritId: 'mizu',
-    name: 'Ricochet Hailstone',
-    tag: 'BOUNCE',
-    color: '#fde68a',
-    maxLevel: 5,
-    evolutionName: 'Tidebreaker Pinball',
-    evolutionDesc: 'Awakened: Giant glacial pearls ricochet up to 9 times shattering ice on every bounce!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Launches glacial hailstone pearls that pinball-ricochet between enemies with ice splashes!'
-        : `+1 ricochet bounce & faster hailstone volleys (Lv.${lv + 1}).`,
-  },
-  mizu_monsoon: {
-    id: 'mizu_monsoon',
-    spiritId: 'mizu',
-    name: 'Icicle Deluge',
-    tag: 'VOLLEY',
-    color: '#99f6e4',
-    maxLevel: 5,
-    evolutionName: 'Celestial Deluge',
-    evolutionDesc: 'Awakened: Relentless 360° bursts of razor frost needles keep entire screens Chilled!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Fires rapid radial salvos of silver frost-needles piercing & Chilling everything around.'
-        : `+2 Icicle Needles per burst with faster deluge cadence (Lv.${lv + 1}).`,
-  },
-  mizu_whirlpool: {
-    id: 'mizu_whirlpool',
-    spiritId: 'mizu',
-    name: 'Maelstrom Freeze',
-    tag: 'LOOP',
+    category: 'Fields',
+    name: 'Hoarfrost Crevasse',
+    tag: 'PATH',
     color: '#5eead4',
     maxLevel: 5,
-    evolutionName: 'Oceanic Singularity',
-    evolutionDesc: 'Awakened: Loop-Snaps spawn 4s freezing Maelstroms dragging & shattering entire flocks!',
+    evolutionName: 'Absolute Rift',
+    evolutionDesc: 'Awakened: 3 diverging ice rifts amplifying damage +55% & chain-shattering entire waves!',
     describe: (lv) =>
       lv === 0
-        ? 'Amplifies Mizu’s Whirlpool Loop-Snap with stronger pull, Chill & healing mist.'
-        : `Longer-lasting, deadlier freezing Whirlpools on every Loop-Snap (Lv.${lv + 1}).`,
+        ? 'Every 2.6s, cracks a straight ice path toward elites raising spikes after 0.4s freezing all for 2.2s.'
+        : lv >= 2
+          ? '3 diverging ice paths, frozen foes take +40% dmg from all sources & chain-shatter down the line!'
+          : 'Frozen foes take +40% dmg from all sources & trigger chain-shatters on death!',
+  },
+
+  // --- PILLAR 3: CRYO-AURAS, ORBITALS & STASIS ARTS (4) ---
+  mizu_embrace: {
+    id: 'mizu_embrace',
+    spiritId: 'mizu',
+    category: 'Cryo',
+    name: "Winter's Embrace",
+    tag: 'AURA',
+    color: '#7dd3fc',
+    maxLevel: 5,
+    evolutionName: 'Eternal Frost Crown',
+    evolutionDesc: 'Awakened: 360px aura slowing enemy bullets 60%, auto-freezing waves, healing & +25% move speed!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Permanent 180px freezing aura auto-Freezing nearby foes after 1.2s & healing +1 HP per Shatter inside.'
+        : `Expands to ${Math.min(320, 180 + lv * 35)}px, slows enemy bullets 45% & grants +15% speed near 5+ Frozen foes!`,
+  },
+  mizu_orbitals: {
+    id: 'mizu_orbitals',
+    spiritId: 'mizu',
+    category: 'Cryo',
+    name: 'Cryo-Crystal Orbitals',
+    tag: 'ORBIT',
+    color: '#c4b5fd',
+    maxLevel: 5,
+    evolutionName: 'Diamond Orrery',
+    evolutionDesc: 'Awakened: 7 rapid orbiting ice prisms firing splinters on bullet block & shattering cryo-beams!',
+    describe: (lv) =>
+      lv === 0
+        ? '3 orbiting ice prisms block bullets, freeze on contact & fire synchronized shattering cryo-beams every 2.5s.'
+        : `Up to ${Math.min(6, 3 + lv)} faster prisms that fire a mini-splinter whenever blocking an enemy bullet!`,
+  },
+  mizu_stasis: {
+    id: 'mizu_stasis',
+    spiritId: 'mizu',
+    category: 'Cryo',
+    name: 'Absolute Zero Stasis',
+    tag: 'STASIS',
+    color: '#ffffff',
+    maxLevel: 5,
+    evolutionName: 'Cryogenic Sanctuary',
+    evolutionDesc: 'Awakened: 12s CD emergency crystal tomb regenerating 35% HP, triple shatter wave & +65% haste!',
+    describe: (lv) =>
+      lv === 0
+        ? 'At <35% HP or heavy burst (25s CD), encases you 1.5s invulnerable (+25% HP) freezing & shattering the screen!'
+        : `Lower CD (${Math.max(15, 25 - lv * 2.5)}s), 3× shatter splinters & +50% cooldown speed for 3s after emerging!`,
+  },
+  mizu_avalanche: {
+    id: 'mizu_avalanche',
+    spiritId: 'mizu',
+    category: 'Cryo',
+    name: 'Avalanche Resonance',
+    tag: 'COMET',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Glacial Cataclysm',
+    evolutionDesc: 'Awakened: Every 3rd Shatter drops 4 colossal Glacial Comets erupting 16 homing splinters each!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 8th Shatter summons a colossal Glacial Comet onto the highest-HP foe erupting 16 piercing splinters!'
+        : `Triggers every ${Math.max(4, 8 - lv)}th Shatter, calls up to 3 comets & makes splinters home onto survivors!`,
   },
 
   // ======================== 6. VOLT — STORM ARTIFICER (9) ========================
