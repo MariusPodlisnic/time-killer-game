@@ -54,12 +54,12 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(engine.getOfflineShrineEssence(now)).toBe(0);
   });
 
-  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, 9 each for others) and Aurelia 4 draft cards', () => {
+  it('gives all 6 Spirit Animals distinct RPG class kits (Kori 15, Sylva 14, Noctis 14, 9 each for others) and Aurelia 4 draft cards', () => {
     const ids = ['kori', 'mizu', 'volt', 'noctis', 'sylva', 'aurelia'] as const;
-    expect(Object.keys(SKILL_REGISTRY).length).toBe(71);
+    expect(Object.keys(SKILL_REGISTRY).length).toBe(76);
     for (const id of ids) {
       const exclusive = getSkillsForSpirit(id).filter((s) => s.spiritId === id);
-      expect(exclusive.length).toBe(id === 'kori' ? 15 : id === 'sylva' ? 14 : 9);
+      expect(exclusive.length).toBe(id === 'kori' ? 15 : id === 'sylva' || id === 'noctis' ? 14 : 9);
     }
 
     const engine = new LumenWeaveEngine(createDefaultSave());
@@ -277,8 +277,8 @@ describe('LumenWeaveEngine unique character kits', () => {
     noctis.skills.noctis_gravity = 2;
     noctis.enemies[0].x = 80;
     noctis.enemies[0].y = 0;
-    for (let i = 0; i < 40; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
-    expect(noctis.zones.some((z) => z.kind === 'gravity')).toBe(true);
+    for (let i = 0; i < 45; i++) engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(noctis.summons.some((s) => s.kind === 'gravityTurret')).toBe(true);
 
     const volt = engine.startRun('volt');
     volt.skills.volt_railgun = 2;
@@ -1071,6 +1071,8 @@ describe('LumenWeaveEngine unique character kits', () => {
 
     // Verify Haymaker Grit stores pre-armor damage & Bulwark retaliates on taking a hit!
     sylva.leapAirSec = 0;
+    sylva.rampageSec = 0;
+    sylva.stoneShield = 0;
     sylva.player.invulnSec = 0;
     sylva.gritGauge = 0;
     sylva.enemies.push({
@@ -1113,5 +1115,181 @@ describe('LumenWeaveEngine unique character kits', () => {
     expect(sawRampage).toBe(true);
     expect(sawWeakened).toBe(true);
     expect(sawStoneShield).toBe(true);
+  });
+
+  it('runs Noctis 14-skill Shadow-Engineer kit (Shadow-Phase Relocation, Overclock Aura, Scrap Detonation, Turrets, Golems, Artillery & Conduit)', () => {
+    const engine = new LumenWeaveEngine(createDefaultSave(1000));
+    const noctis = engine.startRun('noctis');
+    noctis.player.hp = 999;
+    noctis.player.maxHp = 999;
+
+    // 1. Verify Shadow-Phase Relocation (>650px teleports turret right near Noctis & resets CD!)
+    const starterBallista = noctis.summons.find((s) => s.kind === 'ballista')!;
+    starterBallista.x = noctis.player.x + 760;
+    starterBallista.y = noctis.player.y;
+    starterBallista.cd = 5;
+    engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+    expect(Math.hypot(starterBallista.x - noctis.player.x, starterBallista.y - noctis.player.y)).toBeLessThan(200);
+    expect(starterBallista.overclockedAura).toBe(true);
+
+    // 2. Equip all 14 Noctis skills across Turrets (5), Golems (3), Artillery (3) & Architect (3)
+    noctis.skills.noctis_ballista = 3;
+    noctis.skills.noctis_gatling = 3;
+    noctis.skills.noctis_tesla = 3;
+    noctis.skills.noctis_brazier = 4;
+    noctis.skills.noctis_gravity = 2;
+    noctis.skills.noctis_golem = 3;
+    noctis.skills.noctis_mites = 3;
+    noctis.skills.noctis_crystal = 3;
+    noctis.skills.noctis_mortar = 3;
+    noctis.skills.noctis_mines = 2;
+    noctis.skills.noctis_starfall = 3;
+    noctis.skills.noctis_recall = 3;
+    noctis.skills.noctis_conduit = 3;
+    noctis.skills.noctis_salvage = 3;
+
+    // Seed sturdy clustered foes around Noctis
+    noctis.enemies = Array.from({ length: 6 }, (_, idx) => ({
+      id: 9800 + idx,
+      kind: 'beetle' as const,
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: 95 + (idx % 3) * 35,
+      y: -40 + Math.floor(idx / 3) * 80,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 1800,
+      maxHp: 1800,
+      speed: 24,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 8,
+    }));
+
+    let sawGatling = false;
+    let sawTesla = false;
+    let sawTeslaFence = false;
+    let sawBrazier = false;
+    let sawGravity = false;
+    let sawGolem = false;
+    let sawMite = false;
+    let sawCrystal = false;
+    let sawMortarZone = false;
+    let sawShadowMine = false;
+    let sawStarfall = false;
+    let sawConduit = false;
+    let sawArcaneShield = false;
+    let sawGear = false;
+
+    for (let i = 0; i < 230; i++) {
+      if (noctis.phase === 'draft' && noctis.draftChoices.length > 0) {
+        engine.pickDraftChoice(noctis.draftChoices[0].skillId);
+      }
+      if (noctis.phase === 'chest') engine.dismissChest();
+      engine.tick(0.05, { active: false, dx: 0, dy: 0 });
+      if (noctis.summons.some((s) => s.kind === 'gatling')) sawGatling = true;
+      if (noctis.summons.some((s) => s.kind === 'tesla')) sawTesla = true;
+      if (noctis.conduitLinks.some((l) => l.kind === 'teslaFence')) sawTeslaFence = true;
+      if (noctis.summons.some((s) => s.kind === 'brazier')) sawBrazier = true;
+      if (noctis.summons.some((s) => s.kind === 'gravityTurret')) sawGravity = true;
+      if (noctis.summons.some((s) => s.kind === 'golem')) sawGolem = true;
+      if (noctis.summons.some((s) => s.kind === 'emberMite')) sawMite = true;
+      if (noctis.summons.some((s) => s.kind === 'crystalGolem')) sawCrystal = true;
+      if (noctis.zones.some((z) => z.kind === 'mortarTelegraph' || z.kind === 'scorchedEarth')) sawMortarZone = true;
+      if (noctis.summons.some((s) => s.kind === 'shadowMine')) sawShadowMine = true;
+      if (noctis.zones.some((z) => z.kind === 'starfallBeacon' || z.kind === 'radiationZone')) sawStarfall = true;
+      if (noctis.conduitLinks.some((l) => l.kind === 'conduit')) sawConduit = true;
+      if (noctis.arcaneShield > 0) sawArcaneShield = true;
+      if (noctis.gems.some((g) => g.kind === 'gear') || noctis.scrapGears > 0) sawGear = true;
+    }
+
+    // 3. Verify Scrap Salvage gear pickup grants permanent stacks & triggers free Orbital Starfall on 10th gear!
+    noctis.enemies.push({
+      id: 9989,
+      kind: 'beetle',
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: noctis.player.x + 120,
+      y: noctis.player.y,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 800,
+      maxHp: 800,
+      speed: 0,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 5,
+    });
+    noctis.scrapGears = 9;
+    noctis.gems = [];
+    noctis.zones = noctis.zones.filter((z) => z.kind !== 'starfallBeacon');
+    noctis.gems.push({ id: 9990, x: noctis.player.x, y: noctis.player.y, kind: 'gear', value: 1, magnetized: true });
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(noctis.scrapGears).toBe(10);
+    expect(noctis.zones.some((z) => z.kind === 'starfallBeacon')).toBe(true);
+
+    // 4. Verify Arcane Conduit Overshield absorbs incoming damage before Noctis loses HP!
+    noctis.summons = [];
+    noctis.projectiles = [];
+    noctis.zones = [];
+    noctis.conduitLinks = [];
+    noctis.arcaneShield = 80;
+    noctis.player.invulnSec = 0;
+    const hpBefore = noctis.player.hp;
+    noctis.enemies.push({
+      id: 9991,
+      kind: 'beetle',
+      animPhase: 0,
+      kbVx: 0,
+      kbVy: 0,
+      x: noctis.player.x,
+      y: noctis.player.y,
+      vx: 0,
+      vy: 0,
+      r: 17,
+      hp: 500,
+      maxHp: 500,
+      speed: 0,
+      color: 0xa855f7,
+      rot: 0,
+      hitFlash: 0,
+      soakedSec: 0,
+      burnSec: 0,
+      burnDps: 0,
+      xpValue: 15,
+      shootCd: 5,
+    });
+    engine.tick(0.016, { active: false, dx: 0, dy: 0 });
+    expect(noctis.player.hp).toBeGreaterThanOrEqual(hpBefore);
+    expect(noctis.arcaneShield).toBeLessThan(80);
+
+    expect(sawGatling).toBe(true);
+    expect(sawTesla).toBe(true);
+    expect(sawTeslaFence).toBe(true);
+    expect(sawBrazier).toBe(true);
+    expect(sawGravity).toBe(true);
+    expect(sawGolem).toBe(true);
+    expect(sawMite).toBe(true);
+    expect(sawCrystal).toBe(true);
+    expect(sawMortarZone).toBe(true);
+    expect(sawShadowMine).toBe(true);
+    expect(sawStarfall).toBe(true);
+    expect(sawConduit).toBe(true);
+    expect(sawArcaneShield).toBe(true);
+    expect(sawGear).toBe(true);
   });
 });

@@ -108,6 +108,14 @@ export function RunHud({
                     }}
                   />
                 )}
+                {run.arcaneShield > 1 && (
+                  <div
+                    className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-[1.5px] bg-gradient-to-r from-[#9333ea]/75 to-[#e879f9]/90 transition-all duration-100"
+                    style={{
+                      width: `${Math.min(100, Math.round((run.arcaneShield / Math.max(1, run.player.maxHp)) * 100))}%`,
+                    }}
+                  />
+                )}
                 <div className="pointer-events-none absolute inset-0 flex justify-evenly">
                   <span className="h-full w-[1px] bg-[#141117]/55" />
                   <span className="h-full w-[1px] bg-[#141117]/55" />
@@ -192,9 +200,9 @@ export function RunHud({
                       summonOvercharged ? 'text-[#ebd08c]' : 'text-[#d8cef8]'
                     }`}
                   >
-                    {summonOvercharged
-                      ? `OVERCHARGE • ${totalSummons}`
-                      : `SUMMONS ${totalSummons}`}
+                    {summonOvercharged ? `OVERDRIVE · ${totalSummons}` : `ARMY ${totalSummons}`}
+                    {run.scrapGears > 0 ? ` · ${run.scrapGears}⚙` : ''}
+                    {run.crystalHasteSec > 0 ? ' · HASTE' : ''}
                   </span>
                 )}
 

@@ -1038,8 +1038,17 @@ export class PixiStageRenderer {
     this.entityGraphics.clear();
     drawMapObjects(this.entityGraphics, this.fxGraphics, state, this.time, addGlowBound);
 
-    // XP, Essence Gems & Kori Shadow Shards
+    // XP, Essence Gems, Kori Shadow Shards & Noctis Scrap Salvage Shadow Gears!
     for (const g of state.gems) {
+      if (g.kind === 'gear') {
+        this.addGlow(g.x, g.y, 20, 0xc4b5fd, 0.52);
+        this.entityGraphics
+          .circle(g.x, g.y, 5.5)
+          .fill({ color: 0x3b0764, alpha: 0.96 })
+          .stroke({ color: 0xfde68a, width: 2.0 });
+        this.fxGraphics.circle(g.x, g.y, 2.2).fill({ color: 0xfde047, alpha: 0.95 });
+        continue;
+      }
       const r = g.kind === 'essence' ? 5.6 : g.kind === 'shard' ? 5.2 : 4.0;
       const col = g.kind === 'essence' ? 0xfde047 : g.kind === 'shard' ? 0xe879f9 : 0x5eead4;
       if (g.kind === 'essence' || g.kind === 'shard') this.addGlow(g.x, g.y, 20, col, 0.44);

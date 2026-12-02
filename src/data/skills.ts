@@ -466,132 +466,230 @@ export const SKILL_REGISTRY: Record<SkillId, SkillDefinition> = {
         : `Instantly triggers your strongest Axe Cleave right as enemies are pulled into sweet-spot range!`,
   },
 
-  // ======================== 3. NOCTIS — GRAND SUMMONER (9) ========================
-  noctis_totem: {
-    id: 'noctis_totem',
+  // ======================== 3. NOCTIS — ARCANE ARTIFICER (14 SKILLS · 4 PILLARS) ========================
+  // --- PILLAR 1: BALLISTAS & TURRET SYSTEMS (5) ---
+  noctis_ballista: {
+    id: 'noctis_ballista',
     spiritId: 'noctis',
-    name: 'Astral Ballista',
-    tag: 'BALLISTA',
+    category: 'Turrets',
+    name: 'Obsidian Ballista',
+    tag: 'SNIPER',
     color: '#fde047',
     maxLevel: 5,
-    evolutionName: 'Siege Battery',
-    evolutionDesc: 'Awakened: Deploys up to 5 pivoting golden Spirit Ballistas firing heavy piercing twin bolts!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Deploys a pivoting mechanical Spirit Ballista turret that aims & fires piercing siege bolts!'
-        : `Higher Ballista cap, faster fire rate & heavier piercing bolts (Lv.${lv + 1}).`,
+    evolutionName: 'Obsidian Siege Battery',
+    evolutionDesc: 'Awakened: Up to 6 Ballistas firing infinite-pierce 3-bolt explosive fans that shatter bosses!',
+    describe: (lv) => {
+      if (lv === 0) return 'Every 3.2s, deploys a shadow-wood Ballista (10s, max 3) sniping the highest-HP foe with piercing bolts.';
+      if (lv === 2) return 'Fires a 3-bolt fan volley per shot, higher cap (4 max) & heavier knockback.';
+      return `Up to ${Math.min(5, 3 + Math.ceil(lv / 2))} Ballistas, infinite pierce & explosive blasts on elites/bosses (Lv.${lv + 1}).`;
+    },
   },
-  noctis_gale: {
-    id: 'noctis_gale',
+  noctis_gatling: {
+    id: 'noctis_gatling',
     spiritId: 'noctis',
-    name: 'Prism Obelisk',
-    tag: 'TOTEM',
-    color: '#c4b5fd',
-    maxLevel: 5,
-    evolutionName: 'Observatory Spire',
-    evolutionDesc: 'Awakened: Summons radiant Moon Obelisks firing twin crackling starlight beams nonstop!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Plants a levitating crystal Obelisk Totem that zaps passing shadows with starlight beams.'
-        : `More Prism Obelisks with faster beam fire rate & range (Lv.${lv + 1}).`,
-  },
-  noctis_golem: {
-    id: 'noctis_golem',
-    spiritId: 'noctis',
-    name: 'Starforged Golem',
-    tag: 'GOLEM',
-    color: '#818cf8',
-    maxLevel: 5,
-    evolutionName: 'Astral Titans',
-    evolutionDesc: 'Awakened: Summons 3 autonomous armored Rune-Golems marching out to earth-slam flocks!',
-    describe: (lv) =>
-      lv === 0
-        ? 'Summons an autonomous floating Rune-Golem that marches at enemies & ground-slams packs!'
-        : `Tougher, faster Starforged Golems with bigger AoE slam craters (Lv.${lv + 1}).`,
-  },
-  noctis_mortar: {
-    id: 'noctis_mortar',
-    spiritId: 'noctis',
-    name: 'Celestial Mortar',
-    tag: 'MORTAR',
+    category: 'Turrets',
+    name: 'Clockwork Gatling',
+    tag: 'RAPID',
     color: '#fbbf24',
     maxLevel: 5,
-    evolutionName: 'Starfall Artillery',
-    evolutionDesc: 'Awakened: Deploys heavy star-artillery cauldrons shelling crowds in huge golden blasts!',
+    evolutionName: 'Hyperion Vulcan',
+    evolutionDesc: 'Awakened: 5 Gatling Turrets firing 11 shots/sec with ricochets & devastating rail-rounds!',
     describe: (lv) =>
       lv === 0
-        ? 'Plants a bronze-gold Celestial Mortar turret lobbing explosive star-shells onto clusters!'
-        : `Faster Mortar shelling with larger explosion blast radius (Lv.${lv + 1}).`,
+        ? 'Every 2.8s, drops a repeater turret (8s, max 4) firing 5 bolts/sec; every 12th shot is an armor-piercing rail-round.'
+        : `Faster fire rate (${Math.min(9, 5 + lv)} shots/sec), ricochet every 4th bullet & knockback stalling.`,
   },
-  noctis_feathers: {
-    id: 'noctis_feathers',
+  noctis_tesla: {
+    id: 'noctis_tesla',
     spiritId: 'noctis',
-    name: 'Command Mark',
-    tag: 'COMMAND',
-    color: '#e0e7ff',
+    category: 'Turrets',
+    name: 'Arcane Tesla Pylon',
+    tag: 'FENCE',
+    color: '#a78bfa',
     maxLevel: 5,
-    evolutionName: 'Sovereign Volley',
-    evolutionDesc: 'Awakened: Fires 5 piercing command feathers rallying ALL Ballistas & Totems onto elites!',
+    evolutionName: 'Shadow-Arc Citadel',
+    evolutionDesc: 'Awakened: Up to 7 Tesla Pylons forming lethal polygon laser fences with 6-target stun chains!',
     describe: (lv) =>
       lv === 0
-        ? 'Fires homing command feathers at elites, directing nearby Ballistas & Totems to focus-fire!'
-        : `+1 homing Command Feather with stronger piercing strikes (Lv.${lv + 1}).`,
+        ? 'Every 3.5s, plants an obelisk (10s, max 4) zapping 3 foes. Nearby pylons (<320px) link into a continuous laser fence!'
+        : `Up to ${Math.min(6, 4 + Math.ceil(lv / 2))} pylons, double lightning bounces & adds 0.3s micro-stun.`,
+  },
+  noctis_brazier: {
+    id: 'noctis_brazier',
+    spiritId: 'noctis',
+    category: 'Turrets',
+    name: 'Hellfire Brazier',
+    tag: 'FLAME',
+    color: '#34d399',
+    maxLevel: 5,
+    evolutionName: 'Emerald Crematorium',
+    evolutionDesc: 'Awakened: 4 dual-jet 180° sweeping Hellfire furnaces detonating every burning enemy on death!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 4.0s, deploys a rotating furnace (9s, max 3) sweeping a 90° cone of dark-emerald fire applying stacking Burn.'
+        : lv >= 2
+          ? 'Dual opposite flame cones (180°), +50% reach & burning enemies explode on death!'
+          : 'Wider flame reach, stronger stacking Burn & faster furnace rotation.',
   },
   noctis_gravity: {
     id: 'noctis_gravity',
     spiritId: 'noctis',
-    name: 'Singularity Spire',
+    category: 'Turrets',
+    name: 'Gravity-Well Sentinel',
     tag: 'GRAVITY',
-    color: '#a78bfa',
+    color: '#818cf8',
     maxLevel: 5,
-    evolutionName: 'Event Horizon',
-    evolutionDesc: 'Awakened: Conjures giant cosmic black holes grouping packs in front of your turrets!',
+    evolutionName: 'Singularity Core',
+    evolutionDesc: 'Awakened: 3 Gravity Sentinels crushing waves, stripping armor & shattering in giant frost novas!',
     describe: (lv) =>
       lv === 0
-        ? 'Summons a swirling gravity well pulling foes neatly into your turret kill-zone!'
-        : `Larger Singularity Spires with devastating supernova implosion (Lv.${lv + 1}).`,
+        ? 'Every 4.5s, deploys a hovering runic sphere (8s, max 2) pulsing a 45% slow & pulling hordes into mortar range.'
+        : 'Stronger gravity pull, strips 25% enemy armor & detonates in a freezing nova on expiry!',
   },
-  noctis_constellation: {
-    id: 'noctis_constellation',
+
+  // --- PILLAR 2: GOLEM CONSTRUCTS (3) ---
+  noctis_golem: {
+    id: 'noctis_golem',
     spiritId: 'noctis',
-    name: 'Link Conduit',
-    tag: 'SYNERGY',
-    color: '#fef08a',
+    category: 'Golems',
+    name: 'Obsidian Juggernaut',
+    tag: 'TANK',
+    color: '#6366f1',
     maxLevel: 5,
-    evolutionName: 'Zodiac Network',
-    evolutionDesc: 'Awakened: Connects up to 8 enemies & turrets in blazing golden star-beams shattering all!',
+    evolutionName: 'Obsidian Colossus',
+    evolutionDesc: 'Awakened: 4 towering Juggernaut Golems inheriting 200% Max HP, heavy Thorns & seismic stomps!',
     describe: (lv) =>
       lv === 0
-        ? 'Tethers nearby foes in blazing golden constellation beams & detonates every linked star.'
-        : `+1 tethered star target (${lv + 4} foes) with huge burst damage.`,
+        ? 'Summons a permanent stone-shadow Golem that charges packs, cleaves every 1.5s & taunts nearby foes.'
+        : `Up to ${Math.min(3, 1 + Math.ceil(lv / 2))} Golems with 150% Max HP, Thorns reflection & seismic stomp every 3rd hit!`,
   },
-  noctis_orbit: {
-    id: 'noctis_orbit',
+  noctis_mites: {
+    id: 'noctis_mites',
     spiritId: 'noctis',
-    name: 'Aegis Wardens',
-    tag: 'ORBIT',
-    color: '#bae6fd',
+    category: 'Golems',
+    name: 'Volatile Ember-Mites',
+    tag: 'SWARM',
+    color: '#f97316',
     maxLevel: 5,
-    evolutionName: 'Eclipse Orrery',
-    evolutionDesc: 'Awakened: 4 orbiting runic shields whirl around Noctis slicing foes & erasing enemy orbs!',
+    evolutionName: 'Clockwork Hellswarm',
+    evolutionDesc: 'Awakened: Hatches 7 blazing turbo Ember-Mites leaving huge napalm tar pools!',
     describe: (lv) =>
       lv === 0
-        ? 'Summons orbiting lunar rune shields that cleave foes & erase hostile enemy orbs.'
-        : `More orbiting Aegis Wardens with wider protective orbit (Lv.${lv + 1}).`,
+        ? 'Every 1.4s, hatches 2 fast clockwork spider-golems that sprint at foes & self-detonate in AoE fire blasts.'
+        : `Hatches ${Math.min(5, 2 + lv)} faster mites, leaves burning tar puddles & hunts burning/debuffed targets!`,
   },
-  noctis_barrage: {
-    id: 'noctis_barrage',
+  noctis_crystal: {
+    id: 'noctis_crystal',
     spiritId: 'noctis',
-    name: 'Grand Overclock',
-    tag: 'LOOP',
+    category: 'Golems',
+    name: 'Soul-Crystal Golem',
+    tag: 'HARVEST',
+    color: '#38bdf8',
+    maxLevel: 5,
+    evolutionName: 'Astral Reliquary',
+    evolutionDesc: 'Awakened: 3 Soul-Crystal Golems healing +4.5 HP/sec, firing homing storms & permanent haste!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Orbiting crystal helper fires 3 homing shards every 1s & flies out to vacuum XP gems straight to you.'
+        : `Up to ${lv >= 2 ? 2 : 1} Crystal Golems, +1.5 HP/sec healing aura & +10% attack speed every 10 XP gems!`,
+  },
+
+  // --- PILLAR 3: MORTARS & HEAVY ARTILLERY (3) ---
+  noctis_mortar: {
+    id: 'noctis_mortar',
+    spiritId: 'noctis',
+    category: 'Artillery',
+    name: 'Abyssal Siege Mortar',
+    tag: 'MORTAR',
+    color: '#f59e0b',
+    maxLevel: 5,
+    evolutionName: 'Cataclysm Battery',
+    evolutionDesc: 'Awakened: 4 Abyssal Mortars firing 3-shell salvos dealing 2.5× damage to Gravity-slowed foes!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 4.2s, deploys a mortar (10s, max 3) shelling the largest enemy clump after 0.6s warning, leaving scorched earth.'
+        : lv >= 2
+          ? 'Fires 3 staggered shells per volley, +45% blast radius & 2× damage vs Gravity-slowed foes!'
+          : 'Larger mortar blast radius, stronger scorched earth & 2× damage vs Gravity-slowed foes!',
+  },
+  noctis_mines: {
+    id: 'noctis_mines',
+    spiritId: 'noctis',
+    category: 'Artillery',
+    name: 'Proximity Mine-Layer',
+    tag: 'MINES',
+    color: '#fb7185',
+    maxLevel: 5,
+    evolutionName: 'Cluster-Mine Web',
+    evolutionDesc: 'Awakened: Lobs 6 homing shadow-mines shredding armor & triggering cascading chain-detonations!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Following launcher lobs 4 armed shadow-mines every 2.5s that spring & burst into shrapnel when stepped on.'
+        : 'Mines hop toward foes within 120px, shred armor & chain-detonate adjacent mines for amplified blasts!',
+  },
+  noctis_starfall: {
+    id: 'noctis_starfall',
+    spiritId: 'noctis',
+    category: 'Artillery',
+    name: 'Starfall Target-Painter',
+    tag: 'ORBITAL',
+    color: '#e879f9',
+    maxLevel: 5,
+    evolutionName: 'Eclipse Ion Cannon',
+    evolutionDesc: 'Awakened: Calls down 4 tracking dark orbital rail-beams scorching massive radiation fields!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Every 3.5s, paints a beacon under the highest-HP foe; after 0.9s a colossal orbital beam obliterates the zone.'
+        : lv >= 2
+          ? 'Calls down 3 sequential tracking orbital beams leaving a lingering radiation DoT zone!'
+          : 'Faster target painting, huge orbital splash damage & lingering radiation zone!',
+  },
+
+  // --- PILLAR 4: ARCHITECT & OVERCLOCK SUPPORT (3) ---
+  noctis_recall: {
+    id: 'noctis_recall',
+    spiritId: 'noctis',
+    category: 'Architect',
+    name: 'Tactical Recall',
+    tag: 'RECALL',
     color: '#c4b5fd',
     maxLevel: 5,
-    evolutionName: 'Citadel Dominion',
-    evolutionDesc: 'Awakened: Loop-Snaps Overcharge EVERY summon, drop a bonus Ballista & slow all foes!',
+    evolutionName: 'Fortress Snap',
+    evolutionDesc: 'Awakened: Every 2.8s teleports all turrets into formation, +90% speed, full Golem heal & shockwaves!',
     describe: (lv) =>
       lv === 0
-        ? 'Loop-Snaps Overcharge all Ballistas/Totems/Mortars (+100% speed) & deploy a bonus turret!'
-        : `Longer Overcharge, stronger vertex volleys & bonus siege bolts (Lv.${lv + 1}).`,
+        ? 'Every 6s, teleports all Ballistas, Turrets & Mortars into tight formation around you with +60% speed for 3s.'
+        : `Faster cooldown (${Math.max(3.5, 6 - lv * 0.6).toFixed(1)}s), full Golem heal & knockback shockwave on each recalled turret!`,
+  },
+  noctis_conduit: {
+    id: 'noctis_conduit',
+    spiritId: 'noctis',
+    category: 'Architect',
+    name: 'Arcane Conduit',
+    tag: 'TETHER',
+    color: '#a855f7',
+    maxLevel: 5,
+    evolutionName: 'Sovereign Grid',
+    evolutionDesc: 'Awakened: 750px violet tripwire network across turrets & Golems siphoning 22% overshield & +35% crit!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Links you to turrets (<400px) with violet tethers frying crossing foes & siphoning 15% construct dmg as overshield.'
+        : `Extends range to 600px, links Golems into moving tripwires & grants constructs +20% crit chance!`,
+  },
+  noctis_salvage: {
+    id: 'noctis_salvage',
+    spiritId: 'noctis',
+    category: 'Architect',
+    name: 'Scrap Salvage',
+    tag: 'GEARS',
+    color: '#fde68a',
+    maxLevel: 5,
+    evolutionName: 'Perpetual Foundry',
+    evolutionDesc: 'Awakened: Triple Shadow Gear drops scaling infinite construct DPS & triggering Orbital Starfalls!',
+    describe: (lv) =>
+      lv === 0
+        ? 'Expired/replaced turrets & fallen Golems drop Shadow Gears granting permanent +0.5% construct dmg & -0.5s CDs.'
+        : 'Double gear drops, wide magnet pull & every 10th gear triggers a free Orbital Starfall strike!',
   },
 
   // ======================== 4. AURELIA — CELESTIAL ARCHMAGE (9) ========================

@@ -75,7 +75,18 @@ type DemoArchetype =
   | 'haymaker'
   | 'bulwark'
   | 'rampage'
-  | 'bellow';
+  | 'bellow'
+  | 'gatling'
+  | 'tesla_fence'
+  | 'brazier'
+  | 'gravity_turret'
+  | 'ember_mites'
+  | 'crystal_golem'
+  | 'shadow_mines'
+  | 'starfall'
+  | 'recall'
+  | 'conduit'
+  | 'salvage';
 
 function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
   switch (skill.id) {
@@ -140,23 +151,40 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
       return 'siphon';
     case 'aurelia_flare':
       return 'boomerang';
-    case 'noctis_orbit':
     case 'volt_drones':
       return 'orbit';
     case 'mizu_geyser':
       return 'slam';
-    case 'noctis_gale':
-    case 'noctis_constellation':
-      return 'banner';
-    case 'noctis_totem':
-    case 'noctis_feathers':
+    case 'noctis_ballista':
     case 'volt_prism':
       return 'ballista';
+    case 'noctis_gatling':
+      return 'gatling';
+    case 'noctis_tesla':
+      return 'tesla_fence';
+    case 'noctis_brazier':
+      return 'brazier';
+    case 'noctis_gravity':
+      return 'gravity_turret';
+    case 'noctis_golem':
+      return 'golem';
+    case 'noctis_mites':
+      return 'ember_mites';
+    case 'noctis_crystal':
+      return 'crystal_golem';
     case 'noctis_mortar':
     case 'aurelia_pillars':
       return 'mortar';
-    case 'noctis_golem':
-      return 'golem';
+    case 'noctis_mines':
+      return 'shadow_mines';
+    case 'noctis_starfall':
+      return 'starfall';
+    case 'noctis_recall':
+      return 'recall';
+    case 'noctis_conduit':
+      return 'conduit';
+    case 'noctis_salvage':
+      return 'salvage';
     case 'mizu_dragon':
       return 'dragon';
     case 'aurelia_embers':
@@ -166,7 +194,6 @@ function getDemoArchetype(skill: SkillDefinition): DemoArchetype {
     case 'aurelia_beam':
     case 'volt_railgun':
       return 'beam';
-    case 'noctis_gravity':
     case 'aurelia_wings':
     case 'aurelia_corona':
     case 'mizu_blizzard':
@@ -375,7 +402,11 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'exec_chop' ||
         archetype === 'rend_x' ||
         archetype === 'fissure' ||
-        archetype === 'haymaker';
+        archetype === 'haymaker' ||
+        archetype === 'gatling' ||
+        archetype === 'ember_mites' ||
+        archetype === 'shadow_mines' ||
+        archetype === 'starfall';
 
       const coords = sideCast
         ? [
@@ -501,7 +532,11 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
         archetype === 'exec_chop' ||
         archetype === 'rend_x' ||
         archetype === 'fissure' ||
-        archetype === 'haymaker';
+        archetype === 'haymaker' ||
+        archetype === 'gatling' ||
+        archetype === 'ember_mites' ||
+        archetype === 'shadow_mines' ||
+        archetype === 'starfall';
 
       let heroX = sideCast ? cssW * 0.22 : cx;
       let heroY = cy + Math.sin(totalTime * 3.2) * 2.5;
@@ -1007,6 +1042,112 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           lastTriggerStep = 1;
           shake = 5.0;
           mobs.forEach((m, i) => triggerHit(m, cx, cy, 108 + i * 12, '#34d399', 26));
+        }
+      } else if (archetype === 'gatling') {
+        // Clockwork Gatling rapid bolts + every 12th shot heavy rail-round!
+        const step = Math.floor(p * 8);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          const isRail = step === 7;
+          if (isRail) shake = 4.2;
+          triggerHit(mobs[step % mobs.length], heroX + 46, cy, isRail ? 124 : 24 + (step % 3) * 4, isRail ? '#fde047' : '#fbbf24', isRail ? 24 : 10);
+        }
+      } else if (archetype === 'tesla_fence') {
+        // Twin Tesla Pylons connected by high-voltage laser fence zapping crossing mobs!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => {
+            if ((i + step) % 2 === 0) triggerHit(m, cx, cy, 52 + i * 9, '#a78bfa', 10);
+          });
+        }
+      } else if (archetype === 'brazier') {
+        // Rotating Hellfire Brazier sweeping dark-emerald fire cones!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 44 + i * 6, '#34d399', 8));
+        }
+      } else if (archetype === 'gravity_turret') {
+        // Gravity-Well Sentinel pulls mobs tightly inward -> frost nova shatter!
+        const pull = p < 0.72 ? p / 0.72 : 1 - (p - 0.72) / 0.28;
+        mobs.forEach((m) => {
+          m.x = m.baseX + (cx - m.baseX) * (pull * 0.52) + m.kbX;
+          m.y = m.baseY + (cy - m.baseY) * (pull * 0.52) + m.kbY;
+        });
+        if (p > 0.72 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.6;
+          decalKind = 'frost';
+          decalX = cx;
+          decalY = cy;
+          decalAlpha = 0.9;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 98 + i * 11, '#67e8f9', 26));
+        }
+      } else if (archetype === 'ember_mites') {
+        // 3 Volatile Ember-Mites sprint across & self-detonate on impact!
+        if (p > 0.58 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.8;
+          decalKind = 'scorch';
+          decalX = cssW * 0.7;
+          decalY = cy;
+          decalAlpha = 0.9;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, 82 + i * 9, '#f97316', 24));
+        }
+      } else if (archetype === 'crystal_golem') {
+        // Orbiting Soul-Crystal Golem fires 3 homing shards & vacuums XP!
+        const step = Math.floor(p * 3);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => {
+            if (i < 3) triggerHit(m, cx, cy, 42 + i * 7, '#38bdf8', 10);
+          });
+        }
+      } else if (archetype === 'shadow_mines') {
+        // Homing shadow-mines spring & chain-detonate in crimson shrapnel!
+        if (p > 0.52 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.4;
+          decalKind = 'scorch';
+          decalX = cssW * 0.68;
+          decalY = cy;
+          decalAlpha = 0.95;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.68, cy, 114 + i * 12, '#fb7185', 26));
+        }
+      } else if (archetype === 'starfall') {
+        // 0.9s target-painter lock -> colossal vertical orbital rail beam!
+        if (p > 0.48 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 6.5;
+          decalKind = 'scorch';
+          decalX = cssW * 0.7;
+          decalY = cy;
+          decalAlpha = 1;
+          mobs.forEach((m, i) => triggerHit(m, cssW * 0.7, cy, 220 + i * 18, '#e879f9', 28));
+        }
+      } else if (archetype === 'recall') {
+        // Turrets snap-teleport in tight formation around Noctis with shockwaves!
+        if (p > 0.42 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 4.2;
+          mobs.forEach((m, i) => triggerHit(m, cx, cy, 68 + i * 8, '#c4b5fd', 26));
+        }
+      } else if (archetype === 'conduit') {
+        // Violet shadow-tether beams link Noctis to turrets & Golem frying mobs!
+        const step = Math.floor(p * 4);
+        if (step !== lastTriggerStep) {
+          lastTriggerStep = step;
+          mobs.forEach((m, i) => {
+            if (i % 2 === step % 2) triggerHit(m, cx, cy, 48 + i * 6, '#a855f7', 8);
+          });
+        }
+      } else if (archetype === 'salvage') {
+        // Expiring turret pops Shadow Gears -> fly to Noctis -> triggers Orbital Starfall!
+        if (p > 0.66 && lastTriggerStep !== 1) {
+          lastTriggerStep = 1;
+          shake = 5.2;
+          mobs.forEach((m, i) => triggerHit(m, cx + 60, cy, 148 + i * 14, '#fde68a', 24));
         }
       }
 
@@ -2000,6 +2141,206 @@ export function SkillDemoPreview({ skill, spiritId, isStarter }: SkillDemoPrevie
           ctx.beginPath();
           ctx.arc(cx, cy, 62, -1.3, 1.3);
           ctx.stroke();
+        }
+      } else if (archetype === 'gatling') {
+        // Painted Clockwork Gatling turret spraying rapid bolts + bright yellow rail-round!
+        const tx = heroX + 44;
+        drawSummon('gatling', tx, cy, 0, 0.92);
+        if (p > 0.84) {
+          const b = (p - 0.84) / 0.16;
+          ctx.strokeStyle = `rgba(253, 224, 71, ${1 - b * 0.5})`;
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(tx + 14, cy);
+          ctx.lineTo(cssW * 0.9, cy);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        } else {
+          for (let k = 0; k < 4; k++) {
+            const f = (p * 4 + k * 0.25) % 1;
+            const bx = tx + 14 + f * (cssW * 0.62);
+            const by = cy + ((k % 3) - 1) * 9;
+            ctx.strokeStyle = k === 3 ? '#fef08a' : '#fbbf24';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(bx - 12, by);
+            ctx.lineTo(bx + 6, by);
+            ctx.stroke();
+          }
+        }
+      } else if (archetype === 'tesla_fence') {
+        // Twin Painted Tesla Pylons connected by crackling high-voltage violet laser fence!
+        const p1x = cx - 64;
+        const p2x = cx + 64;
+        drawSummon('tesla', p1x, cy - 26, 0, 0.88);
+        drawSummon('tesla', p2x, cy + 26, 0, 0.88);
+        drawJaggedLightning(ctx, p1x, cy - 26, p2x, cy + 26, '#a78bfa', 1, 3);
+        mobs.slice(0, 2).forEach((m) => {
+          drawJaggedLightning(ctx, p1x, cy - 26, m.x, m.y, '#e879f9', 0.85, 2);
+        });
+      } else if (archetype === 'brazier') {
+        // Rotating Painted Hellfire Brazier with dual 180° dark-emerald flame cones!
+        const rot = totalTime * 2.2;
+        for (const a of [rot, rot + Math.PI]) {
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.34)';
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, 88, a - 0.45, a + 0.45);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+        drawSummon('brazier', cx, cy, rot, 0.92);
+      } else if (archetype === 'gravity_turret') {
+        // Painted Gravity-Well Sentinel pulsing dark gravity -> cyan freezing nova!
+        ctx.strokeStyle = p > 0.72 ? '#67e8f9' : '#818cf8';
+        ctx.lineWidth = p > 0.72 ? 5 : 2.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, p > 0.72 ? 26 + ((p - 0.72) / 0.28) * 78 : 74 - (p % 0.36) * 110, 0, Math.PI * 2);
+        ctx.stroke();
+        drawSummon('gravityTurret', cx, cy, totalTime * 2.5, 0.95);
+      } else if (archetype === 'ember_mites') {
+        // 3 Painted Volatile Ember-Mites sprinting right & exploding into fire/tar!
+        if (p < 0.58) {
+          const f = p / 0.58;
+          for (let k = 0; k < 3; k++) {
+            const mx = heroX + 18 + f * (cssW * 0.48);
+            const my = cy + (k - 1) * 24 + Math.sin(totalTime * 16 + k) * 4;
+            drawSummon('emberMite', mx, my, 0, 0.74);
+          }
+        } else {
+          const b = (p - 0.58) / 0.42;
+          ctx.fillStyle = `rgba(249, 115, 22, ${0.42 * (1 - b * 0.6)})`;
+          ctx.beginPath();
+          ctx.arc(cssW * 0.7, cy, 24 + b * 48, 0, Math.PI * 2);
+          ctx.fill();
+          drawStarburst(ctx, cssW * 0.7, cy, 28 * (1 - b * 0.5), '#fef08a', 1 - b, totalTime * 6);
+        }
+      } else if (archetype === 'crystal_golem') {
+        // Orbiting Painted Soul-Crystal Golem vacuuming cyan XP gems & firing 3 homing shards!
+        const a = totalTime * 2.2;
+        const gx = cx + Math.cos(a) * 52;
+        const gy = cy + Math.sin(a) * 34;
+        drawSummon('crystalGolem', gx, gy, 0, 0.86);
+        mobs.slice(0, 3).forEach((m, k) => {
+          const f = (p * 3 + k * 0.2) % 1;
+          const sx2 = gx + (m.x - gx) * f;
+          const sy2 = gy + (m.y - gy) * f;
+          drawStarburst(ctx, sx2, sy2, 7, '#38bdf8', 0.95, totalTime * 8);
+        });
+      } else if (archetype === 'shadow_mines') {
+        // Painted Mine-Layer trailing Noctis + 4 homing Shadow-Mines chain-detonating!
+        drawSummon('mineLayer', heroX - 24, cy + 16, 0, 0.8);
+        if (p < 0.52) {
+          const hop = Math.max(0, (p - 0.22) / 0.3);
+          for (let k = 0; k < 4; k++) {
+            const mx = cssW * 0.54 + (k % 2) * 28 + hop * 22;
+            const my = cy + (k < 2 ? -22 : 22) * (1 - hop * 0.35);
+            drawSummon('shadowMine', mx, my, totalTime, 0.72);
+          }
+        } else {
+          const b = (p - 0.52) / 0.48;
+          ctx.strokeStyle = `rgba(251, 113, 133, ${1 - b})`;
+          ctx.lineWidth = 6 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(cssW * 0.68, cy, 18 + b * 66, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'starfall') {
+        // Target-Painter beacon crosshairs -> colossal vertical dark-violet Orbital Rail Beam!
+        const tx = cssW * 0.7;
+        if (p < 0.48) {
+          const f = p / 0.48;
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(tx, cy, 34, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(tx, cy, Math.max(6, 34 * (1 - f * 0.78)), 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const b = (p - 0.48) / 0.52;
+          ctx.fillStyle = `rgba(232, 121, 249, ${0.46 * (1 - b * 0.4)})`;
+          ctx.fillRect(tx - 18, 0, 36, cy + 16);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * (1 - b * 0.5)})`;
+          ctx.fillRect(tx - 6, 0, 12, cy + 16);
+          ctx.strokeStyle = `rgba(192, 132, 252, ${1 - b})`;
+          ctx.lineWidth = 5 * (1 - b);
+          ctx.beginPath();
+          ctx.arc(tx, cy, 20 + b * 68, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (archetype === 'recall') {
+        // Turrets snap-teleport from edges into a tight glowing ring around Noctis!
+        const snapped = p > 0.42;
+        const kinds: SummonKind[] = ['ballista', 'mortar', 'tesla'];
+        kinds.forEach((k, idx) => {
+          const a = (Math.PI * 2 * idx) / 3 + 0.4;
+          const dist = snapped ? 42 : 95;
+          const tx = cx + Math.cos(a) * dist;
+          const ty = cy + Math.sin(a) * dist * 0.72;
+          drawSummon(k, tx, ty, a, 0.8);
+          if (snapped) {
+            const b = (p - 0.42) / 0.58;
+            ctx.strokeStyle = `rgba(196, 181, 253, ${1 - b})`;
+            ctx.lineWidth = 3 * (1 - b);
+            ctx.beginPath();
+            ctx.arc(tx, ty, 14 + b * 36, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        });
+      } else if (archetype === 'conduit') {
+        // Glowing violet Arcane Conduit tethers connecting Noctis to Ballista + Golem + Overshield!
+        const pts = [
+          { x: cx - 72, y: cy - 26, k: 'ballista' as SummonKind },
+          { x: cx + 74, y: cy + 20, k: 'golem' as SummonKind },
+        ];
+        pts.forEach((pt) => {
+          ctx.strokeStyle = 'rgba(147, 51, 234, 0.45)';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          drawSummon(pt.k, pt.x, pt.y, 0, 0.85);
+        });
+        ctx.strokeStyle = '#d8b4fe';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (archetype === 'salvage') {
+        // Shadow Gears fly into Noctis -> 10th gear triggers golden-violet Orbital Starfall!
+        const gx = cx - 54;
+        if (p < 0.66) {
+          const f = p / 0.66;
+          for (let k = 0; k < 3; k++) {
+            const px2 = gx + (cx - gx) * f;
+            const py2 = cy + (k - 1) * 18 * (1 - f);
+            ctx.fillStyle = '#3b0764';
+            ctx.strokeStyle = '#fde68a';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(px2, py2, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else {
+          const b = (p - 0.66) / 0.34;
+          const sx2 = cx + 62;
+          ctx.fillStyle = `rgba(232, 121, 249, ${0.5 * (1 - b * 0.4)})`;
+          ctx.fillRect(sx2 - 14, 0, 28, cy + 14);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * (1 - b * 0.4)})`;
+          ctx.fillRect(sx2 - 5, 0, 10, cy + 14);
         }
       }
 

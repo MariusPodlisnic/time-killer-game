@@ -9,6 +9,7 @@ import type {
   EnemyEntity,
   EnemyKind,
   GameEventBus,
+  GemEntity,
   MapEventKind,
   MapId,
   MapObjectEntity,
@@ -21,6 +22,7 @@ import type {
   SkillId,
   SpellFxKind,
   SpiritId,
+  SummonEntity,
   SummonKind,
   UserSettings,
   Vec2,
@@ -76,15 +78,20 @@ function createZeroSkills(): Record<SkillId, number> {
     volt_drones: 0,
     volt_prism: 0,
     volt_mines: 0,
-    noctis_feathers: 0,
-    noctis_totem: 0,
-    noctis_gale: 0,
-    noctis_barrage: 0,
+    noctis_ballista: 0,
+    noctis_gatling: 0,
+    noctis_tesla: 0,
+    noctis_brazier: 0,
     noctis_gravity: 0,
-    noctis_constellation: 0,
-    noctis_orbit: 0,
     noctis_golem: 0,
+    noctis_mites: 0,
+    noctis_crystal: 0,
     noctis_mortar: 0,
+    noctis_mines: 0,
+    noctis_starfall: 0,
+    noctis_recall: 0,
+    noctis_conduit: 0,
+    noctis_salvage: 0,
     sylva_cleave: 0,
     sylva_helix: 0,
     sylva_guillotine: 0,
@@ -235,6 +242,21 @@ export class LumenWeaveEngine {
     craterDmg: number;
   } | null = null;
   private sylvaTrampledIds = new Map<number, number>();
+
+  // Dedicated Noctis Shadow-Engineer 14-skill timers
+  private cdNoctisBallista = 0.6;
+  private cdNoctisGatling = 1.0;
+  private cdNoctisTesla = 1.4;
+  private cdNoctisBrazier = 1.8;
+  private cdNoctisGravity = 2.0;
+  private cdNoctisGolemRespawn = 0.5;
+  private cdNoctisMites = 0.9;
+  private cdNoctisMortar = 1.6;
+  private cdNoctisStarfall = 2.1;
+  private cdNoctisRecall = 4.2;
+  private cdNoctisConduitTick = 0.2;
+  private cdNoctisTeslaFenceTick = 0.22;
+  private cdNoctisCrystalHeal = 1.0;
 
   constructor(initialSave?: SaveData) {
     this.save = initialSave ? { ...initialSave } : loadSave();
@@ -437,12 +459,26 @@ export class LumenWeaveEngine {
     this.sylvaLeapState = null;
     this.sylvaTrampledIds.clear();
 
+    this.cdNoctisBallista = 0.6;
+    this.cdNoctisGatling = 1.0;
+    this.cdNoctisTesla = 1.4;
+    this.cdNoctisBrazier = 1.8;
+    this.cdNoctisGravity = 2.0;
+    this.cdNoctisGolemRespawn = 0.5;
+    this.cdNoctisMites = 0.9;
+    this.cdNoctisMortar = 1.6;
+    this.cdNoctisStarfall = 2.1;
+    this.cdNoctisRecall = 4.2;
+    this.cdNoctisConduitTick = 0.2;
+    this.cdNoctisTeslaFenceTick = 0.22;
+    this.cdNoctisCrystalHeal = 1.0;
+
     // Seed interactive biome terrain & landmarks around the starting clearing
     this.seedInitialMapObjects();
 
-    // Noctis (Grand Summoner) opens immediately with a deployed Astral Ballista at his side!
+    // Noctis (Shadow-Engineer) opens immediately with a deployed Obsidian Ballista at his side!
     if (spiritId === 'noctis') {
-      this.spawnSummon('ballista', 44, -24, 15, 0xfde047, 18);
+      this.spawnSummon('ballista', 44, -24, 18, 0xfde047, 10);
     }
 
     // Calm, readable opening skirmish so the player settles into weaving before waves escalate!
@@ -890,6 +926,12 @@ export class LumenWeaveEngine {
     if (this.run.stoneShield > 0) {
       this.run.stoneShield = Math.max(0, this.run.stoneShield - this.run.player.maxHp * 0.045 * dt);
     }
+    if (this.run.arcaneShield > 0) {
+      this.run.arcaneShield = Math.max(0, this.run.arcaneShield - this.run.player.maxHp * 0.025 * dt);
+    }
+    if (this.run.crystalHasteSec > 0) {
+      this.run.crystalHasteSec = Math.max(0, this.run.crystalHasteSec - dt);
+    }
     if (this.run.rampageSec > 0) {
       const prevRampage = this.run.rampageSec;
       this.run.rampageSec = Math.max(0, this.run.rampageSec - dt);
@@ -1055,7 +1097,7 @@ export class LumenWeaveEngine {
       this.run.skills.kori_detonation +
       this.run.skills.mizu_whirlpool +
       this.run.skills.volt_cage +
-      this.run.skills.noctis_barrage +
+      this.run.skills.noctis_recall +
       this.run.skills.sylva_tectonic +
       this.run.skills.aurelia_eclipse;
     const dailyRibbonMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.65 : 1;
@@ -1217,6 +1259,11 @@ export class LumenWeaveEngine {
       bellowArmorSec: 0,
       helixSpinSec: 0,
       sylvaArmor: spiritId === 'sylva' ? 10 : 0,
+      arcaneShield: 0,
+      scrapGears: 0,
+      crystalHasteSec: 0,
+      crystalGemCount: 0,
+      conduitLinks: [],
       skills,
       evolvedSkills: [],
       orbitAngle: 0,
@@ -1319,7 +1366,8 @@ export class LumenWeaveEngine {
   private cdrMult(): number {
     const feverCdr = this.run.feverSec > 0 ? 0.68 : 1;
     const shardCdr = Math.max(0.62, 1 - this.run.shadowShardStacks * 0.06);
-    return Math.max(0.32, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr);
+    const crystalCdr = this.run.crystalHasteSec > 0 ? 0.9 : 1;
+    return Math.max(0.3, (1 - this.run.skills.arcaneHaste * 0.11) * feverCdr * shardCdr * crystalCdr);
   }
 
   private aoeMult(): number {
@@ -1471,6 +1519,222 @@ export class LumenWeaveEngine {
     this.events.emit({ type: 'chest_dropped', x, y, bossName });
   }
 
+  private isNoctisStationaryTurret(kind: SummonKind): boolean {
+    return (
+      kind === 'ballista' ||
+      kind === 'gatling' ||
+      kind === 'tesla' ||
+      kind === 'brazier' ||
+      kind === 'gravityTurret' ||
+      kind === 'mortar'
+    );
+  }
+
+  private getNoctisConstructDmgMult(): number {
+    return (1 + this.run.scrapGears * 0.005) * this.damageMultiplier();
+  }
+
+  private getNoctisConstructCritBonus(): number {
+    const cLv = this.run.skills.noctis_conduit;
+    if (this.run.spiritId !== 'noctis' || cLv <= 0) return 0;
+    return this.run.evolvedSkills.includes('noctis_conduit') ? 0.35 : 0.2;
+  }
+
+  private siphonArcaneShield(dealtDmg: number): void {
+    if (this.run.spiritId !== 'noctis' || this.run.skills.noctis_conduit <= 0 || dealtDmg <= 0) return;
+    const ratio = this.run.evolvedSkills.includes('noctis_conduit') ? 0.22 : 0.15;
+    const cap = this.run.player.maxHp * 0.75;
+    this.run.arcaneShield = Math.min(cap, this.run.arcaneShield + dealtDmg * ratio);
+  }
+
+  private dropShadowGears(x: number, y: number): void {
+    const sLv = this.run.skills.noctis_salvage;
+    if (this.run.spiritId !== 'noctis' || sLv <= 0 || this.run.gems.length >= 210) return;
+    const count = this.run.evolvedSkills.includes('noctis_salvage') ? 3 : sLv >= 2 ? 2 : 1;
+    for (let k = 0; k < count; k++) {
+      this.run.gems.push({
+        id: this.nextId++,
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 26,
+        kind: 'gear',
+        value: 1,
+        magnetized: false,
+      });
+    }
+  }
+
+  private shaveNoctisSummonCds(sec = 0.5): void {
+    this.cdNoctisBallista = Math.max(0, this.cdNoctisBallista - sec);
+    this.cdNoctisGatling = Math.max(0, this.cdNoctisGatling - sec);
+    this.cdNoctisTesla = Math.max(0, this.cdNoctisTesla - sec);
+    this.cdNoctisBrazier = Math.max(0, this.cdNoctisBrazier - sec);
+    this.cdNoctisGravity = Math.max(0, this.cdNoctisGravity - sec);
+    this.cdNoctisGolemRespawn = Math.max(0, this.cdNoctisGolemRespawn - sec);
+    this.cdNoctisMites = Math.max(0, this.cdNoctisMites - sec);
+    this.cdNoctisMortar = Math.max(0, this.cdNoctisMortar - sec);
+    this.cdNoctisStarfall = Math.max(0, this.cdNoctisStarfall - sec);
+    this.cdNoctisRecall = Math.max(0, this.cdNoctisRecall - sec);
+  }
+
+  /**
+   * Core Passive 3 — Construct Cap & Scrap Detonation (+ Gravity Freezing Nova + Scrap Salvage Gear Drops!)
+   */
+  private detonateConstruct(s: SummonEntity, reason: 'cap' | 'expire' | 'death'): void {
+    const aoe = this.aoeMult();
+    if (reason === 'cap') {
+      // Replacing past deployment cap violently detonates the oldest construct in heavy AoE shrapnel!
+      const blastR = 105 * aoe;
+      const blastDmg = Math.max(26, s.dmg * 2.2) * (1 + this.run.scrapGears * 0.005);
+      this.addSpellFx('fire_blast', s.x, s.y, blastR, 0xfbbf24, 0.44, 0);
+      this.events.emit({ type: 'shockwave', x: s.x, y: s.y, maxR: blastR, color: 0xf97316 });
+      this.events.emit({ type: 'burst', x: s.x, y: s.y, color: 0xfde047, count: 14 });
+      for (const en of this.enemyHash.queryRadius(s.x, s.y, blastR)) {
+        if (en.hp <= 0) continue;
+        this.damageEnemy(en, blastDmg, { fromConstruct: true });
+      }
+      if (this.run.projectiles.length < 105) {
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI * 2 * k) / 6 + Math.random() * 0.3;
+          this.run.projectiles.push({
+            id: this.nextId++,
+            x: s.x,
+            y: s.y,
+            vx: Math.cos(a) * 340,
+            vy: Math.sin(a) * 340,
+            r: 5.5,
+            dmg: blastDmg * 0.45,
+            color: 0xfde68a,
+            life: 0.55,
+            homing: false,
+            friendly: true,
+            pierce: 1,
+            fromConstruct: true,
+            style: 'needle',
+            heading: a,
+          });
+        }
+      }
+    } else if (s.kind === 'gravityTurret' && reason === 'expire') {
+      // Gravity-Well Sentinel expiry: detonates in a freezing nova!
+      const novaR = (s.evolved ? 175 : 132) * aoe;
+      const novaDmg = Math.max(24, s.dmg * 2.1);
+      this.addSpellFx('ice_shatter', s.x, s.y, novaR, 0x67e8f9, 0.48, 0);
+      this.events.emit({ type: 'shockwave', x: s.x, y: s.y, maxR: novaR, color: 0x818cf8 });
+      for (const en of this.enemyHash.queryRadius(s.x, s.y, novaR)) {
+        if (en.hp <= 0) continue;
+        en.soakedSec = 4.2;
+        en.gravitySlowSec = Math.max(en.gravitySlowSec ?? 0, 2.5);
+        this.damageEnemy(en, novaDmg, { fromConstruct: true });
+      }
+    }
+
+    if (this.isNoctisStationaryTurret(s.kind) || s.kind === 'golem') {
+      this.dropShadowGears(s.x, s.y);
+    }
+  }
+
+  /** Proximity Mine-Layer detonation with shrapnel, armor shred & adjacent mine chain-detonation! */
+  private detonateShadowMine(mine: SummonEntity, chainDepth = 0): void {
+    const aoe = this.aoeMult();
+    const lv = Math.max(1, this.run.skills.noctis_mines);
+    const evolved = this.run.evolvedSkills.includes('noctis_mines');
+    const chainBonus = chainDepth > 0 ? 1.35 : 1.0;
+    const blastR = (evolved ? 115 : 82 + lv * 6) * aoe;
+    const dmg = mine.dmg * chainBonus;
+
+    this.addSpellFx('fire_blast', mine.x, mine.y, blastR, 0xfb7185, 0.4, 0);
+    this.events.emit({ type: 'burst', x: mine.x, y: mine.y, color: 0xfda4af, count: 10 });
+    for (const en of this.enemyHash.queryRadius(mine.x, mine.y, blastR)) {
+      if (en.hp <= 0) continue;
+      if (lv >= 2 || evolved) en.armorShredSec = Math.max(en.armorShredSec ?? 0, 4.0);
+      this.damageEnemy(en, dmg, { fromConstruct: true });
+    }
+    if (this.run.projectiles.length < 105) {
+      const shards = evolved ? 6 : 4;
+      for (let k = 0; k < shards; k++) {
+        const a = (Math.PI * 2 * k) / shards + Math.random() * 0.4;
+        this.run.projectiles.push({
+          id: this.nextId++,
+          x: mine.x,
+          y: mine.y,
+          vx: Math.cos(a) * 320,
+          vy: Math.sin(a) * 320,
+          r: 4.5,
+          dmg: dmg * 0.42,
+          color: 0xfb7185,
+          life: 0.45,
+          homing: false,
+          friendly: true,
+          pierce: 0,
+          fromConstruct: true,
+          style: 'needle',
+          heading: a,
+        });
+      }
+    }
+
+    // Chain-detonate adjacent shadow-mines within 108px (collect first so recursive splices never invalidate indices)!
+    if ((lv >= 2 || evolved) && chainDepth < 3) {
+      const chained: SummonEntity[] = [];
+      for (let j = this.run.summons.length - 1; j >= 0; j--) {
+        const other = this.run.summons[j];
+        if (!other || other.kind !== 'shadowMine' || other.id === mine.id) continue;
+        if (Math.hypot(other.x - mine.x, other.y - mine.y) <= 108) {
+          this.run.summons.splice(j, 1);
+          chained.push(other);
+        }
+      }
+      for (const nextMine of chained) {
+        this.detonateShadowMine(nextMine, chainDepth + 1);
+      }
+    }
+  }
+
+  /** Starfall Target-Painter: drops a 0.9s tracking orbital artillery beacon! */
+  private triggerStarfallStrike(
+    x: number,
+    y: number,
+    dmg: number,
+    rad: number,
+    targetEnemyId?: number,
+    remainingWaves = 1,
+  ): void {
+    this.run.zones.push({
+      id: this.nextId++,
+      kind: 'starfallBeacon',
+      x,
+      y,
+      r: rad,
+      poly: [],
+      life: 0.9,
+      maxLife: 0.9,
+      tickCd: 99,
+      dmg,
+      color: 0xe879f9,
+      targetEnemyId,
+      remainingWaves,
+      fromConstruct: true,
+    });
+  }
+
+  private getMaxSummonsForKind(kind: SummonKind, evolved: boolean): number {
+    const s = this.run.skills;
+    if (kind === 'ballista') return evolved ? 6 : Math.min(5, 3 + Math.floor(Math.max(0, s.noctis_ballista - 1) / 2));
+    if (kind === 'gatling') return evolved ? 5 : 4;
+    if (kind === 'tesla') return evolved ? 7 : Math.min(6, 4 + Math.floor(Math.max(0, s.noctis_tesla - 1) / 2));
+    if (kind === 'brazier') return evolved ? 4 : 3;
+    if (kind === 'gravityTurret') return evolved ? 3 : 2;
+    if (kind === 'mortar') return evolved ? 4 : 3;
+    if (kind === 'golem') return evolved ? 4 : Math.min(3, 1 + Math.floor(Math.max(0, s.noctis_golem - 1) / 2));
+    if (kind === 'crystalGolem') return evolved ? 3 : s.noctis_crystal >= 3 ? 2 : 1;
+    if (kind === 'mineLayer') return 1;
+    if (kind === 'shadowMine') return 14;
+    if (kind === 'emberMite') return 18;
+    if (kind === 'prism') return evolved ? 3 : 2;
+    if (kind === 'banner') return 3;
+    return 6;
+  }
+
   private spawnSummon(
     kind: SummonKind,
     x: number,
@@ -1479,33 +1743,21 @@ export class LumenWeaveEngine {
     color: number,
     life: number,
     evolved = false,
-  ): void {
-    const maxOfKind =
-      kind === 'ballista'
-        ? evolved
-          ? 5
-          : 4
-        : kind === 'golem'
-          ? evolved
-            ? 3
-            : 2
-          : kind === 'mortar'
-            ? evolved
-              ? 3
-              : 2
-            : kind === 'prism'
-              ? evolved
-                ? 3
-                : 2
-              : kind === 'banner'
-                ? 3
-                : 6;
+    extra?: Partial<SummonEntity>,
+  ): SummonEntity {
+    const maxOfKind = this.getMaxSummonsForKind(kind, evolved);
     const same = this.run.summons.filter((s) => s.kind === kind);
     if (same.length >= maxOfKind) {
       const oldestIdx = this.run.summons.findIndex((s) => s.kind === kind);
-      if (oldestIdx >= 0) this.run.summons.splice(oldestIdx, 1);
+      if (oldestIdx >= 0) {
+        const oldest = this.run.summons[oldestIdx];
+        this.run.summons.splice(oldestIdx, 1);
+        if (this.run.spiritId === 'noctis' && this.isNoctisStationaryTurret(kind)) {
+          this.detonateConstruct(oldest, 'cap');
+        }
+      }
     }
-    this.run.summons.push({
+    const entity: SummonEntity = {
       id: this.nextId++,
       kind,
       x,
@@ -1513,14 +1765,29 @@ export class LumenWeaveEngine {
       aimAngle: this.run.player.heading,
       life,
       maxLife: life,
-      cd: 0.25,
+      cd: kind === 'gatling' ? 0.12 : 0.25,
       dmg,
-      r: kind === 'golem' ? 18 : kind === 'banner' ? 92 : kind === 'sigil' ? 62 : 16,
+      r:
+        kind === 'golem'
+          ? 20
+          : kind === 'emberMite'
+            ? 10
+            : kind === 'shadowMine'
+              ? 12
+              : kind === 'banner'
+                ? 92
+                : kind === 'sigil'
+                  ? 62
+                  : 16,
       color,
       overchargedSec: 0,
       recoil: 0,
       evolved,
-    });
+      shotCount: 0,
+      ...extra,
+    };
+    this.run.summons.push(entity);
+    return entity;
   }
 
   private triggerMeleeCleave(
@@ -1727,18 +1994,49 @@ export class LumenWeaveEngine {
   private updateSummons(dt: number): void {
     const aoe = this.aoeMult();
     const cdr = this.cdrMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
+    const isNoctis = this.run.spiritId === 'noctis';
+
     for (let i = this.run.summons.length - 1; i >= 0; i--) {
+      if (i >= this.run.summons.length) continue;
       const s = this.run.summons[i];
-      s.life -= dt;
+      if (!s) continue;
+      let distToPlayer = Math.hypot(s.x - px, s.y - py);
+
+      // Core Passive 1 — Shadow-Phase Relocation: stationary turrets >650px away dissolve into black smoke & blink ahead!
+      if (isNoctis && this.isNoctisStationaryTurret(s.kind) && distToPlayer > 650) {
+        this.events.emit({ type: 'burst', x: s.x, y: s.y, color: 0x3b0764, count: 10 });
+        const offsetAng = this.run.player.heading + ((s.id % 5) - 2) * 0.42;
+        const offsetDist = 78 + (s.id % 3) * 18;
+        s.x = px + Math.cos(offsetAng) * offsetDist;
+        s.y = py + Math.sin(offsetAng) * offsetDist;
+        s.cd = 0; // Instantly resets attack timer!
+        distToPlayer = Math.hypot(s.x - px, s.y - py);
+        this.events.emit({ type: 'burst', x: s.x, y: s.y, color: 0xc4b5fd, count: 10 });
+        this.events.emit({ type: 'shockwave', x: s.x, y: s.y, maxR: 52, color: 0x818cf8 });
+      }
+
+      // Core Passive 2 — Architect's Overclock Aura: standing within 220px grants +35% Attack Speed & extends duration!
+      const inOverclockAura = isNoctis && distToPlayer <= 220;
+      s.overclockedAura = inOverclockAura;
+      if (!s.permanent) {
+        s.life -= dt * (inOverclockAura ? 0.55 : 1.0);
+      }
       s.recoil = Math.max(0, s.recoil - dt * 5);
       if (s.overchargedSec > 0) s.overchargedSec = Math.max(0, s.overchargedSec - dt);
-      const speedMult = s.overchargedSec > 0 ? 2.0 : 1.0;
+
+      const recallBoost = s.overchargedSec > 0 ? (this.run.evolvedSkills.includes('noctis_recall') ? 1.9 : 1.65) : 1.0;
+      const auraBoost = inOverclockAura ? 1.35 : 1.0;
+      const speedMult = recallBoost * auraBoost;
       s.cd -= dt * speedMult;
 
       if (s.kind === 'ballista') {
-        // Pivoting mechanical spirit crossbow turret firing piercing siege bolts!
-        const near = this.enemyHash.queryRadius(s.x, s.y, 350);
-        let target = near.find((e) => e.id === this.run.commandTargetId) ?? near[0];
+        // Obsidian Ballista: High-Piercing Line Sniper locking onto the highest-HP enemy!
+        const balLv = Math.max(1, this.run.skills.noctis_ballista);
+        const near = this.enemyHash.queryRadius(s.x, s.y, 390).filter((e) => e.hp > 0);
+        near.sort((a, b) => b.hp - a.hp);
+        const target = near[0];
         if (target) {
           const desired = Math.atan2(target.y - s.y, target.x - s.x);
           let diff = desired - s.aimAngle;
@@ -1747,81 +2045,419 @@ export class LumenWeaveEngine {
           s.aimAngle += diff * Math.min(1, dt * 11);
 
           if (s.cd <= 0) {
-            s.cd = (s.evolved ? 0.45 : 0.72) * cdr;
+            s.cd = (s.evolved ? 0.95 : Math.max(1.05, 1.4 - (balLv - 1) * 0.08)) * cdr;
             s.recoil = 1;
             this.events.emit({ type: 'sfx', kind: 'ballista' });
-            const shots = s.evolved || s.overchargedSec > 0 ? [-0.09, 0.09] : [0];
-            for (const off of shots) {
+            const fan = s.evolved || balLv >= 3 ? [-0.14, 0, 0.14] : [0];
+            const pierceCount = s.evolved || balLv >= 4 ? 99 : 4 + balLv;
+            const explodeElite = s.evolved || balLv >= 5;
+            for (const off of fan) {
               const a = s.aimAngle + off;
               this.run.projectiles.push({
                 id: this.nextId++,
                 x: s.x + Math.cos(a) * 16,
                 y: s.y + Math.sin(a) * 16,
-                vx: Math.cos(a) * 430,
-                vy: Math.sin(a) * 430,
-                r: 6.5,
-                dmg: s.dmg * (s.overchargedSec > 0 ? 1.35 : 1),
+                vx: Math.cos(a) * 480,
+                vy: Math.sin(a) * 480,
+                r: 7,
+                dmg: s.dmg * (s.overchargedSec > 0 ? 1.25 : 1),
                 color: s.overchargedSec > 0 ? 0xfde047 : s.color,
-                life: 1.4,
+                life: 1.35,
                 homing: false,
                 friendly: true,
-                pierce: s.evolved ? 4 : 2,
+                pierce: pierceCount,
+                knockbackForce: 145,
+                explodeElite,
+                fromConstruct: true,
                 style: 'bolt',
                 heading: a,
               });
             }
           }
         }
-      } else if (s.kind === 'mortar') {
-        // Starlight Artillery Cauldron lobbing explosive star-shells!
-        const near = this.enemyHash.queryRadius(s.x, s.y, 390);
-        const target = near.find((e) => e.id === this.run.commandTargetId) ?? near[0];
-        if (target && s.cd <= 0) {
-          s.cd = (s.evolved ? 1.05 : 1.65) * cdr;
-          s.recoil = 1;
-          this.events.emit({ type: 'sfx', kind: 'ballista' });
+      } else if (s.kind === 'gatling') {
+        // Clockwork Gatling Turret: 5->9 shots/sec closest-target repeater; every 4th ricochets, every 12th rail-round!
+        const gatLv = Math.max(1, this.run.skills.noctis_gatling);
+        const near = this.enemyHash.queryRadius(s.x, s.y, 330).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          near.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+          const target = near[0];
           const a = Math.atan2(target.y - s.y, target.x - s.x);
           s.aimAngle = a;
-          this.run.projectiles.push({
-            id: this.nextId++,
-            x: s.x,
-            y: s.y,
-            vx: Math.cos(a) * 265,
-            vy: Math.sin(a) * 265,
-            r: 9,
-            dmg: s.dmg * (s.overchargedSec > 0 ? 1.4 : 1),
-            color: 0xfbbf24,
-            life: 1.6,
-            homing: false,
-            friendly: true,
-            pierce: 0,
-            explodeR: (s.evolved ? 110 : 78) * aoe,
-            style: 'mortarShell',
-            heading: a,
-          });
+          if (s.cd <= 0) {
+            const shotsPerSec = s.evolved ? 11 : Math.min(9, 5 + (gatLv - 1));
+            s.cd = (1 / shotsPerSec) * cdr;
+            s.recoil = 0.65;
+            s.shotCount = (s.shotCount ?? 0) + 1;
+
+            if (s.shotCount % 12 === 0) {
+              // Every 12th shot: heavy armor-piercing rail-round!
+              const rx = s.x + Math.cos(a) * 340;
+              const ry = s.y + Math.sin(a) * 340;
+              this.addSpellFx('rail_beam', s.x, s.y, 12, 0xfde047, 0.22, a, rx, ry);
+              for (const en of this.enemyHash.queryRadius(s.x, s.y, 345)) {
+                if (en.hp <= 0) continue;
+                if (pointToSegmentDist(en.x, en.y, s.x, s.y, rx, ry) <= en.r + 12) {
+                  en.armorShredSec = Math.max(en.armorShredSec ?? 0, 4.0);
+                  this.damageEnemy(en, s.dmg * 3.4, { fromConstruct: true });
+                }
+              }
+            } else {
+              const isRicochet = (gatLv >= 2 || s.evolved) && s.shotCount % 4 === 0;
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: s.x + Math.cos(a) * 14,
+                y: s.y + Math.sin(a) * 14,
+                vx: Math.cos(a) * 440,
+                vy: Math.sin(a) * 440,
+                r: 4.5,
+                dmg: s.dmg,
+                color: isRicochet ? 0xfef08a : 0xfbbf24,
+                life: 0.9,
+                homing: false,
+                friendly: true,
+                pierce: 0,
+                bounces: isRicochet ? 2 : 0,
+                knockbackForce: 72,
+                fromConstruct: true,
+                style: 'needle',
+                heading: a,
+              });
+            }
+          }
+        }
+      } else if (s.kind === 'tesla') {
+        // Arcane Tesla Pylon: zaps 3->6 enemies with shadow-lightning every 1.1s + 0.3s micro-stun!
+        const tesLv = Math.max(1, this.run.skills.noctis_tesla);
+        if (s.cd <= 0) {
+          const targets = this.enemyHash.queryRadius(s.x, s.y, 280 * aoe).filter((e) => e.hp > 0);
+          if (targets.length > 0) {
+            s.cd = (s.evolved ? 0.72 : 1.1) * cdr;
+            s.recoil = 0.85;
+            this.events.emit({ type: 'sfx', kind: 'electric' });
+            const maxZaps = s.evolved ? 7 : Math.min(6, 2 + tesLv);
+            const stunDur = tesLv >= 2 || s.evolved ? 0.3 : 0;
+            for (let k = 0; k < Math.min(maxZaps, targets.length); k++) {
+              const en = targets[k];
+              this.run.arcs.push({ x1: s.x, y1: s.y, x2: en.x, y2: en.y, color: 0xa78bfa, life: 0.9, width: 2.6 });
+              if (stunDur > 0) en.stunSec = Math.max(en.stunSec ?? 0, en.kind === 'boss' ? 0.1 : stunDur);
+              this.damageEnemy(en, s.dmg, { fromConstruct: true });
+            }
+          }
+        }
+      } else if (s.kind === 'brazier') {
+        // Hellfire Brazier Turret: rotating 360° furnace spewing 90° (180° opposite Lv.3+) dark-emerald flame cones!
+        const brLv = Math.max(1, this.run.skills.noctis_brazier);
+        s.aimAngle += dt * (s.evolved ? 1.75 : 1.25) * speedMult;
+        if (s.cd <= 0) {
+          s.cd = 0.22 * cdr;
+          const dualCone = s.evolved || brLv >= 3;
+          const reach = (s.evolved ? 160 : 95 + (brLv - 1) * 12) * aoe;
+          const cones = dualCone ? [s.aimAngle, s.aimAngle + Math.PI] : [s.aimAngle];
+          const halfArc = Math.PI * 0.25; // 90° cone!
+          for (const coneAng of cones) {
+            for (const en of this.enemyHash.queryRadius(s.x, s.y, reach + 16)) {
+              if (en.hp <= 0) continue;
+              const dx = en.x - s.x;
+              const dy = en.y - s.y;
+              if (Math.hypot(dx, dy) > reach + en.r) continue;
+              let diff = Math.atan2(dy, dx) - coneAng;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= halfArc) {
+                en.burnSec = Math.max(en.burnSec, 3.5);
+                en.burnDps = Math.min(s.dmg * 4, Math.max(en.burnDps, 0) + s.dmg * 0.45);
+                en.hellfireBurn = true;
+                this.damageEnemy(en, s.dmg, { fromConstruct: true });
+              }
+            }
+          }
+        }
+      } else if (s.kind === 'gravityTurret') {
+        // Gravity-Well Sentinel: pulses dark gravity every 1.2s slowing 45%, pulling tightly & stripping 25% armor!
+        const grLv = Math.max(1, this.run.skills.noctis_gravity);
+        const pullR = (s.evolved ? 185 : 138 + grLv * 8) * aoe;
+        const pullForce = (s.evolved ? 135 : 78 + grLv * 12) * speedMult;
+        for (const en of this.enemyHash.queryRadius(s.x, s.y, pullR)) {
+          if (en.hp <= 0) continue;
+          en.gravitySlowSec = Math.max(en.gravitySlowSec ?? 0, 0.5);
+          if (en.kind !== 'boss') {
+            const dx = s.x - en.x;
+            const dy = s.y - en.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 22) {
+              en.x += (dx / d) * pullForce * dt;
+              en.y += (dy / d) * pullForce * dt;
+            }
+          }
+        }
+        if (s.cd <= 0) {
+          s.cd = (s.evolved ? 0.9 : 1.2) * cdr;
+          this.events.emit({ type: 'shockwave', x: s.x, y: s.y, maxR: pullR, color: 0x818cf8 });
+          for (const en of this.enemyHash.queryRadius(s.x, s.y, pullR)) {
+            if (en.hp <= 0) continue;
+            en.gravitySlowSec = Math.max(en.gravitySlowSec ?? 0, 1.8);
+            if (grLv >= 2 || s.evolved) en.armorShredSec = Math.max(en.armorShredSec ?? 0, 3.0);
+            this.damageEnemy(en, s.dmg, { fromConstruct: true });
+          }
+        }
+      } else if (s.kind === 'mortar') {
+        // Abyssal Siege Mortar: shells largest cluster anywhere on screen with 0.6s warning ring -> Crater + Scorched Earth!
+        const morLv = Math.max(1, this.run.skills.noctis_mortar);
+        const near = this.enemyHash.queryRadius(s.x, s.y, 460).filter((e) => e.hp > 0);
+        if (near.length > 0 && s.cd <= 0) {
+          s.cd = (s.evolved ? 1.55 : 2.2) * cdr;
+          s.recoil = 1;
+          this.events.emit({ type: 'sfx', kind: 'ballista' });
+          let bestEn = near[0];
+          let bestClump = -1;
+          for (let idx = 0; idx < Math.min(12, near.length); idx++) {
+            const count = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 95).length;
+            if (count > bestClump) {
+              bestClump = count;
+              bestEn = near[idx];
+            }
+          }
+          s.aimAngle = Math.atan2(bestEn.y - s.y, bestEn.x - s.x);
+          const shells = s.evolved || morLv >= 3 ? 3 : 1;
+          const blastR = (s.evolved ? 132 : 84 * (1 + (morLv - 1) * 0.11)) * aoe;
+          for (let sh = 0; sh < shells; sh++) {
+            const ox = sh === 0 ? 0 : Math.cos(sh * 2.2) * 52;
+            const oy = sh === 0 ? 0 : Math.sin(sh * 2.2) * 52;
+            const delay = 0.6 + sh * 0.22;
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'mortarTelegraph',
+              x: bestEn.x + ox,
+              y: bestEn.y + oy,
+              r: blastR,
+              poly: [],
+              life: delay,
+              maxLife: delay,
+              tickCd: 99,
+              dmg: s.dmg * (s.overchargedSec > 0 ? 1.25 : 1),
+              color: 0xf59e0b,
+              fromConstruct: true,
+            });
+          }
         }
       } else if (s.kind === 'golem') {
-        // Autonomous Starforged Sentinel marching toward flocks & earth-slamming!
-        const near = this.enemyHash.queryRadius(s.x, s.y, 320);
-        const target = near.find((e) => e.id === this.run.commandTargetId) ?? near[0];
-        const gx = target ? target.x : this.run.player.x + Math.cos(this.run.runSec * 1.4 + s.id) * 95;
-        const gy = target ? target.y : this.run.player.y + Math.sin(this.run.runSec * 1.4 + s.id) * 95;
+        // Obsidian Juggernaut Golem: Frontline tank charging densest pack, AoE fist cleave, taunt pulse & 3rd-hit seismic stomp!
+        const golLv = Math.max(1, this.run.skills.noctis_golem);
+        const near = this.enemyHash.queryRadius(px, py, 360).filter((e) => e.hp > 0);
+        let target: EnemyEntity | undefined = near[0];
+        if (near.length > 1) {
+          let bestC = -1;
+          for (let idx = 0; idx < Math.min(10, near.length); idx++) {
+            const c = this.enemyHash.queryRadius(near[idx].x, near[idx].y, 85).length;
+            if (c > bestC) {
+              bestC = c;
+              target = near[idx];
+            }
+          }
+        }
+        const gx = target ? target.x : px + Math.cos(this.run.runSec * 1.3 + s.id) * 95;
+        const gy = target ? target.y : py + Math.sin(this.run.runSec * 1.3 + s.id) * 95;
         const dx = gx - s.x;
         const dy = gy - s.y;
         const d = Math.hypot(dx, dy) || 1;
         s.aimAngle = Math.atan2(dy, dx);
-        if (d > 26) {
-          const spd = (s.evolved ? 155 : 122) * (s.overchargedSec > 0 ? 1.35 : 1);
+        if (d > 24) {
+          const spd = (s.evolved ? 165 : 132) * (s.overchargedSec > 0 ? 1.25 : 1);
           s.x += (dx / d) * spd * dt;
           s.y += (dy / d) * spd * dt;
         }
-        if (target && d < 66 && s.cd <= 0) {
-          s.cd = (s.evolved ? 0.85 : 1.2) * cdr;
+        // Taunt pulse forces nearby non-boss enemies to engage the Golem instead of Noctis!
+        s.tauntCd = (s.tauntCd ?? 0) - dt;
+        if (s.tauntCd <= 0) {
+          s.tauntCd = 1.6;
+          for (const en of this.enemyHash.queryRadius(s.x, s.y, 165)) {
+            if (en.hp > 0 && en.kind !== 'boss') {
+              en.tauntedBySummonId = s.id;
+              en.tauntSec = 2.6;
+            }
+          }
+        }
+        if (target && d < 74 && s.cd <= 0) {
+          s.cd = (s.evolved ? 1.05 : 1.5) * cdr;
           s.recoil = 1;
-          const slamR = (s.evolved ? 95 : 70) * aoe;
-          this.addSpellFx('earth_crater', s.x, s.y, slamR, 0x818cf8, 0.42, s.aimAngle);
+          s.shotCount = (s.shotCount ?? 0) + 1;
+          const isStomp = (golLv >= 2 || s.evolved) && s.shotCount % 3 === 0;
+          const slamR = (isStomp ? 118 : 78) * aoe;
+          this.addSpellFx(isStomp ? 'earth_crater' : 'melee_arc', s.x, s.y, slamR, isStomp ? 0xf59e0b : 0x818cf8, 0.38, s.aimAngle);
           for (const en of this.enemyHash.queryRadius(s.x, s.y, slamR)) {
-            this.damageEnemy(en, s.dmg);
+            if (en.hp <= 0) continue;
+            if (isStomp) en.stunSec = Math.max(en.stunSec ?? 0, en.kind === 'boss' ? 0.25 : 0.65);
+            this.damageEnemy(en, s.dmg * (isStomp ? 1.65 : 1.0), { fromConstruct: true });
+          }
+        }
+      } else if (s.kind === 'emberMite') {
+        // Volatile Ember-Mite: sprints at nearest (or burning/debuffed Lv.3+) enemy & self-detonates in AoE fire blast!
+        const miteLv = Math.max(1, this.run.skills.noctis_mites);
+        const near = this.enemyHash.queryRadius(s.x, s.y, 380).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          if (miteLv >= 3 || s.evolved) {
+            near.sort((a, b) => {
+              const aPrio = a.burnSec > 0 || (a.gravitySlowSec ?? 0) > 0 || (a.markSec ?? 0) > 0 ? 1 : 0;
+              const bPrio = b.burnSec > 0 || (b.gravitySlowSec ?? 0) > 0 || (b.markSec ?? 0) > 0 ? 1 : 0;
+              if (bPrio !== aPrio) return bPrio - aPrio;
+              return Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y);
+            });
+          } else {
+            near.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+          }
+          const tgt = near[0];
+          const dx = tgt.x - s.x;
+          const dy = tgt.y - s.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const spd = (s.evolved ? 360 : 215 * (1 + (miteLv - 1) * 0.15)) * (s.overchargedSec > 0 ? 1.25 : 1);
+          s.aimAngle = Math.atan2(dy, dx);
+          s.x += (dx / d) * spd * dt;
+          s.y += (dy / d) * spd * dt;
+          if (d <= tgt.r + s.r + 8) {
+            const blastR = (s.evolved ? 95 : 64 + miteLv * 5) * aoe;
+            this.addSpellFx('fire_blast', s.x, s.y, blastR, 0xf97316, 0.34, 0);
+            for (const en of this.enemyHash.queryRadius(s.x, s.y, blastR)) {
+              if (en.hp <= 0) continue;
+              en.burnSec = Math.max(en.burnSec, 2.5);
+              en.burnDps = Math.max(en.burnDps, s.dmg * 0.35);
+              this.damageEnemy(en, s.dmg, { fromConstruct: true });
+            }
+            if ((miteLv >= 3 || s.evolved) && this.run.zones.filter((z) => z.kind === 'tarPuddle').length < 10) {
+              this.run.zones.push({
+                id: this.nextId++,
+                kind: 'tarPuddle',
+                x: s.x,
+                y: s.y,
+                r: 46 * aoe,
+                poly: [],
+                life: 3.0,
+                maxLife: 3.0,
+                tickCd: 0.35,
+                dmg: s.dmg * 0.38,
+                color: 0xf97316,
+                fromConstruct: true,
+              });
+            }
+            this.run.summons.splice(i, 1);
+            continue;
+          }
+        }
+      } else if (s.kind === 'crystalGolem') {
+        // Soul-Crystal Golem: orbits Noctis, flies out to vacuum XP gems & fires 3 homing shards every 1.0s!
+        const orbitAng = this.run.runSec * 1.9 + (s.orbitIdx ?? 0) * ((Math.PI * 2) / Math.max(1, this.run.skills.noctis_crystal >= 3 ? 2 : 1));
+        let destX = px + Math.cos(orbitAng) * 92;
+        let destY = py + Math.sin(orbitAng) * 92;
+        // Automatically fly out to harvest nearby un-magnetized XP/Gear gems!
+        let closestGem: GemEntity | null = null;
+        let bestGemD = 260;
+        for (const g of this.run.gems) {
+          if (g.magnetized) continue;
+          const gd = Math.hypot(g.x - px, g.y - py);
+          if (gd < bestGemD) {
+            bestGemD = gd;
+            closestGem = g;
+          }
+        }
+        if (closestGem) {
+          destX = closestGem.x;
+          destY = closestGem.y;
+        }
+        const dx = destX - s.x;
+        const dy = destY - s.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > 6) {
+          const spd = 290;
+          s.x += (dx / d) * Math.min(d, spd * dt);
+          s.y += (dy / d) * Math.min(d, spd * dt);
+        }
+        // Vacuum all gems within 72px of Crystal Golem straight to Noctis & count toward +10% Attack Speed buff!
+        for (const g of this.run.gems) {
+          if (!g.magnetized && Math.hypot(g.x - s.x, g.y - s.y) < 76) {
+            g.magnetized = true;
+            if (g.kind === 'xp') {
+              this.run.crystalGemCount += 1;
+              if (this.run.crystalGemCount >= 10) {
+                this.run.crystalGemCount = 0;
+                this.run.crystalHasteSec = 6.0;
+              }
+            }
+          }
+        }
+        if (s.cd <= 0) {
+          const near = this.enemyHash.queryRadius(s.x, s.y, 330).filter((e) => e.hp > 0);
+          if (near.length > 0) {
+            s.cd = (s.evolved ? 0.65 : 1.0) * cdr;
+            for (let k = 0; k < 3; k++) {
+              const tgt = near[k % near.length];
+              const a = Math.atan2(tgt.y - s.y, tgt.x - s.x) + (k - 1) * 0.16;
+              this.run.projectiles.push({
+                id: this.nextId++,
+                x: s.x,
+                y: s.y,
+                vx: Math.cos(a) * 340,
+                vy: Math.sin(a) * 340,
+                r: 5,
+                dmg: s.dmg,
+                color: 0x38bdf8,
+                life: 1.5,
+                homing: true,
+                friendly: true,
+                pierce: 0,
+                fromConstruct: true,
+                style: 'needle',
+                heading: a,
+              });
+            }
+          }
+        }
+      } else if (s.kind === 'mineLayer') {
+        // Proximity Mine-Layer: trails smoothly behind Noctis lobbing 4 armed shadow-mines every 2.5s!
+        const behindX = px - Math.cos(this.run.player.heading) * 46;
+        const behindY = py - Math.sin(this.run.player.heading) * 46;
+        s.x += (behindX - s.x) * Math.min(1, dt * 6);
+        s.y += (behindY - s.y) * Math.min(1, dt * 6);
+        s.aimAngle = this.run.player.heading;
+        if (s.cd <= 0) {
+          const mLv = Math.max(1, this.run.skills.noctis_mines);
+          const evolved = this.run.evolvedSkills.includes('noctis_mines');
+          s.cd = (evolved ? 1.8 : 2.5) * cdr;
+          const count = evolved ? 6 : 4;
+          for (let k = 0; k < count; k++) {
+            const a = (Math.PI * 2 * k) / count + Math.random() * 0.6;
+            const dist = 52 + Math.random() * 58;
+            this.spawnSummon(
+              'shadowMine',
+              s.x + Math.cos(a) * dist,
+              s.y + Math.sin(a) * dist,
+              s.dmg,
+              0xfb7185,
+              12,
+              evolved,
+              { shotCount: mLv },
+            );
+          }
+        }
+      } else if (s.kind === 'shadowMine') {
+        // Armed Shadow-Mine: Lv.2+ hops toward enemies within 120px & chain-detonates on proximity!
+        const armed = s.life < s.maxLife - 0.35;
+        if (armed) {
+          const mLv = Math.max(1, this.run.skills.noctis_mines);
+          const near = this.enemyHash.queryRadius(s.x, s.y, 125).filter((e) => e.hp > 0);
+          if (near.length > 0) {
+            near.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+            const tgt = near[0];
+            const d = Math.hypot(tgt.x - s.x, tgt.y - s.y);
+            if ((mLv >= 2 || s.evolved) && d <= 122 && d > 20) {
+              // Homing mine hops briskly toward the enemy!
+              s.x += ((tgt.x - s.x) / d) * 185 * dt;
+              s.y += ((tgt.y - s.y) / d) * 185 * dt;
+            }
+            if (d <= tgt.r + 28) {
+              this.run.summons.splice(i, 1);
+              this.detonateShadowMine(s, 0);
+              continue;
+            }
           }
         }
       } else if (s.kind === 'prism') {
@@ -1885,7 +2521,7 @@ export class LumenWeaveEngine {
           continue;
         }
       } else if (s.kind === 'banner') {
-        // Sylva's Paladin War-Banner pulsing seismic healing rings!
+        // Paladin War-Banner pulsing seismic healing rings!
         if (s.cd <= 0) {
           s.cd = 0.72 * cdr;
           const rad = s.r * aoe;
@@ -1893,14 +2529,17 @@ export class LumenWeaveEngine {
           for (const en of this.enemyHash.queryRadius(s.x, s.y, rad)) {
             this.damageEnemy(en, s.dmg);
           }
-          if (Math.hypot(this.run.player.x - s.x, this.run.player.y - s.y) < rad) {
+          if (Math.hypot(px - s.x, py - s.y) < rad) {
             this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 3.5);
           }
         }
       }
 
-      if (s.life <= 0) {
+      if (!s.permanent && s.life <= 0) {
         this.run.summons.splice(i, 1);
+        if (isNoctis) {
+          this.detonateConstruct(s, 'expire');
+        }
       }
     }
   }
@@ -2967,226 +3606,363 @@ export class LumenWeaveEngine {
     }
   }
 
-  // ===================== 4. NOCTIS — GRAND SUMMONER / SIEGE ARCHITECT KIT =====================
+  // ===================== 4. NOCTIS — ARCANE ARTIFICER / SHADOW-ENGINEER (14 SKILLS · 4 PILLARS) =====================
   private updateNoctisKit(dt: number): void {
-    const mult = this.damageMultiplier();
+    const mult = this.getNoctisConstructDmgMult();
     const cdr = this.cdrMult();
     const aoe = this.aoeMult();
+    const px = this.run.player.x;
+    const py = this.run.player.y;
 
-    // Skill 1 (Starter): Astral Ballista (pivoting mechanical spirit crossbow turrets!)
-    const tLv = this.run.skills.noctis_totem;
-    if (tLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('noctis_totem');
-      this.cdSecondary -= dt;
-      if (this.cdSecondary <= 0) {
-        this.cdSecondary = (evolved ? 2.1 : Math.max(2.7, 4.5 - tLv * 0.32)) * cdr;
+    // ================= PILLAR 1: BALLISTAS & TURRET SYSTEMS (5) =================
+
+    // 1. Obsidian Ballista (Starter — High-Piercing Line Sniper, lasts 10s, max 3->5)
+    const balLv = this.run.skills.noctis_ballista;
+    if (balLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_ballista');
+      this.cdNoctisBallista -= dt;
+      if (this.cdNoctisBallista <= 0) {
+        this.cdNoctisBallista = (evolved ? 2.1 : Math.max(2.3, 3.2 - (balLv - 1) * 0.2)) * cdr;
         this.spawnSummon(
           'ballista',
-          this.run.player.x,
-          this.run.player.y,
-          (evolved ? 28 : 13 + tLv * 4.2) * mult,
+          px + (Math.random() - 0.5) * 28,
+          py + (Math.random() - 0.5) * 28,
+          (evolved ? 38 : 18 + balLv * 5) * mult,
           0xfde047,
-          evolved ? 18 : 14,
+          evolved ? 14 : 10,
           evolved,
         );
       }
     }
 
-    // Skill 2: Command Mark (homing feathers rallying ALL Ballistas, Mortars & Golems onto target!)
-    const fLv = this.run.skills.noctis_feathers;
-    if (fLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('noctis_feathers');
-      this.cdPrimary -= dt;
-      if (this.cdPrimary <= 0 && this.run.enemies.length > 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 330);
-        if (near.length > 0) {
-          near.sort((a, b) => b.maxHp - a.maxHp);
-          this.run.commandTargetId = near[0].id;
-          this.cdPrimary = (evolved ? 0.45 : Math.max(0.65, 1.25 - fLv * 0.11)) * cdr;
-          const count = evolved ? 5 : Math.min(4, fLv + 1);
-          for (let i = 0; i < count; i++) {
-            const t = near[i % near.length];
-            const ang = Math.atan2(t.y - this.run.player.y, t.x - this.run.player.x) + (i - (count - 1) / 2) * 0.16;
-            this.run.projectiles.push({
-              id: this.nextId++,
-              x: this.run.player.x,
-              y: this.run.player.y,
-              vx: Math.cos(ang) * 330,
-              vy: Math.sin(ang) * 330,
-              r: 6.5,
-              dmg: (evolved ? 20 : 10 + fLv * 3.5) * mult,
-              color: 0xc4b5fd,
-              life: 1.9,
-              homing: true,
-              friendly: true,
-              pierce: evolved ? 3 : 1,
-              style: 'feather',
-              heading: ang,
-            });
-          }
-        }
+    // 2. Clockwork Gatling Turret (Rapid-Fire Suppression, lasts 8s, max 4)
+    const gatLv = this.run.skills.noctis_gatling;
+    if (gatLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_gatling');
+      this.cdNoctisGatling -= dt;
+      if (this.cdNoctisGatling <= 0) {
+        this.cdNoctisGatling = (evolved ? 2.0 : 2.8) * cdr;
+        this.spawnSummon(
+          'gatling',
+          px + Math.cos(this.run.player.heading + 0.6) * 26,
+          py + Math.sin(this.run.player.heading + 0.6) * 26,
+          (evolved ? 16 : 6.5 + gatLv * 2.2) * mult,
+          0xfbbf24,
+          evolved ? 11 : 8,
+          evolved,
+        );
       }
     }
 
-    // Skill 3: Prism Obelisk (levitating crystal Starlight Laser Totems!)
-    const gLv = this.run.skills.noctis_gale;
-    if (gLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('noctis_gale');
-      this.cdTertiary -= dt;
-      const maxTotems = evolved ? 5 : Math.min(4, 1 + Math.ceil(gLv / 2));
-      if (this.cdTertiary <= 0) {
-        this.cdTertiary = (evolved ? 2.1 : Math.max(2.7, 4.4 - gLv * 0.3)) * cdr;
-        this.run.totems.push({
-          id: this.nextId++,
-          x: this.run.player.x,
-          y: this.run.player.y,
-          life: evolved ? 13 : 9.5,
-          maxLife: evolved ? 13 : 9.5,
-          cd: 0.25,
-          dmg: (evolved ? 26 : 12 + gLv * 4) * mult,
-          color: 0xc4b5fd,
-        });
-        if (this.run.totems.length > maxTotems) this.run.totems.shift();
+    // 3. Arcane Tesla Pylon (Chain Lightning & 320px High-Voltage Laser Fence, lasts 10s, max 4->6)
+    const tesLv = this.run.skills.noctis_tesla;
+    if (tesLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_tesla');
+      this.cdNoctisTesla -= dt;
+      if (this.cdNoctisTesla <= 0) {
+        this.cdNoctisTesla = (evolved ? 2.3 : 3.5) * cdr;
+        this.spawnSummon(
+          'tesla',
+          px + (Math.random() - 0.5) * 32,
+          py + (Math.random() - 0.5) * 32,
+          (evolved ? 32 : 14 + tesLv * 4.5) * mult,
+          0xa78bfa,
+          evolved ? 14 : 10,
+          evolved,
+        );
       }
     }
 
-    for (let i = this.run.totems.length - 1; i >= 0; i--) {
-      const tot = this.run.totems[i];
-      tot.life -= dt;
-      tot.cd -= dt;
-      if (tot.cd <= 0) {
-        const evolved = this.run.evolvedSkills.includes('noctis_gale');
-        const hits = this.enemyHash.queryRadius(tot.x, tot.y, 260);
-        if (hits.length > 0) {
-          tot.cd = (evolved ? 0.36 : 0.65) * cdr;
-          const shots = evolved ? 2 : 1;
-          for (let s = 0; s < Math.min(shots, hits.length); s++) {
-            const target = hits[s];
-            this.run.arcs.push({ x1: tot.x, y1: tot.y, x2: target.x, y2: target.y, color: 0xfde047, life: 0.9, width: 2.8 });
-            this.damageEnemy(target, tot.dmg);
-          }
-        }
+    // 4. Hellfire Brazier Turret (Rotating 360° dark-emerald flame furnace, lasts 9s, max 3)
+    const brLv = this.run.skills.noctis_brazier;
+    if (brLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_brazier');
+      this.cdNoctisBrazier -= dt;
+      if (this.cdNoctisBrazier <= 0) {
+        this.cdNoctisBrazier = (evolved ? 2.8 : 4.0) * cdr;
+        this.spawnSummon(
+          'brazier',
+          px + Math.cos(this.run.player.heading - 0.6) * 26,
+          py + Math.sin(this.run.player.heading - 0.6) * 26,
+          (evolved ? 22 : 9 + brLv * 3) * mult,
+          0x34d399,
+          evolved ? 12 : 9,
+          evolved,
+        );
       }
-      if (tot.life <= 0) this.run.totems.splice(i, 1);
     }
 
-    // Skill 5: Singularity Spire (cosmic gravity well grouping waves in front of your turrets!)
-    const gravLv = this.run.skills.noctis_gravity;
-    if (gravLv > 0) {
+    // 5. Gravity-Well Sentinel (Hovering CC sphere pulsing 45% slow & pull, lasts 8s, max 2)
+    const grLv = this.run.skills.noctis_gravity;
+    if (grLv > 0) {
       const evolved = this.run.evolvedSkills.includes('noctis_gravity');
-      this.cdAux1 -= dt;
-      if (this.cdAux1 <= 0 && this.run.zones.length < 6) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
-        if (near.length > 0) {
-          this.cdAux1 = (evolved ? 2.4 : Math.max(3.0, 5.0 - gravLv * 0.36)) * cdr;
-          const t = near[0];
-          const dur = evolved ? 3.4 : 2.5 + gravLv * 0.15;
-          this.run.zones.push({
-            id: this.nextId++,
-            kind: 'gravity',
-            x: t.x,
-            y: t.y,
-            r: (evolved ? 132 : 84 + gravLv * 9) * aoe,
-            poly: [],
-            life: dur,
-            maxLife: dur,
-            tickCd: 0.25,
-            dmg: (evolved ? 22 : 9 + gravLv * 3.5) * mult,
-            color: 0x818cf8,
-          });
-        }
+      this.cdNoctisGravity -= dt;
+      if (this.cdNoctisGravity <= 0) {
+        this.cdNoctisGravity = (evolved ? 3.2 : 4.5) * cdr;
+        const near = this.enemyHash.queryRadius(px, py, 270);
+        const gx = near.length > 0 ? near[0].x : px + Math.cos(this.run.player.heading) * 90;
+        const gy = near.length > 0 ? near[0].y : py + Math.sin(this.run.player.heading) * 90;
+        this.spawnSummon(
+          'gravityTurret',
+          gx,
+          gy,
+          (evolved ? 26 : 11 + grLv * 3.5) * mult,
+          0x818cf8,
+          evolved ? 11 : 8,
+          evolved,
+        );
       }
     }
 
-    // Skill 6: Link Conduit (golden constellation tether linking foes & shattering all!)
-    const conLv = this.run.skills.noctis_constellation;
-    if (conLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('noctis_constellation');
-      this.cdAux2 -= dt;
-      if (this.cdAux2 <= 0) {
-        const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 290);
-        if (near.length >= 2) {
-          this.cdAux2 = (evolved ? 1.5 : Math.max(1.95, 3.5 - conLv * 0.28)) * cdr;
-          const count = Math.min(near.length, evolved ? 8 : conLv + 3);
-          const linked = near.slice(0, count);
-          const dmg = (evolved ? 38 : 16 + conLv * 5) * mult;
-          for (let i = 0; i < linked.length; i++) {
-            const a = linked[i];
-            const b = linked[(i + 1) % linked.length];
-            this.run.arcs.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: 0xfef08a, life: 1.2, width: 2.8 });
-            this.damageEnemy(a, dmg);
-            this.events.emit({ type: 'burst', x: a.x, y: a.y, color: 0xfde047, count: 6 });
-          }
-        }
-      }
-    }
+    // ================= PILLAR 2: GOLEM CONSTRUCTS (3) =================
 
-    // Skill 7: Aegis Wardens (orbiting runic shields slicing foes & erasing enemy orbs!)
-    const orbLv = this.run.skills.noctis_orbit;
-    if (orbLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('noctis_orbit');
-      const count = evolved ? 4 : Math.min(3, Math.ceil(orbLv / 2) + 1);
-      const orbitR = (evolved ? 88 : 70 + orbLv * 3) * aoe;
-      this.run.orbitAngle += (evolved ? 4.2 : 2.6 + orbLv * 0.28) * dt;
-      const dmg = (evolved ? 18 : 6 + orbLv * 2.5) * mult * dt * 10;
-      for (let i = 0; i < count; i++) {
-        const a = this.run.orbitAngle + (Math.PI * 2 * i) / count;
-        const mx = this.run.player.x + Math.cos(a) * orbitR;
-        const my = this.run.player.y + Math.sin(a) * orbitR;
-        for (const en of this.enemyHash.queryRadius(mx, my, 28)) {
-          if (Math.hypot(mx - en.x, my - en.y) < en.r + 14) {
-            this.damageEnemy(en, dmg);
-          }
-        }
-        for (let pi = this.run.projectiles.length - 1; pi >= 0; pi--) {
-          const pr = this.run.projectiles[pi];
-          if (!pr.friendly && Math.hypot(mx - pr.x, my - pr.y) < pr.r + 16) {
-            this.events.emit({ type: 'burst', x: pr.x, y: pr.y, color: 0xe0e7ff, count: 4 });
-            this.run.projectiles.splice(pi, 1);
-          }
-        }
-      }
-    }
-
-    // Skill 8 (NEW): Starforged Golem (autonomous floating Rune-Golem marching & slamming flocks!)
+    // 6. Obsidian Juggernaut Golem (Permanent frontline tank, 1->3 active, respawns 6s after dying!)
     const golLv = this.run.skills.noctis_golem;
     if (golLv > 0) {
       const evolved = this.run.evolvedSkills.includes('noctis_golem');
+      const cap = this.getMaxSummonsForKind('golem', evolved);
       const activeGolems = this.run.summons.filter((s) => s.kind === 'golem').length;
-      const cap = evolved ? 3 : golLv >= 3 ? 2 : 1;
-      this.cdAux4 -= dt;
-      if (this.cdAux4 <= 0 && activeGolems < cap) {
-        this.cdAux4 = 2.8 * cdr;
+      if (activeGolems < cap) {
+        this.cdNoctisGolemRespawn -= dt;
+        if (this.cdNoctisGolemRespawn <= 0) {
+          this.cdNoctisGolemRespawn = (evolved ? 3.5 : 6.0) * cdr;
+          const golemHp = Math.round(this.run.player.maxHp * (evolved ? 2.0 : 1.5));
+          this.spawnSummon(
+            'golem',
+            px + (Math.random() - 0.5) * 48,
+            py + (Math.random() - 0.5) * 48,
+            (evolved ? 44 : 20 + golLv * 6) * mult,
+            0x6366f1,
+            999,
+            evolved,
+            { hp: golemHp, maxHp: golemHp, permanent: true },
+          );
+        }
+      }
+    }
+
+    // 7. Volatile Ember-Mites (Every 1.4s hatches 2->5 kamikaze clockwork spider-golems!)
+    const miteLv = this.run.skills.noctis_mites;
+    if (miteLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_mites');
+      this.cdNoctisMites -= dt;
+      if (this.cdNoctisMites <= 0) {
+        this.cdNoctisMites = (evolved ? 1.0 : 1.4) * cdr;
+        const count = evolved ? 7 : Math.min(5, 1 + miteLv);
+        const dmg = (evolved ? 38 : 16 + miteLv * 5) * mult;
+        for (let m = 0; m < count; m++) {
+          const a = (Math.PI * 2 * m) / count + this.run.runSec;
+          this.spawnSummon(
+            'emberMite',
+            px + Math.cos(a) * 18,
+            py + Math.sin(a) * 18,
+            dmg,
+            0xf97316,
+            6.5,
+            evolved,
+          );
+        }
+      }
+    }
+
+    // 8. Soul-Crystal Golem (1->2 orbiting helpers firing homing shards, vacuuming XP & passive healing aura!)
+    const cryLv = this.run.skills.noctis_crystal;
+    if (cryLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_crystal');
+      const cap = this.getMaxSummonsForKind('crystalGolem', evolved);
+      const activeCrystals = this.run.summons.filter((s) => s.kind === 'crystalGolem');
+      if (activeCrystals.length < cap) {
         this.spawnSummon(
-          'golem',
-          this.run.player.x + (Math.random() - 0.5) * 40,
-          this.run.player.y + (Math.random() - 0.5) * 40,
-          (evolved ? 38 : 16 + golLv * 5.5) * mult,
-          0x818cf8,
-          24,
+          'crystalGolem',
+          px + Math.cos(activeCrystals.length * Math.PI) * 70,
+          py + Math.sin(activeCrystals.length * Math.PI) * 70,
+          (evolved ? 22 : 9 + cryLv * 3) * mult,
+          0x38bdf8,
+          999,
+          evolved,
+          { permanent: true, orbitIdx: activeCrystals.length },
+        );
+      }
+      // Lv.2+: passive healing aura (+1.5 HP/sec per Crystal Golem!)
+      if ((cryLv >= 2 || evolved) && activeCrystals.length > 0) {
+        this.cdNoctisCrystalHeal -= dt;
+        if (this.cdNoctisCrystalHeal <= 0) {
+          this.cdNoctisCrystalHeal = 1.0;
+          this.run.player.hp = Math.min(this.run.player.maxHp, this.run.player.hp + 1.5 * activeCrystals.length);
+        }
+      }
+    }
+
+    // ================= PILLAR 3: MORTARS & HEAVY ARTILLERY (3) =================
+
+    // 9. Abyssal Siege Mortar (Every 4.2s deploys heavy mortar, lasts 10s, max 3)
+    const morLv = this.run.skills.noctis_mortar;
+    if (morLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_mortar');
+      this.cdNoctisMortar -= dt;
+      if (this.cdNoctisMortar <= 0) {
+        this.cdNoctisMortar = (evolved ? 2.8 : 4.2) * cdr;
+        this.spawnSummon(
+          'mortar',
+          px + (Math.random() - 0.5) * 32,
+          py + (Math.random() - 0.5) * 32,
+          (evolved ? 58 : 26 + morLv * 7.5) * mult,
+          0xf59e0b,
+          evolved ? 14 : 10,
           evolved,
         );
       }
     }
 
-    // Skill 9 (NEW): Celestial Mortar (star-artillery cauldron shelling crowds in huge golden blasts!)
-    const morLv = this.run.skills.noctis_mortar;
-    if (morLv > 0) {
-      const evolved = this.run.evolvedSkills.includes('noctis_mortar');
-      this.cdAux5 -= dt;
-      if (this.cdAux5 <= 0) {
-        this.cdAux5 = (evolved ? 3.1 : Math.max(3.8, 5.6 - morLv * 0.35)) * cdr;
+    // 10. Proximity Mine-Layer (1 permanent following launcher lobbing 4 armed shadow-mines every 2.5s!)
+    const mineLv = this.run.skills.noctis_mines;
+    if (mineLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_mines');
+      const existingLayer = this.run.summons.find((s) => s.kind === 'mineLayer');
+      if (!existingLayer) {
         this.spawnSummon(
-          'mortar',
-          this.run.player.x,
-          this.run.player.y,
-          (evolved ? 48 : 22 + morLv * 6.5) * mult,
-          0xfbbf24,
-          evolved ? 17 : 13,
+          'mineLayer',
+          px - 40,
+          py,
+          (evolved ? 46 : 20 + mineLv * 6) * mult,
+          0xfb7185,
+          999,
           evolved,
+          { permanent: true, cd: 0.8 },
         );
+      } else {
+        existingLayer.dmg = (evolved ? 46 : 20 + mineLv * 6) * mult;
+        existingLayer.evolved = evolved;
       }
     }
+
+    // 11. Starfall Target-Painter (Every 3.5s paints beacon under highest-HP enemy -> 0.9s colossal orbital rail beam!)
+    const starLv = this.run.skills.noctis_starfall;
+    if (starLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_starfall');
+      this.cdNoctisStarfall -= dt;
+      if (this.cdNoctisStarfall <= 0) {
+        const near = this.enemyHash.queryRadius(px, py, 380).filter((e) => e.hp > 0);
+        if (near.length > 0) {
+          near.sort((a, b) => b.hp - a.hp);
+          const tgt = near[0];
+          this.cdNoctisStarfall = (evolved ? 2.4 : Math.max(2.6, 3.5 - (starLv - 1) * 0.2)) * cdr;
+          const waves = evolved ? 4 : starLv >= 3 ? 3 : 1;
+          const dmg = (evolved ? 82 : 38 + starLv * 11) * mult;
+          const rad = (evolved ? 105 : 72 + starLv * 6) * aoe;
+          this.triggerStarfallStrike(tgt.x, tgt.y, dmg, rad, tgt.id, waves);
+        }
+      }
+    }
+
+    // ================= PILLAR 4: ARCHITECT & OVERCLOCK SUPPORT (3) =================
+
+    // 12. Tactical Recall & Overdrive (Every 6s->3.5s: teleports turrets into formation + +60% speed + Golem heal + shockwaves!)
+    const recLv = this.run.skills.noctis_recall;
+    if (recLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_recall');
+      this.cdNoctisRecall -= dt;
+      if (this.cdNoctisRecall <= 0) {
+        this.cdNoctisRecall = (evolved ? 2.8 : Math.max(3.5, 6.0 - (recLv - 1) * 0.62)) * cdr;
+        const turrets = this.run.summons.filter((s) => this.isNoctisStationaryTurret(s.kind));
+        const ringR = 76;
+        turrets.forEach((tur, idx) => {
+          const ang = this.run.player.heading + (Math.PI * 2 * idx) / Math.max(1, turrets.length);
+          this.events.emit({ type: 'burst', x: tur.x, y: tur.y, color: 0x3b0764, count: 6 });
+          tur.x = px + Math.cos(ang) * ringR;
+          tur.y = py + Math.sin(ang) * ringR;
+          tur.overchargedSec = Math.max(tur.overchargedSec, evolved ? 4.0 : 3.0);
+          tur.cd = 0;
+          if (recLv >= 3 || evolved) {
+            this.events.emit({ type: 'shockwave', x: tur.x, y: tur.y, maxR: 96, color: 0xc4b5fd });
+            for (const en of this.enemyHash.queryRadius(tur.x, tur.y, 96)) {
+              if (en.hp <= 0 || en.kind === 'boss') continue;
+              const dx = en.x - tur.x;
+              const dy = en.y - tur.y;
+              const d = Math.hypot(dx, dy) || 1;
+              en.kbVx = (dx / d) * 210;
+              en.kbVy = (dy / d) * 210;
+              this.damageEnemy(en, (14 + recLv * 4) * mult, { fromConstruct: true });
+            }
+          }
+        });
+        // Also grant Overdrive to all active Golems & heal them to full HP at Lv.2+!
+        for (const sm of this.run.summons) {
+          if (sm.kind === 'golem' || sm.kind === 'crystalGolem') {
+            sm.overchargedSec = Math.max(sm.overchargedSec, evolved ? 4.0 : 3.0);
+            if ((recLv >= 2 || evolved) && sm.maxHp) {
+              sm.hp = sm.maxHp;
+            }
+          }
+        }
+        if (turrets.length > 0) {
+          this.events.emit({ type: 'shockwave', x: px, y: py, maxR: 140, color: 0xc4b5fd });
+        }
+      }
+    }
+
+    // 13. Live Network Beams: Arcane Tesla Pylon Laser Fences (<320px) + Arcane Conduit Tethers (<400px->600px)!
+    const nextLinks: RunState['conduitLinks'] = [];
+    const pylons = this.run.summons.filter((s) => s.kind === 'tesla');
+    this.cdNoctisTeslaFenceTick -= dt;
+    const doFenceTick = this.cdNoctisTeslaFenceTick <= 0;
+    if (doFenceTick) this.cdNoctisTeslaFenceTick = 0.22;
+
+    for (let aIdx = 0; aIdx < pylons.length; aIdx++) {
+      for (let bIdx = aIdx + 1; bIdx < pylons.length; bIdx++) {
+        const pA = pylons[aIdx];
+        const pB = pylons[bIdx];
+        if (Math.hypot(pA.x - pB.x, pA.y - pB.y) <= 320) {
+          nextLinks.push({ x1: pA.x, y1: pA.y, x2: pB.x, y2: pB.y, kind: 'teslaFence' });
+          if (doFenceTick) {
+            const midX = (pA.x + pB.x) * 0.5;
+            const midY = (pA.y + pB.y) * 0.5;
+            const fenceDmg = Math.max(pA.dmg, pB.dmg) * 0.55;
+            for (const en of this.enemyHash.queryRadius(midX, midY, 175)) {
+              if (en.hp <= 0) continue;
+              if (pointToSegmentDist(en.x, en.y, pA.x, pA.y, pB.x, pB.y) <= en.r + 10) {
+                this.damageEnemy(en, fenceDmg, { fromConstruct: true });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const conLv = this.run.skills.noctis_conduit;
+    if (conLv > 0) {
+      const evolved = this.run.evolvedSkills.includes('noctis_conduit');
+      const maxRange = evolved ? 750 : conLv >= 3 ? 600 : 400;
+      const includeGolems = evolved || conLv >= 3;
+      this.cdNoctisConduitTick -= dt;
+      const doConduitTick = this.cdNoctisConduitTick <= 0;
+      if (doConduitTick) this.cdNoctisConduitTick = 0.22;
+      const tickDmg = (evolved ? 22 : 9 + conLv * 3.2) * mult;
+
+      for (const sm of this.run.summons) {
+        const eligible =
+          this.isNoctisStationaryTurret(sm.kind) ||
+          (includeGolems && (sm.kind === 'golem' || sm.kind === 'crystalGolem'));
+        if (!eligible) continue;
+        if (Math.hypot(sm.x - px, sm.y - py) <= maxRange) {
+          nextLinks.push({ x1: px, y1: py, x2: sm.x, y2: sm.y, kind: 'conduit' });
+          if (doConduitTick) {
+            const midX = (px + sm.x) * 0.5;
+            const midY = (py + sm.y) * 0.5;
+            const halfLen = Math.hypot(sm.x - px, sm.y - py) * 0.5 + 22;
+            for (const en of this.enemyHash.queryRadius(midX, midY, halfLen)) {
+              if (en.hp <= 0) continue;
+              if (pointToSegmentDist(en.x, en.y, px, py, sm.x, sm.y) <= en.r + 9) {
+                this.damageEnemy(en, tickDmg, { fromConstruct: true });
+              }
+            }
+          }
+        }
+      }
+    }
+    this.run.conduitLinks = nextLinks;
+
+    // 14. Scrap Salvage (Gear drops in detonateConstruct + pickup scaling/Starfall in updateGems!)
   }
 
   // ===================== 5. SYLVA — JUGGERNAUT TITAN (14 SKILLS · 3 PILLARS) =====================
@@ -4441,7 +5217,7 @@ export class LumenWeaveEngine {
       this.run.skills.kori_detonation +
       this.run.skills.mizu_whirlpool +
       this.run.skills.volt_cage +
-      this.run.skills.noctis_barrage +
+      this.run.skills.noctis_recall +
       this.run.skills.sylva_tectonic +
       this.run.skills.aurelia_eclipse;
     const dailySnapMult = this.run.dailyChallenge?.mutatorId === 'hyper_ribbon' ? 1.4 : 1;
@@ -4601,20 +5377,20 @@ export class LumenWeaveEngine {
         });
         this.strikeSkyBolt(center.x, center.y, (18 + cageLv * 6) * this.damageMultiplier(), 0xe879f9);
       } else if (this.run.spiritId === 'noctis') {
-        const evolved = this.run.evolvedSkills.includes('noctis_barrage');
-        const barLv = this.run.skills.noctis_barrage;
-        // Overcharge ALL Summons + deploy a bonus Astral Ballista at loop center!
+        const evolved = this.run.evolvedSkills.includes('noctis_recall');
+        const recLv = this.run.skills.noctis_recall;
+        // Overcharge ALL Constructs + deploy a bonus Obsidian Ballista at loop center!
         for (const sm of this.run.summons) sm.overchargedSec = Math.max(sm.overchargedSec, 5.5);
         this.spawnSummon(
           'ballista',
           center.x,
           center.y,
-          (18 + barLv * 5) * this.damageMultiplier(),
+          (20 + recLv * 5) * this.getNoctisConstructDmgMult(),
           0xfde047,
-          evolved ? 14 : 9,
+          evolved ? 14 : 10,
           evolved,
         );
-        const count = evolved ? 14 : 6 + barLv * 2;
+        const count = evolved ? 14 : 6 + recLv * 2;
         for (let k = 0; k < count; k++) {
           const ang = (Math.PI * 2 * k) / count;
           this.run.projectiles.push({
@@ -4624,12 +5400,13 @@ export class LumenWeaveEngine {
             vx: Math.cos(ang) * 340,
             vy: Math.sin(ang) * 340,
             r: 7,
-            dmg: (13 + barLv * 4) * this.damageMultiplier(),
+            dmg: (13 + recLv * 4) * this.getNoctisConstructDmgMult(),
             color: 0xc4b5fd,
             life: 1.5,
             homing: false,
             friendly: true,
             pierce: 3,
+            fromConstruct: true,
             style: 'bolt',
             heading: ang,
           });
@@ -4705,7 +5482,14 @@ export class LumenWeaveEngine {
       z.life -= dt;
       z.tickCd -= dt;
 
-      if (z.kind === 'rockWall') {
+      if (z.kind === 'starfallBeacon' && z.targetEnemyId) {
+        // Starfall Target-Painter tracks target enemy's movement before impact!
+        const tgt = this.run.enemies.find((e) => e.id === z.targetEnemyId && e.hp > 0);
+        if (tgt) {
+          z.x += (tgt.x - z.x) * Math.min(1, dt * 8);
+          z.y += (tgt.y - z.y) * Math.min(1, dt * 8);
+        }
+      } else if (z.kind === 'rockWall') {
         // Sunder Fissure jagged rock walls physically block & funnel non-boss enemies!
         for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 22)) {
           if (en.kind === 'boss' || en.hp <= 0) continue;
@@ -4743,9 +5527,16 @@ export class LumenWeaveEngine {
         z.y += (z.vy ?? 0) * dt;
       }
 
-      if (z.tickCd <= 0 && z.kind !== 'rupture' && z.kind !== 'rockWall' && z.kind !== 'volcanicTelegraph') {
+      if (
+        z.tickCd <= 0 &&
+        z.kind !== 'rupture' &&
+        z.kind !== 'rockWall' &&
+        z.kind !== 'volcanicTelegraph' &&
+        z.kind !== 'mortarTelegraph' &&
+        z.kind !== 'starfallBeacon'
+      ) {
         z.tickCd = z.kind === 'caltrops' || z.kind === 'moltenCrater' ? 0.5 : 0.26;
-        // Defensive AoE zones (Blizzard, Vortex, Fire Cyclone, Thunder Cage, Gravity, Caltrops, Molten Crater) dissolve enemy bullets!
+        // Defensive AoE zones dissolve enemy bullets!
         if (z.kind !== 'garden') {
           this.clearEnemyBulletsInRadius(z.x, z.y, z.r, z.color);
         }
@@ -4758,10 +5549,12 @@ export class LumenWeaveEngine {
             if ((en.markSec ?? 0) <= 4.0) this.applyShadowMark(en, 5.0, 1);
             continue;
           }
-          this.damageEnemy(en, z.dmg);
-          if (z.kind === 'moltenCrater') {
-            en.burnSec = Math.max(en.burnSec, 2.2);
+          this.damageEnemy(en, z.dmg, { fromConstruct: z.fromConstruct });
+          if (z.kind === 'moltenCrater' || z.kind === 'tarPuddle' || z.kind === 'scorchedEarth') {
+            en.burnSec = Math.max(en.burnSec, 2.4);
             en.burnDps = Math.max(en.burnDps, z.dmg * 0.5);
+          } else if (z.kind === 'radiationZone') {
+            en.armorShredSec = Math.max(en.armorShredSec ?? 0, 2.0);
           } else if (z.kind === 'caltrops') {
             // Caltrop Scatter slows enemies by 40% & applies Shadow Marks!
             en.markSlowSec = Math.max(en.markSlowSec ?? 0, 1.1);
@@ -4787,6 +5580,100 @@ export class LumenWeaveEngine {
       }
 
       if (z.life <= 0) {
+        if (z.kind === 'mortarTelegraph') {
+          // Abyssal Siege Mortar shell lands: massive crater blast (2x dmg vs Gravity-slowed foes!) + 2s Scorched Earth!
+          this.run.zones.splice(i, 1);
+          const morEvo = this.run.evolvedSkills.includes('noctis_mortar');
+          this.addSpellFx('earth_crater', z.x, z.y, z.r, 0xf59e0b, 0.48, 0);
+          this.addSpellFx('fire_blast', z.x, z.y, z.r * 0.9, 0xfbbf24, 0.4, 0);
+          this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: z.r, color: 0xf59e0b });
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 12)) {
+            if (en.hp <= 0) continue;
+            const gravBonus = (en.gravitySlowSec ?? 0) > 0 ? (morEvo ? 2.5 : 2.0) : 1.0;
+            if (en.kind !== 'boss') {
+              en.stunSec = Math.max(en.stunSec ?? 0, 0.4);
+              const dx = en.x - z.x;
+              const dy = en.y - z.y;
+              const d = Math.hypot(dx, dy) || 1;
+              en.kbVx = (dx / d) * 165;
+              en.kbVy = (dy / d) * 165;
+            }
+            this.damageEnemy(en, z.dmg * gravBonus, { fromConstruct: true });
+          }
+          if (this.run.zones.filter((zo) => zo.kind === 'scorchedEarth').length < 10) {
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'scorchedEarth',
+              x: z.x,
+              y: z.y,
+              r: z.r * 0.8,
+              poly: [],
+              life: 2.0,
+              maxLife: 2.0,
+              tickCd: 0.35,
+              dmg: z.dmg * 0.3,
+              color: 0xf59e0b,
+              fromConstruct: true,
+            });
+          }
+          continue;
+        }
+        if (z.kind === 'starfallBeacon') {
+          // Starfall Target-Painter colossal dark orbital rail-artillery beam from the sky!
+          this.run.zones.splice(i, 1);
+          const starLv = Math.max(1, this.run.skills.noctis_starfall);
+          const starEvo = this.run.evolvedSkills.includes('noctis_starfall');
+          this.run.skyBolts.push({ x: z.x, y: z.y, color: 0xe879f9, life: 1.0 });
+          this.addSpellFx('rail_beam', z.x, z.y - 380, 22, 0xe879f9, 0.36, Math.PI / 2, z.x, z.y);
+          this.addSpellFx('fire_blast', z.x, z.y, z.r, 0xc084fc, 0.46, 0);
+          this.events.emit({ type: 'shockwave', x: z.x, y: z.y, maxR: z.r * 1.2, color: 0xe879f9 });
+          for (const en of this.enemyHash.queryRadius(z.x, z.y, z.r + 12)) {
+            if (en.hp <= 0) continue;
+            const centerBonus = Math.hypot(en.x - z.x, en.y - z.y) < z.r * 0.45 ? 1.45 : 1.0;
+            this.damageEnemy(en, z.dmg * centerBonus, { fromConstruct: true });
+          }
+          if ((starLv >= 2 || starEvo) && this.run.zones.filter((zo) => zo.kind === 'radiationZone').length < 8) {
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'radiationZone',
+              x: z.x,
+              y: z.y,
+              r: z.r * 0.9,
+              poly: [],
+              life: 3.5,
+              maxLife: 3.5,
+              tickCd: 0.35,
+              dmg: z.dmg * 0.25,
+              color: 0xc084fc,
+              fromConstruct: true,
+            });
+          }
+          // Sequential tracking orbital beams (Lv.3+: 3 beams!)
+          if ((z.remainingWaves ?? 1) > 1) {
+            const nextTgt =
+              this.run.enemies.find((e) => e.id === z.targetEnemyId && e.hp > 0) ??
+              this.enemyHash.queryRadius(z.x, z.y, 260).find((e) => e.hp > 0);
+            const nx = nextTgt ? nextTgt.x : z.x + (Math.random() - 0.5) * 45;
+            const ny = nextTgt ? nextTgt.y : z.y + (Math.random() - 0.5) * 45;
+            this.run.zones.push({
+              id: this.nextId++,
+              kind: 'starfallBeacon',
+              x: nx,
+              y: ny,
+              r: z.r,
+              poly: [],
+              life: 0.48,
+              maxLife: 0.48,
+              tickCd: 99,
+              dmg: z.dmg * 0.9,
+              color: 0xe879f9,
+              targetEnemyId: nextTgt?.id,
+              remainingWaves: (z.remainingWaves ?? 1) - 1,
+              fromConstruct: true,
+            });
+          }
+          continue;
+        }
         if (z.kind === 'volcanicTelegraph') {
           // Volcanic Upheaval magma pillar erupts upward, applying Burn & chaining to adjacent foe on kill!
           this.run.zones.splice(i, 1);
@@ -4988,8 +5875,34 @@ export class LumenWeaveEngine {
               const perStack = this.run.evolvedSkills.includes('kori_guillotine') ? 0.75 : 0.5;
               hitDmg *= 1 + stacks * perStack;
             }
-            this.damageEnemy(en, hitDmg, { critBonus: p.critBonus, ignoreDetonate: wasGuillotineMarked });
+            this.damageEnemy(en, hitDmg, {
+              critBonus: p.critBonus,
+              ignoreDetonate: wasGuillotineMarked,
+              fromConstruct: p.fromConstruct,
+            });
             p.lastHitId = en.id;
+
+            // Noctis construct projectile riders: stalling knockback, armor shred & elite/boss blasts!
+            if (p.knockbackForce && p.knockbackForce > 0 && en.kind !== 'boss') {
+              const spd = Math.hypot(p.vx, p.vy) || 1;
+              en.kbVx = (p.vx / spd) * p.knockbackForce;
+              en.kbVy = (p.vy / spd) * p.knockbackForce;
+            }
+            if (p.shredArmor) {
+              en.armorShredSec = Math.max(en.armorShredSec ?? 0, 4.0);
+            }
+            if (
+              p.explodeElite &&
+              (en.kind === 'boss' || en.kind === 'beetle' || en.kind === 'sun_golem' || en.kind === 'bramble')
+            ) {
+              const expR = 76 * this.aoeMult();
+              this.addSpellFx('fire_blast', en.x, en.y, expR, 0xfde047, 0.34, 0);
+              for (const nearEn of this.enemyHash.queryRadius(en.x, en.y, expR)) {
+                if (nearEn.id !== en.id && nearEn.hp > 0) {
+                  this.damageEnemy(nearEn, hitDmg * 0.7, { fromConstruct: p.fromConstruct });
+                }
+              }
+            }
 
             if (wasGuillotineMarked) {
               en.markSec = 0;
@@ -5491,6 +6404,11 @@ export class LumenWeaveEngine {
       if (en.stunSec && en.stunSec > 0) en.stunSec = Math.max(0, en.stunSec - dt);
       if (en.fearSec && en.fearSec > 0) en.fearSec = Math.max(0, en.fearSec - dt);
       if (en.weakenedSec && en.weakenedSec > 0) en.weakenedSec = Math.max(0, en.weakenedSec - dt);
+      if (en.gravitySlowSec && en.gravitySlowSec > 0) en.gravitySlowSec = Math.max(0, en.gravitySlowSec - dt);
+      if (en.tauntSec && en.tauntSec > 0) {
+        en.tauntSec = Math.max(0, en.tauntSec - dt);
+        if (en.tauntSec <= 0) en.tauntedBySummonId = undefined;
+      }
       if (en.bleedSec && en.bleedSec > 0) {
         en.bleedSec = Math.max(0, en.bleedSec - dt);
         const bleedTick = (en.bleedDps ?? 8) * dt;
@@ -5542,6 +6460,7 @@ export class LumenWeaveEngine {
                   : 0.8
           : 1;
       const timeSlow = this.run.timeSlowSec > 0 ? 0.3 : 1;
+      const gravSlow = (en.gravitySlowSec ?? 0) > 0 ? 0.55 : 1;
       let springSlow = 1;
       for (const obj of this.run.mapObjects) {
         if (obj.kind === 'spring' && obj.energy > 0 && Math.hypot(en.x - obj.x, en.y - obj.y) < obj.r) {
@@ -5549,7 +6468,7 @@ export class LumenWeaveEngine {
           break;
         }
       }
-      const moveMult = soakSlow * markSlow * timeSlow * springSlow;
+      const moveMult = soakSlow * markSlow * gravSlow * timeSlow * springSlow;
 
       // Smooth elastic knockback decay on every enemy
       if (Math.abs(en.kbVx) > 0.5 || Math.abs(en.kbVy) > 0.5) {
@@ -5560,14 +6479,43 @@ export class LumenWeaveEngine {
         en.kbVy *= decay;
       }
 
+      // Obsidian Juggernaut Golem Taunt: redirects non-boss foes into brawling the Golem + Thorns reflection!
+      const tauntGolem =
+        (en.tauntSec ?? 0) > 0 && en.tauntedBySummonId && en.kind !== 'boss'
+          ? this.run.summons.find((s) => s.id === en.tauntedBySummonId && s.kind === 'golem')
+          : undefined;
+
       if ((en.stunSec ?? 0) > 0) {
-        // Stunned by Earth Slam / Fault-Line Detonation!
+        // Stunned by Earth Slam / Fault-Line Detonation / Tesla / Mortar!
       } else if ((en.fearSec ?? 0) > 0 && en.kind !== 'boss') {
         // Feared by Executioner's Guillotine blood-shockwave: flees away from Sylva!
         const fleeAng = ang + Math.PI;
         en.rot = fleeAng;
         en.x += Math.cos(fleeAng) * en.speed * 1.15 * moveMult * dt;
         en.y += Math.sin(fleeAng) * en.speed * 1.15 * moveMult * dt;
+      } else if (tauntGolem) {
+        const tdx = tauntGolem.x - en.x;
+        const tdy = tauntGolem.y - en.y;
+        const td = Math.hypot(tdx, tdy) || 1;
+        en.rot = Math.atan2(tdy, tdx);
+        if (td > tauntGolem.r + en.r - 2) {
+          en.x += (tdx / td) * en.speed * moveMult * dt;
+          en.y += (tdy / td) * en.speed * moveMult * dt;
+        } else if (tauntGolem.hp !== undefined) {
+          // Enemy strikes the Golem; Lv.2+ Golems reflect contact damage with Thorns!
+          tauntGolem.hp -= 12 * diff.dmgMult * dt;
+          if (this.run.skills.noctis_golem >= 2 || tauntGolem.evolved) {
+            this.damageEnemy(en, tauntGolem.dmg * 0.55 * dt, { fromConstruct: true });
+          }
+          if (tauntGolem.hp <= 0) {
+            const gIdx = this.run.summons.findIndex((s) => s.id === tauntGolem.id);
+            if (gIdx >= 0) {
+              this.run.summons.splice(gIdx, 1);
+              this.detonateConstruct(tauntGolem, 'death');
+              this.cdNoctisGolemRespawn = (tauntGolem.evolved ? 3.5 : 6.0) * this.cdrMult();
+            }
+          }
+        }
       } else if (en.kind === 'crow') {
         // Rift Crow: approach -> lock on with red telegraph -> high-speed dive -> recover!
         en.aiTimer = (en.aiTimer ?? 1.0) - dt;
@@ -6012,7 +6960,11 @@ export class LumenWeaveEngine {
       const dy = this.run.player.y - g.y;
       const d = Math.hypot(dx, dy);
 
-      if (d < pullR || g.magnetized) {
+      const gearMagnetBonus =
+        g.kind === 'gear' && this.run.skills.noctis_salvage > 0
+          ? 120 + this.run.skills.noctis_salvage * 36
+          : 0;
+      if (d < pullR + gearMagnetBonus || g.magnetized) {
         g.magnetized = true;
         const inv = d > 0.01 ? 1 / d : 0;
         g.x += dx * inv * 380 * dt;
@@ -6024,6 +6976,26 @@ export class LumenWeaveEngine {
         this.events.emit({ type: 'gem_pickup', kind: g.kind });
         if (g.kind === 'essence') {
           this.run.runEssence += g.value;
+        } else if (g.kind === 'gear') {
+          // Scrap Salvage Shadow Gear: permanent +0.5% Construct Damage, -0.5s all summon CDs, every 10th triggers Orbital Starfall!
+          this.run.scrapGears += 1;
+          this.shaveNoctisSummonCds(0.5);
+          const salLv = this.run.skills.noctis_salvage;
+          const salEvo = this.run.evolvedSkills.includes('noctis_salvage');
+          if ((salLv >= 3 || salEvo) && this.run.scrapGears % 10 === 0 && this.run.enemies.length > 0) {
+            const near = this.enemyHash.queryRadius(this.run.player.x, this.run.player.y, 400).filter((e) => e.hp > 0);
+            const tgt = near.sort((a, b) => b.hp - a.hp)[0] ?? this.run.enemies[0];
+            if (tgt) {
+              this.triggerStarfallStrike(
+                tgt.x,
+                tgt.y,
+                (55 + salLv * 12) * this.getNoctisConstructDmgMult(),
+                86 * this.aoeMult(),
+                tgt.id,
+                1,
+              );
+            }
+          }
         } else if (g.kind === 'shard') {
           // Soul Siphon Brand Shadow Shard: heals 1-2 HP, pulls nearby XP gems closer, grants Move + Attack Speed stacks!
           const siphonLv = this.run.skills.kori_siphon;
@@ -6139,17 +7111,25 @@ export class LumenWeaveEngine {
   private damageEnemy(
     en: EnemyEntity,
     amount: number,
-    opts?: { critBonus?: number; skipChainShare?: boolean; skipMarkHitCount?: boolean; ignoreDetonate?: boolean },
+    opts?: {
+      critBonus?: number;
+      skipChainShare?: boolean;
+      skipMarkHitCount?: boolean;
+      ignoreDetonate?: boolean;
+      fromConstruct?: boolean;
+    },
   ): void {
     if (en.hp <= 0) return;
     const soakBonus = en.soakedSec > 0 ? 1.4 : 1;
-    const armorShredBonus = (en.armorShredSec ?? 0) > 0 ? 1.2 : 1;
+    const armorShredBonus = (en.armorShredSec ?? 0) > 0 ? 1.25 : 1;
     const isMarked = (en.markSec ?? 0) > 0;
+    const constructCrit = opts?.fromConstruct ? this.getNoctisConstructCritBonus() : 0;
     const critChance =
       this.save.upgrades.critResonance * 0.07 +
       this.run.skills.reaperCrit * 0.12 +
       this.run.bloodPactStacks * 0.15 +
       (this.run.spiritId === 'kori' ? 0.08 : 0) +
+      constructCrit +
       (opts?.critBonus ?? 0);
     const unseenCritBonus =
       isMarked && this.run.skills.kori_unseen > 0
@@ -6160,8 +7140,14 @@ export class LumenWeaveEngine {
     const critMult = 2 + this.run.skills.reaperCrit * 0.3 + this.run.bloodPactStacks * 0.4 + unseenCritBonus;
     const isCrit = (opts?.critBonus ?? 0) >= 0 && critChance > 0 && Math.random() < critChance;
     const finalDmg = amount * soakBonus * armorShredBonus * (isCrit ? critMult : 1);
+    const beforeHp = en.hp;
     en.hp -= finalDmg;
     en.hitFlash = 1;
+
+    // Arcane Conduit Network: siphons 15% (22% evolved) of ALL construct damage into Noctis's overshield!
+    if (opts?.fromConstruct) {
+      this.siphonArcaneShield(Math.min(beforeHp, finalDmg));
+    }
 
     // Kori Assassin Passive: Critical hits automatically apply a Shadow Mark!
     if (isCrit && this.run.spiritId === 'kori' && en.hp > 0) {
@@ -6244,6 +7230,25 @@ export class LumenWeaveEngine {
       en.markStacks = 0;
       en.markHits = 0;
       this.triggerShadowMarkPayoff(en, true);
+    }
+
+    // Hellfire Brazier Turret (Lv.4+/Evolved): Burning enemies explode in dark-emerald fire on death!
+    if (
+      en.hellfireBurn &&
+      en.burnSec > 0 &&
+      (this.run.skills.noctis_brazier >= 4 || this.run.evolvedSkills.includes('noctis_brazier'))
+    ) {
+      en.hellfireBurn = false;
+      const blastR = 74 * this.aoeMult();
+      this.addSpellFx('fire_blast', en.x, en.y, blastR, 0x34d399, 0.34, 0);
+      const blastDmg = (22 + this.run.skills.noctis_brazier * 6) * this.getNoctisConstructDmgMult();
+      for (const other of this.enemyHash.queryRadius(en.x, en.y, blastR)) {
+        if (other.id !== en.id && other.hp > 0) {
+          other.burnSec = Math.max(other.burnSec, 2.5);
+          other.burnDps = Math.max(other.burnDps, blastDmg * 0.35);
+          this.damageEnemy(other, blastDmg, { fromConstruct: true });
+        }
+      }
     }
 
     // Mizu Cryomancer Class Passive: Chilled enemies SHATTER on death into flying hexagonal ice splinters!
@@ -6457,6 +7462,18 @@ export class LumenWeaveEngine {
 
       if (effectiveDmg <= 0) {
         this.run.player.invulnSec = 0.35;
+        return;
+      }
+    }
+
+    // 5. Noctis Arcane Conduit Overshield absorption!
+    if (this.run.spiritId === 'noctis' && this.run.arcaneShield > 0) {
+      const absorbed = Math.min(this.run.arcaneShield, effectiveDmg);
+      this.run.arcaneShield -= absorbed;
+      effectiveDmg -= absorbed;
+      if (effectiveDmg <= 0) {
+        this.run.player.invulnSec = 0.35;
+        this.events.emit({ type: 'ward_block', x: px, y: py, kind: 'substitute' });
         return;
       }
     }

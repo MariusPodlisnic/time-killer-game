@@ -90,16 +90,21 @@ export type SkillId =
   | 'volt_drones'
   | 'volt_prism'
   | 'volt_mines'
-  // Noctis — Grand Summoner / Siege Architect (9)
-  | 'noctis_feathers'
-  | 'noctis_totem'
-  | 'noctis_gale'
-  | 'noctis_barrage'
+  // Noctis — Arcane Artificer / Shadow-Engineer (14: 5 Turrets · 3 Golems · 3 Artillery · 3 Architect)
+  | 'noctis_ballista'
+  | 'noctis_gatling'
+  | 'noctis_tesla'
+  | 'noctis_brazier'
   | 'noctis_gravity'
-  | 'noctis_constellation'
-  | 'noctis_orbit'
   | 'noctis_golem'
+  | 'noctis_mites'
+  | 'noctis_crystal'
   | 'noctis_mortar'
+  | 'noctis_mines'
+  | 'noctis_starfall'
+  | 'noctis_recall'
+  | 'noctis_conduit'
+  | 'noctis_salvage'
   // Sylva — Juggernaut Titan (14: 5 Axes · 5 Earth Slams · 4 Juggernaut Tank)
   | 'sylva_cleave'
   | 'sylva_helix'
@@ -367,6 +372,11 @@ export interface EnemyEntity {
   stunSec?: number;
   fearSec?: number;
   weakenedSec?: number;
+  /** Noctis Shadow-Engineer statuses: Gravity-Well slow (2x Mortar bonus!), Hellfire death-blast & Golem taunt */
+  gravitySlowSec?: number;
+  hellfireBurn?: boolean;
+  tauntedBySummonId?: number;
+  tauntSec?: number;
   /** Volt Storm-Artificer Static Charge stacks (pops at 3!) */
   staticStacks?: number;
   xpValue: number;
@@ -435,13 +445,18 @@ export interface ProjectileEntity {
   spiralShredArmor?: boolean;
   spiralBleed?: boolean;
   shrapnelOnKill?: boolean;
+  /** Noctis construct projectiles: elite explosions, knockback stalling, armor shred & Conduit overshield siphon */
+  explodeElite?: boolean;
+  knockbackForce?: number;
+  shredArmor?: boolean;
+  fromConstruct?: boolean;
 }
 
 export interface GemEntity {
   id: number;
   x: number;
   y: number;
-  kind: 'xp' | 'essence' | 'shard';
+  kind: 'xp' | 'essence' | 'shard' | 'gear';
   value: number;
   magnetized: boolean;
 }
@@ -536,7 +551,12 @@ export interface ActiveZone {
     | 'rupture'
     | 'moltenCrater'
     | 'rockWall'
-    | 'volcanicTelegraph';
+    | 'volcanicTelegraph'
+    | 'tarPuddle'
+    | 'scorchedEarth'
+    | 'mortarTelegraph'
+    | 'starfallBeacon'
+    | 'radiationZone';
   x: number;
   y: number;
   vx?: number;
@@ -550,9 +570,28 @@ export interface ActiveZone {
   color: number;
   /** Optional chain flag for Volcanic Upheaval */
   canChain?: boolean;
+  /** Optional target tracking & wave count for Starfall Target-Painter / Siege Mortar */
+  targetEnemyId?: number;
+  remainingWaves?: number;
+  fromConstruct?: boolean;
 }
 
-export type SummonKind = 'ballista' | 'mortar' | 'golem' | 'prism' | 'arcMine' | 'sigil' | 'banner';
+export type SummonKind =
+  | 'ballista'
+  | 'gatling'
+  | 'tesla'
+  | 'brazier'
+  | 'gravityTurret'
+  | 'mortar'
+  | 'golem'
+  | 'emberMite'
+  | 'crystalGolem'
+  | 'mineLayer'
+  | 'shadowMine'
+  | 'prism'
+  | 'arcMine'
+  | 'sigil'
+  | 'banner';
 
 export interface SummonEntity {
   id: number;
@@ -569,6 +608,14 @@ export interface SummonEntity {
   overchargedSec: number;
   recoil: number;
   evolved?: boolean;
+  /** Noctis construct fields: Golem HP tanking, shot counters, Overclock Aura status & mine-homing */
+  hp?: number;
+  maxHp?: number;
+  shotCount?: number;
+  tauntCd?: number;
+  orbitIdx?: number;
+  overclockedAura?: boolean;
+  permanent?: boolean;
 }
 
 export type SpellFxKind =
@@ -750,6 +797,11 @@ export interface RunState {
   bellowArmorSec: number; // Sylva Warlord's Bellow +50% Armor buff
   helixSpinSec: number; // Sylva Counter-Helix active spin visual + +25% Armor
   sylvaArmor: number; // Live computed Armor
+  arcaneShield: number; // Noctis Arcane Conduit 15% overshield siphoned from constructs
+  scrapGears: number; // Noctis Scrap Salvage permanent +0.5% Construct Damage stacks
+  crystalHasteSec: number; // Noctis Soul-Crystal Golem +10% attack speed buff on 10 XP gems
+  crystalGemCount: number; // XP gems harvested toward next Crystal Haste trigger
+  conduitLinks: Array<{ x1: number; y1: number; x2: number; y2: number; kind: 'conduit' | 'teslaFence' }>;
   skills: Record<SkillId, number>;
   evolvedSkills: SkillId[];
   orbitAngle: number;
@@ -778,7 +830,7 @@ export type GameEvent =
   | { type: 'burst'; x: number; y: number; color: number; count: number }
   | { type: 'ward_block'; x: number; y: number; kind: 'substitute' | 'smoke' | 'evade' }
   | { type: 'player_hit'; x: number; y: number }
-  | { type: 'gem_pickup'; kind: 'xp' | 'essence' | 'shard' }
+  | { type: 'gem_pickup'; kind: 'xp' | 'essence' | 'shard' | 'gear' }
   | { type: 'level_up'; level: number }
   | { type: 'biome_shift'; biomeName: string }
   | { type: 'boss_spawn'; name: string }

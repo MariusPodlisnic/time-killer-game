@@ -355,6 +355,53 @@ export function drawAbilityZones(
       fxG
         .circle(z.x, z.y, Math.max(4, z.r * prog))
         .stroke({ color: 0xfef08a, width: 2.4, alpha: 0.95 });
+    } else if (z.kind === 'tarPuddle' || z.kind === 'scorchedEarth') {
+      // Burning Tar Puddle (Ember-Mites) / Scorched Earth (Abyssal Siege Mortar)
+      const col = z.kind === 'tarPuddle' ? 0xf97316 : 0xf59e0b;
+      addGlow(z.x, z.y, z.r * 1.15, col, a * 0.3);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x271206, alpha: a * 0.44 })
+        .stroke({ color: col, width: 2.0, alpha: a * 0.78 });
+      for (let b = 0; b < 4; b++) {
+        const ang = time * 2.1 + (Math.PI * 2 * b) / 4;
+        const br = z.r * 0.48;
+        fxG.circle(z.x + Math.cos(ang) * br, z.y + Math.sin(ang) * br, 2.8).fill({ color: 0xfef08a, alpha: a * 0.75 });
+      }
+    } else if (z.kind === 'mortarTelegraph') {
+      // Abyssal Siege Mortar 0.6s incoming blast target ring filling inward!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0xf59e0b, alpha: 0.1 + prog * 0.22 })
+        .stroke({ color: 0xfbbf24, width: 2.2, alpha: 0.85 });
+      fxG
+        .circle(z.x, z.y, Math.max(4, z.r * prog))
+        .stroke({ color: 0xfef08a, width: 2.6, alpha: 0.95 });
+    } else if (z.kind === 'starfallBeacon') {
+      // Starfall Target-Painter 0.9s orbital laser target-lock crosshairs!
+      const prog = Math.max(0, Math.min(1, 1 - z.life / Math.max(0.01, z.maxLife)));
+      addGlow(z.x, z.y, z.r * 1.1, 0xe879f9, 0.25 + prog * 0.5);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x581c87, alpha: 0.14 + prog * 0.24 })
+        .stroke({ color: 0xe879f9, width: 2.4, alpha: 0.92 });
+      const lockR = Math.max(8, z.r * (1 - prog * 0.75));
+      fxG.circle(z.x, z.y, lockR).stroke({ color: 0xffffff, width: 2.2, alpha: 0.95 });
+      fxG.moveTo(z.x - z.r * 0.7, z.y).lineTo(z.x + z.r * 0.7, z.y).stroke({ color: 0xf0abfc, width: 1.5, alpha: 0.8 });
+      fxG.moveTo(z.x, z.y - z.r * 0.7).lineTo(z.x, z.y + z.r * 0.7).stroke({ color: 0xf0abfc, width: 1.5, alpha: 0.8 });
+    } else if (z.kind === 'radiationZone') {
+      // Starfall Target-Painter lingering dark-violet radiation DoT field!
+      addGlow(z.x, z.y, z.r * 1.15, 0xc084fc, a * 0.34);
+      zoneG
+        .circle(z.x, z.y, z.r)
+        .fill({ color: 0x3b0764, alpha: a * 0.28 })
+        .stroke({ color: 0xe879f9, width: 2.0, alpha: a * 0.72 });
+      fxG.circle(z.x, z.y, z.r * (0.4 + Math.abs(Math.sin(time * 4)) * 0.3)).stroke({
+        color: 0xf0abfc,
+        width: 1.6,
+        alpha: a * 0.55,
+      });
     } else if (z.poly && z.poly.length >= 3) {
       // Volt's Electrified Thunder Cage: crackling plasma fence around every polygon edge!
       addGlow(z.x, z.y, z.r * 1.2, z.color, a * 0.3);
@@ -727,7 +774,97 @@ export function drawAbilitySummons(
           .fill({ color: 0xd9a441, alpha: 0.98 })
           .stroke({ color: 0x16111d, width: 2 });
       }
+      if (sm.hp !== undefined && sm.maxHp && sm.hp < sm.maxHp) {
+        const bw = 30;
+        const pct = Math.max(0, sm.hp / sm.maxHp);
+        entityG.rect(sm.x - bw / 2, sm.y - 25, bw, 4).fill({ color: 0x120d18, alpha: 0.9 });
+        entityG.rect(sm.x - bw / 2, sm.y - 25, bw * pct, 3.2).fill({ color: 0x818cf8, alpha: 0.96 });
+      }
       drawStarFlare(fxG, sm.x, sm.y + bob, 11, 0xfde047, 0.95, time * 2);
+    } else if (sm.kind === 'gatling') {
+      // Clockwork Gatling Multi-Barrel Repeater Turret
+      addGlow(sm.x, sm.y, 28, 0xfbbf24, 0.38);
+      entityG.ellipse(sm.x, sm.y + 10, 14, 6.5).fill({ color: 0x0b0812, alpha: 0.48 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.gatling, sm.x - c * (sm.recoil * 3), sm.y - s * (sm.recoil * 3), sm.aimAngle, 0.44, 0.44, 1, overcharged ? 0xfff5c2 : 0xffffff);
+      }
+      if (sm.recoil > 0.25) {
+        drawStarFlare(fxG, ...sp(16, 0), 8, 0xfef08a, sm.recoil, time * 14);
+      }
+    } else if (sm.kind === 'tesla') {
+      // Floating Obsidian Arcane Tesla Pylon Obelisk
+      const bob = Math.sin(time * 5 + sm.id) * 2.5;
+      addGlow(sm.x, sm.y + bob, 36, 0xa78bfa, 0.48);
+      entityG.ellipse(sm.x, sm.y + 14, 13, 6).fill({ color: 0x0b0812, alpha: 0.46 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.tesla, sm.x, sm.y + bob, 0, 0.48, 0.48, 1, overcharged ? 0xfff5c2 : 0xffffff);
+      }
+      drawStarFlare(fxG, sm.x, sm.y - 12 + bob, 9, 0xe879f9, 0.9, time * 5);
+    } else if (sm.kind === 'brazier') {
+      // Rotating Hellfire Brazier Furnace + live sweeping dark-emerald flame cones!
+      const brLv = Math.max(1, state.skills.noctis_brazier);
+      const dualCone = Boolean(sm.evolved) || brLv >= 3;
+      const reach = (sm.evolved ? 160 : 95 + (brLv - 1) * 12) * (1 + state.skills.titanReach * 0.16);
+      const cones = dualCone ? [sm.aimAngle, sm.aimAngle + Math.PI] : [sm.aimAngle];
+      for (const coneAng of cones) {
+        const halfArc = Math.PI * 0.25;
+        const pts: number[] = [sm.x, sm.y];
+        for (let step = 0; step <= 6; step++) {
+          const a = coneAng - halfArc + (step / 6) * (halfArc * 2);
+          const flicker = reach * (0.88 + Math.sin(time * 18 + step + sm.id) * 0.12);
+          pts.push(sm.x + Math.cos(a) * flicker, sm.y + Math.sin(a) * flicker);
+        }
+        fxG.poly(pts).fill({ color: 0x10b981, alpha: 0.24 });
+        fxG.poly(pts).stroke({ color: 0x34d399, width: 2.0, alpha: 0.62 });
+      }
+      addGlow(sm.x, sm.y, 34, 0x34d399, 0.44);
+      entityG.ellipse(sm.x, sm.y + 10, 15, 7).fill({ color: 0x0b0812, alpha: 0.48 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.brazier, sm.x, sm.y, sm.aimAngle, 0.46, 0.46, 1, overcharged ? 0xfff5c2 : 0xffffff);
+      }
+    } else if (sm.kind === 'gravityTurret') {
+      // Hovering Gravity-Well Sentinel orb + dark gravitational field ring!
+      const grLv = Math.max(1, state.skills.noctis_gravity);
+      const pullR = (sm.evolved ? 185 : 138 + grLv * 8) * (1 + state.skills.titanReach * 0.16);
+      const bob = Math.sin(time * 4 + sm.id) * 3;
+      addGlow(sm.x, sm.y + bob, pullR * 0.75, 0x818cf8, 0.24);
+      entityG
+        .circle(sm.x, sm.y, pullR)
+        .fill({ color: 0x1e1b4b, alpha: 0.12 })
+        .stroke({ color: 0x818cf8, width: 1.8, alpha: 0.45 });
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.gravityTurret, sm.x, sm.y + bob, time * 1.8, 0.48, 0.48, 1, overcharged ? 0xfff5c2 : 0xffffff);
+      }
+    } else if (sm.kind === 'emberMite') {
+      // Hyper-fast Clockwork Volatile Ember-Mite spider-golem!
+      addGlow(sm.x, sm.y, 20, 0xf97316, 0.46);
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.emberMite, sm.x, sm.y, sm.aimAngle, 0.36, 0.36, 1, 0xffffff);
+      } else {
+        entityG.circle(sm.x, sm.y, 7).fill({ color: 0xf97316, alpha: 0.96 });
+      }
+    } else if (sm.kind === 'crystalGolem') {
+      // Floating Soul-Crystal Golem helper & gem harvester!
+      const bob = Math.sin(time * 5 + sm.id) * 3.5;
+      addGlow(sm.x, sm.y + bob, 30, 0x38bdf8, 0.48);
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.crystalGolem, sm.x, sm.y + bob, 0, 0.42, 0.42, 1, 0xffffff);
+      }
+      drawStarFlare(fxG, sm.x, sm.y + bob, 8, 0xbae6fd, 0.85, time * 4);
+    } else if (sm.kind === 'mineLayer') {
+      // Hovering Proximity Mine-Layer drum launcher trailing Noctis!
+      addGlow(sm.x, sm.y, 24, 0xfb7185, 0.36);
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.mineLayer, sm.x, sm.y, sm.aimAngle, 0.4, 0.4, 1, 0xffffff);
+      }
+    } else if (sm.kind === 'shadowMine') {
+      // Armed Shadow-Mine blinking crimson detonator eye!
+      const blink = 0.5 + 0.5 * Math.sin(time * 12 + sm.id);
+      addGlow(sm.x, sm.y, 22, 0xfb7185, 0.25 + blink * 0.3);
+      if (atlas && drawSprite) {
+        drawSprite(atlas.summons.shadowMine, sm.x, sm.y, time * 0.5, 0.36, 0.36, 1, 0xffffff);
+      }
+      fxG.circle(sm.x, sm.y, 3.2).fill({ color: blink > 0.5 ? 0xffffff : 0xfb7185, alpha: 0.95 });
     } else if (sm.kind === 'prism') {
       // Volt's Spinning Crystal Laser Prism Turret projecting live 360° cyan beams!
       const beams = sm.evolved ? 4 : 2;
@@ -809,25 +946,36 @@ export function drawAbilitySummons(
     }
   }
 
-  // Noctis's Orbiting Silver Crescent Lunar Moons!
-  if (state.spiritId === 'noctis' && state.skills.noctis_orbit > 0) {
-    const evolved = state.evolvedSkills.includes('noctis_orbit');
-    const count = evolved ? 4 : Math.min(3, Math.ceil(state.skills.noctis_orbit / 2) + 1);
-    const orbitR = evolved ? 88 : 70 + state.skills.noctis_orbit * 3;
-    fxG.circle(state.player.x, state.player.y, orbitR).stroke({ color: 0xc4b5fd, width: 1.2, alpha: 0.28 });
-    for (let i = 0; i < count; i++) {
-      const a = state.orbitAngle + (Math.PI * 2 * i) / count;
-      const mx = state.player.x + Math.cos(a) * orbitR;
-      const my = state.player.y + Math.sin(a) * orbitR;
-      addGlow(mx, my, 24, 0xe0e7ff, 0.52);
-      const ta = a + Math.PI / 2;
-      const mc = Math.cos(ta);
-      const ms = Math.sin(ta);
-      const mp = (lx: number, ly: number): [number, number] => [mx + lx * mc - ly * ms, my + lx * ms + ly * mc];
-      entityG
-        .poly([...mp(10, 0), ...mp(0, -11), ...mp(-5, -8), ...mp(2, 0), ...mp(-5, 8), ...mp(0, 11)])
-        .fill({ color: evolved ? 0xfef08a : 0xffffff, alpha: 0.98 })
-        .stroke({ color: 0xa78bfa, width: 1.6 });
+  // Noctis Shadow-Engineer Live Networks: Architect Overclock Aura (220px), Arcane Shield, Conduit Tethers & Tesla Fences!
+  if (state.spiritId === 'noctis') {
+    const px = state.player.x;
+    const py = state.player.y;
+    const anyAuraBoosted = state.summons.some((s) => s.overclockedAura);
+    if (anyAuraBoosted) {
+      fxG.circle(px, py, 220).stroke({ color: 0xc4b5fd, width: 1.4, alpha: 0.2 });
+    }
+    if (state.arcaneShield > 1) {
+      const shFrac = Math.min(1, state.arcaneShield / Math.max(1, state.player.maxHp * 0.5));
+      const sr = 27 + Math.sin(time * 7) * 1.8;
+      addGlow(px, py, sr * 1.4, 0xa855f7, 0.24 + shFrac * 0.24);
+      fxG
+        .circle(px, py, sr)
+        .fill({ color: 0x9333ea, alpha: 0.1 + shFrac * 0.1 })
+        .stroke({ color: 0xd8b4fe, width: 2.3, alpha: 0.72 + shFrac * 0.22 });
+    }
+    for (const link of state.conduitLinks) {
+      if (link.kind === 'teslaFence') {
+        drawJaggedLightning(fxG, link.x1, link.y1, link.x2, link.y2, 0xa78bfa, 2.6, 0.92, 6, 10, false);
+      } else {
+        fxG
+          .moveTo(link.x1, link.y1)
+          .lineTo(link.x2, link.y2)
+          .stroke({ color: 0x9333ea, width: 6, alpha: 0.28, cap: 'round' });
+        fxG
+          .moveTo(link.x1, link.y1)
+          .lineTo(link.x2, link.y2)
+          .stroke({ color: 0xe879f9, width: 2.1, alpha: 0.85, cap: 'round' });
+      }
     }
   }
 }

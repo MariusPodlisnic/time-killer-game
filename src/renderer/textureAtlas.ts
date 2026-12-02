@@ -1862,6 +1862,178 @@ function paintSummonSprite(kind: SummonKind): HTMLCanvasElement {
     ctx.arc(-4.5, -5, 2.1, 0, Math.PI * 2);
     ctx.arc(4.5, -5, 2.1, 0, Math.PI * 2);
     ctx.fill();
+  } else if (kind === 'gatling') {
+    // Clockwork multi-barrel brass & obsidian rotary Gatling repeater!
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.arc(-4, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // 3 parallel rotary barrels facing +X
+    for (const yOff of [-5, 0, 5]) {
+      ctx.fillStyle = '#d9a441';
+      ctx.beginPath();
+      ctx.roundRect(1, yOff - 2, 18, 4, 1.5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(-4, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'tesla') {
+    // Floating Obsidian Arcane Tesla Pylon with glowing violet coil rings!
+    const obG = ctx.createLinearGradient(-8, -19, 8, 19);
+    obG.addColorStop(0, '#c4b5fd');
+    obG.addColorStop(0.5, '#3b0764');
+    obG.addColorStop(1, '#1e1b4b');
+    ctx.fillStyle = obG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -21);
+    ctx.lineTo(10, -4);
+    ctx.lineTo(7, 16);
+    ctx.lineTo(-7, 16);
+    ctx.lineTo(-10, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-9, -6);
+    ctx.lineTo(9, -6);
+    ctx.moveTo(-8, 2);
+    ctx.lineTo(8, 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, -14, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'brazier') {
+    // Rotating iron Hellfire Brazier furnace with emerald-fire vents!
+    const brG = ctx.createRadialGradient(-3, -3, 2, 0, 0, 15);
+    brG.addColorStop(0, '#34d399');
+    brG.addColorStop(0.45, '#065f46');
+    brG.addColorStop(1, '#1c1917');
+    ctx.fillStyle = brG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Dual iron nozzles
+    ctx.fillStyle = '#57534e';
+    ctx.beginPath();
+    ctx.roundRect(7, -4.5, 11, 9, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#a7f3d0';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'gravityTurret') {
+    // Hovering runic Gravity-Well Sentinel orb with orbiting brass rings!
+    ctx.strokeStyle = '#c4b5fd';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17, 9, 0.4, 0, Math.PI * 2);
+    ctx.stroke();
+    const grG = ctx.createRadialGradient(-3, -3, 1, 0, 0, 11);
+    grG.addColorStop(0, '#e0e7ff');
+    grG.addColorStop(0.45, '#4338ca');
+    grG.addColorStop(1, '#09071a');
+    ctx.fillStyle = grG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'emberMite') {
+    // Hyper-fast spider-like clockwork Volatile Ember-Mite bomber!
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    for (const side of [-1, 1]) {
+      for (const leg of [-6, 0, 6]) {
+        ctx.beginPath();
+        ctx.moveTo(leg * 0.5, side * 4);
+        ctx.lineTo(leg * 1.4, side * 12);
+        ctx.stroke();
+      }
+    }
+    const emG = ctx.createRadialGradient(-2, -2, 1, 0, 0, 9);
+    emG.addColorStop(0, '#fef08a');
+    emG.addColorStop(0.55, '#f97316');
+    emG.addColorStop(1, '#431407');
+    ctx.fillStyle = emG;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9.5, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (kind === 'crystalGolem') {
+    // Floating crystalline Soul-Crystal Golem helper & gem harvester!
+    const crG = ctx.createLinearGradient(-10, -16, 10, 16);
+    crG.addColorStop(0, '#e0f2fe');
+    crG.addColorStop(0.5, '#38bdf8');
+    crG.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = crG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -17);
+    ctx.lineTo(12, -3);
+    ctx.lineTo(8, 15);
+    ctx.lineTo(-8, 15);
+    ctx.lineTo(-12, -3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, -3, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'mineLayer') {
+    // Hovering automated Proximity Mine-Layer drum chassis!
+    const mlG = ctx.createRadialGradient(-3, -3, 1, 0, 0, 12);
+    mlG.addColorStop(0, '#fda4af');
+    mlG.addColorStop(0.5, '#881337');
+    mlG.addColorStop(1, '#1f0b14');
+    ctx.fillStyle = mlG;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-12, -10, 24, 20, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'shadowMine') {
+    // Armed spiked Shadow-Mine with glowing magenta-red detonator eye!
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * 2 * k) / 6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+      ctx.lineTo(Math.cos(a) * 12, Math.sin(a) * 12);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2e1065';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+    ctx.fill();
   } else if (kind === 'prism') {
     // Brass-mounted faceted crystal Laser Prism turret!
     ctx.fillStyle = '#b47824';
@@ -2082,8 +2254,16 @@ export function getPreviewArtCache(): PreviewArtCache {
 
   const summonKeys: SummonKind[] = [
     'ballista',
+    'gatling',
+    'tesla',
+    'brazier',
+    'gravityTurret',
     'mortar',
     'golem',
+    'emberMite',
+    'crystalGolem',
+    'mineLayer',
+    'shadowMine',
     'prism',
     'arcMine',
     'sigil',
